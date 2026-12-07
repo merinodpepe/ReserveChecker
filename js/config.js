@@ -32,6 +32,9 @@
     'BOOKING.COM': { id: 'booking', etiqueta: 'Booking', clase: 'booking' },
     'EXPEDIA TRAVEL': { id: 'expedia', etiqueta: 'Expedia', clase: 'expedia' },
     'HOTELBEDS PRODUCT SLU': { id: 'hotelbeds', etiqueta: 'Hotelbeds', clase: 'hotelbeds' },
+    'EL CORTE INGLES': { id: 'corteingles', etiqueta: 'Corte Inglés', clase: 'corteingles' },
+    'VIAJES EL CORTE INGLES': { id: 'corteingles', etiqueta: 'Corte Inglés', clase: 'corteingles' },
+    'VIAJES EL CORTE INGLES S.A.': { id: 'corteingles', etiqueta: 'Corte Inglés', clase: 'corteingles' },
   };
   /** Booker vacío. */
   const CANAL_VACIO = { id: 'sin', etiqueta: 'Sin canal', clase: 'sin' };
@@ -67,7 +70,107 @@
   /** Pensión con desayuno incluido. */
   const PENSION_DESAYUNO = 'Alojamiento y Desayuno';
 
+  // =====================================================================
+  //  TURNO DE NOCHE (informes de Ulysses + SiteMinder)
+  // =====================================================================
+
+  /** Códigos de producto de los listados de Ulysses → nombre largo (el del summary). */
+  const PRODUCTOS = {
+    DOB: 'Doble',
+    DOBB: 'Doble con Balcón',
+    TWI: 'Twin',
+    KIN: 'King',
+    SUI: 'Suite',
+    JSU: 'Junior Suite',
+    TRI: 'Triple',
+  };
+  /** Productos que no necesitan habitación asignada en arrivals (el resto son «especiales»). */
+  const PRODUCTOS_SIN_ASIGNACION = ['DOB'];
+
+  /** Pensión de los listados. */
+  const PENSIONES = { SA: 'Solo alojamiento', DES: 'Desayuno' };
+
+  /**
+   * Código de tarifa del Listado de Llegadas (BARSA, BARNRSA, BARNRDES…). POR CONFIRMAR.
+   * noRef: contiene NR · desayuno: termina en DES · soloAloj: termina en SA.
+   */
+  const TARIFA = {
+    noRef: /NR/,
+    desayuno: /DES$/,
+    soloAlojamiento: /SA$/,
+  };
+
+  /**
+   * Canales que se cierran a crédito tras el cierre (columna Crédito de Salidas).
+   * Cada uno con su color (.credito-<clase> en css). Expedia solo si tipo de pago AG.
+   */
+  const CREDITO = {
+    hotelbeds: { etiqueta: 'Hotelbeds', clase: 'hotelbeds' },
+    expedia: { etiqueta: 'Expedia', clase: 'expedia' },
+    corteingles: { etiqueta: 'Corte Inglés', clase: 'corteingles' },
+  };
+
+  /** Hotelbeds: comparar el precio de SiteMinder con este factor (18 % de descuento). POR CONFIRMAR. */
+  const HOTELBEDS = { factor: 0.82, aviso: 'revisar 18 % de descuento' };
+  const CORTE_INGLES = { aviso: 'mirar si las tasas van incluidas' };
+
+  /**
+   * Tasa turística para comprobar el total del folio en Salidas. POR CONFIRMAR.
+   * esperado = total reserva + porPersonaNoche × (adultos + juniors) × noches (AG Expedia: solo la tasa).
+   * Aviso si |folio − esperado| > mín(porPersonaNoche × todas las personas × noches, maxDiferencia).
+   */
+  const TASA = {
+    porPersonaNoche: 9.24,
+    maxDiferencia: 50,
+    cuentanNinos: false,
+  };
+
+  /** Diferencia de precio SiteMinder ↔ Ulysses a partir de la cual se marca en rojo. */
+  const TOLERANCIA_PRECIO = 0.05;
+
+  /** SiteMinder: canal → canal de Ulysses (id de CANALES). GNA = nuestra web. */
+  const SITEMINDER_CANALES = {
+    'booking.com': 'booking',
+    'expedia': 'expedia',
+    'hotelbeds': 'hotelbeds',
+    'gna hotel solutions': 'directo',
+    'el corte ingles': 'corteingles',
+  };
+  /** Nombres de relleno de SiteMinder que no cuentan como huésped. */
+  const NOMBRES_RELLENO = /^tbaa\w*$/i;
+
+  /** Depósitos rápidos «crédito Booking» (§6): canales a los que se les hace. */
+  const DEPOSITOS = { canales: ['booking'] };
+
+  /**
+   * Peticiones del cliente y observaciones de recepción que se resumen en el Room rack.
+   * Se buscan (sin tildes ni mayúsculas) en notas y observaciones.
+   */
+  const PETICIONES = [
+    { re: /\bcuna\b|\bcrib\b|\bcot\b/, texto: 'Cuna' },
+    { re: /sofa|plegatin|cama extra|extra bed/, texto: 'Cama extra / sofá' },
+    { re: /camas separadas|dos camas|2 camas|twin beds|separate beds/, texto: 'Camas separadas' },
+    { re: /king size|cama de matrimonio|matrimonial|cama de casal/, texto: 'Cama grande' },
+    { re: /silencios|quiet/, texto: 'Habitación silenciosa' },
+    { re: /\bfra\b|factura|invoice/, texto: 'Factura' },
+    { re: /exent|exempt|exemto|sin tasa/, texto: 'Exento de tasa' },
+    { re: /early arrival|llegada temprana|early check/, texto: 'Llegada temprana' },
+    { re: /luggage|equipaje|maleta|koffer|gepack/, texto: 'Guardar maletas' },
+    { re: /late check|salida tard/, texto: 'Salida tarde' },
+    { re: /nino|nina|child|kid|bebe|baby|nens/, texto: 'Niños' },
+  ];
+  /** Observación que indica cambio de fechas pendiente. */
+  const AVISO_MODIFICAR_FECHAS = /modificar fechas|cambiar fechas|change dates/;
+
+  /** Avisos por hora del dispositivo (Checklist). minutos: cuánto dura el banner si no se cierra. */
+  const AVISOS_HORA = [
+    { id: 'puertas', hora: '23:00', minutos: 30, titulo: 'Puertas en 50', texto: 'Pon las puertas en 50 (círculo rojo con raya blanca).', paso: 'p2-1' },
+    { id: 'cierre', hora: '02:00', minutos: 30, titulo: 'Hacer el cierre', texto: 'Son las 2:00: haz el cierre aunque falten check-ins.', paso: 'p8-1' },
+  ];
+
   return {
+    PRODUCTOS, PRODUCTOS_SIN_ASIGNACION, PENSIONES, TARIFA, CREDITO, HOTELBEDS, CORTE_INGLES, TASA,
+    TOLERANCIA_PRECIO, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
     CAPACIDADES,
     TIPOS_SIN_ASIGNACION_OBLIGATORIA,
     CANALES,

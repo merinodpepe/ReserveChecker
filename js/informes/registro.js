@@ -1,0 +1,95 @@
+/*
+ * Turno de noche · Registro de informes: detecta qué informe es cada archivo y lo lee.
+ *
+ * Para añadir un informe nuevo: crea js/informes/<id>.js con { ID, NOMBRE, detectar(matriz, nombre), leer(matriz, nombre) }
+ * (leer devuelve { filas, avisos, fecha }), añádelo a INFORMES y su fixture en tests/fixtures/.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const deps = isNode
+    ? {
+      parser: require('../parser.js'), format: require('../format.js'),
+      informes: {
+        llegadas: require('./llegadas.js'), salidas: require('./salidas.js'),
+        inhouse: require('./inhouse.js'), siteminder: require('./siteminder.js'),
+      },
+    }
+    : root.RC;
+  const api = factory(deps);
+  if (isNode) module.exports = api;
+  else (root.RC = root.RC || {}).registro = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
+  'use strict';
+  const parser = deps.parser;
+  const f = deps.format;
+  const I = deps.informes;
+
+  /** Summary de reservas (ReserveChecker): cabecera con «Localizador PMS» y «Titular». */
+  const summary = {
+    ID: 'summary',
+    NOMBRE: 'Summary de reservas',
+    detectar(matriz) {
+      const i = (matriz || []).findIndex((r) => r && r.some((v) => String(v).trim() !== ''));
+      return i !== -1 && matriz[i].some((v) => f.clave(v) === f.clave('Localizador PMS')) && matriz[i].some((v) => f.clave(v) === 'titular');
+    },
+    leer(matriz, archivo) {
+      const lote = parser.parseMatriz(matriz, archivo);
+      return { filas: lote.reservas, avisos: lote.avisos, fecha: null };
+    },
+  };
+
+  /** Orden de detección: primero los que tienen cabecera, luego por forma de columnas. */
+  const INFORMES = [summary, I.siteminder, I.salidas, I.inhouse, I.llegadas];
+  const POR_ID = Object.fromEntries(INFORMES.map((x) => [x.ID, x]));
+
+  /** Pestaña que usa cada informe. */
+  const PESTANA = { summary: 'reservas', salidas: 'salidas', inhouse: 'roomrack', llegadas: 'llegadas', siteminder: 'llegadas' };
+
+  class InformeNoReconocido extends Error {}
+
+  /** Texto → matriz de celdas (separador detectado; respeta comillas y saltos de línea dentro). */
+  function matrizDeTexto(texto) {
+    const limpio = String(texto || '').replace(/^﻿/, '');
+    return parser.parseDelimitado(limpio, parser.detectarSeparador(limpio));
+  }
+
+  function detectar(matriz, nombre) {
+    for (const inf of INFORMES) {
+      try { if (inf.detectar(matriz, nombre)) return inf.ID; } catch (e) { /* sigue probando */ }
+    }
+    return null;
+  }
+
+  /**
+   * Lee una matriz: { id, nombre, pestana, filas, avisos, fecha, archivo }.
+   * Lanza InformeNoReconocido si no se sabe qué informe es.
+   */
+  function leerMatriz(matriz, archivo) {
+    const filasConDatos = (matriz || []).filter((r) => r && r.some((v) => String(v).trim() !== ''));
+    if (!filasConDatos.length) throw new InformeNoReconocido(`"${archivo}" está vacío.`);
+    const id = detectar(matriz, archivo);
+    if (!id) {
+      throw new InformeNoReconocido(`"${archivo}": informe no reconocido. Pásale un ejemplo a la sesión de desarrollo para que lo añada.`);
+    }
+    const inf = POR_ID[id];
+    const r = inf.leer(matriz, archivo);
+    return Object.assign({ id, nombre: inf.NOMBRE, pestana: PESTANA[id], archivo }, r);
+  }
+
+  const leerTexto = (texto, archivo) => leerMatriz(matrizDeTexto(texto), archivo);
+
+  function leerXlsx(buffer, archivo, XLSX) {
+    if (!XLSX) throw new InformeNoReconocido('No se ha podido cargar el lector de Excel (vendor/xlsx.full.min.js).');
+    let libro;
+    try {
+      libro = XLSX.read(buffer, { type: 'array', cellDates: false, cellNF: false, cellHTML: false, dense: true });
+    } catch (e) {
+      throw new InformeNoReconocido(`"${archivo}" no parece un Excel válido.`);
+    }
+    const hoja = libro.Sheets[libro.SheetNames[0]];
+    const matriz = hoja ? XLSX.utils.sheet_to_json(hoja, { header: 1, raw: true, defval: '', blankrows: false }) : [];
+    return leerMatriz(matriz, archivo);
+  }
+
+  return { INFORMES, POR_ID, PESTANA, InformeNoReconocido, matrizDeTexto, detectar, leerMatriz, leerTexto, leerXlsx };
+});

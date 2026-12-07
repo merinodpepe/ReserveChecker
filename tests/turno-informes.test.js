@@ -1,0 +1,115 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const R = require('../js/informes/registro.js');
+const c = require('../js/informes/comun.js');
+
+const DIR = path.join(__dirname, 'fixtures', 'turno');
+const ARCH = {
+  inhouse: 'Listado_de_Huespedes_Alojados_-_Wilson_Barcelona_-_07122026.csv',
+  llegadas: 'Listado_de_Llegadas_-_Wilson_Barcelona_-_07122026.csv',
+  salidas: 'Listado_de_Salidas_-_Wilson_Barcelona_-_07122026.csv',
+  siteminder: 'reservations_summary_report_turno.csv',
+  summary: 'summary_turno.tsv',
+};
+const leer = (id) => R.leerTexto(fs.readFileSync(path.join(DIR, ARCH[id]), 'utf8'), ARCH[id]);
+
+test('la detección reconoce los 5 informes', () => {
+  for (const [id, nombre] of Object.entries(ARCH)) {
+    const r = R.leerTexto(fs.readFileSync(path.join(DIR, nombre), 'utf8'), nombre);
+    assert.equal(r.id, id, nombre);
+    assert.equal(r.pestana, R.PESTANA[id]);
+  }
+});
+
+test('la detección no depende del nombre de archivo', () => {
+  for (const [id, nombre] of Object.entries(ARCH)) {
+    assert.equal(R.leerTexto(fs.readFileSync(path.join(DIR, nombre), 'utf8'), 'informe.csv').id, id);
+  }
+});
+
+test('informe desconocido: mensaje para pasar un ejemplo, sin romper', () => {
+  assert.throws(() => R.leerTexto('a;b;c\n1;2;3\n', 'raro.csv'), (e) => e instanceof R.InformeNoReconocido && /pásale un ejemplo/i.test(e.message));
+  assert.throws(() => R.leerTexto('   \n', 'vacio.csv'), R.InformeNoReconocido);
+});
+
+test('In House: 46 filas, notas multilínea en una sola fila', () => {
+  const r = leer('inhouse');
+  assert.equal(r.filas.length, 46);
+  const cagide = r.filas.find((x) => x.habitacion === '207');
+  assert.match(cagide.nota1, /PRE-PAID \*\*\nBOOKING NOTE/);
+  assert.equal(cagide.pension, 'DES');
+  const galkina = r.filas.find((x) => x.habitacion === '608');
+  assert.match(galkina.obs, /PAGO DIRECTO\nHAN PEDIDO DE MODIFICAR FECHAS/);
+  const largo = r.filas.find((x) => x.habitacion === '406');
+  assert.equal(largo.total, 65700);
+  assert.equal(largo.llegada, '2026-07-21');
+  assert.equal(largo.salida, '2027-07-21');
+  assert.equal(r.filas.find((x) => x.habitacion === '206').tipoPago, 'AG');
+  assert.equal(r.filas.find((x) => x.habitacion === '504').obs, 'PAGO DIRECTO');
+  assert.equal(r.fecha, '2026-12-07');
+});
+
+test('Salidas: 22 filas, folio, pagado, pendiente, OTA y tipo de pago', () => {
+  const r = leer('salidas');
+  assert.equal(r.filas.length, 22);
+  const grossi = r.filas.find((x) => x.loc === 'WIL/00116136/120023');
+  assert.equal(grossi.locBase, 'WIL/00116136');
+  assert.equal(grossi.linea, '120023');
+  assert.equal(grossi.folio, 758.92);
+  assert.equal(grossi.pagado, 658.92);
+  assert.equal(grossi.pendiente, 100);
+  assert.equal(grossi.noches, 4);
+  assert.match(grossi.nota2, /cama king size/);
+  assert.match(grossi.otaRef, /^\d{5}-1079$/);
+  assert.equal(r.filas.find((x) => x.habitacion === '104').tipoPago, 'AG');
+  assert.equal(r.fecha, '2026-12-07');
+});
+
+test('Llegadas: 22 filas, importes con decimales largos, tarifa', () => {
+  const r = leer('llegadas');
+  assert.equal(r.filas.length, 22);
+  const hb = r.filas.find((x) => x.loc === 'WIL/00118914/122965');
+  assert.equal(hb.total, 150.097561);
+  assert.equal(hb.ninos, 3);
+  assert.equal(hb.productoNombre, 'Junior Suite');
+  assert.equal(r.filas.find((x) => x.loc === 'WIL/00119133/123209').horaLlegada, '10:30');
+  const t = r.filas.find((x) => x.loc === 'WIL/00119929/124044').tarifa;
+  assert.deepEqual([t.codigo, t.noRef, t.desayuno, t.conocida], ['BARNRDES', true, true, true]);
+  assert.equal(r.filas.find((x) => x.locBase === 'WIL/00119969').canal.id, 'sin');
+  assert.equal(r.fecha, '2026-12-07');
+});
+
+test('SiteMinder: 39 filas en 2 días, precio EUR, titular sin relleno', () => {
+  const r = leer('siteminder');
+  assert.equal(r.filas.length, 39);
+  assert.deepEqual(r.fechas, ['2026-12-07', '2026-12-08']);
+  const hb = r.filas[0];
+  assert.equal(hb.total, 150.1);
+  assert.equal(hb.canalId, 'hotelbeds');
+  assert.equal(hb.nombres.length, 2); // sin TBAAB/TBAAD/TBAAE
+  assert.ok(!hb.tokens.some((t) => /^tbaa/.test(t)));
+  assert.equal(r.filas.filter((x) => x.estado === 'cancelled').length, 6);
+  assert.equal(r.filas.filter((x) => x.canalId === 'directo').length, 12);
+  const coma = r.filas.find((x) => /,$/.test(x.nombresOriginal));
+  assert.equal(coma.nombres.length, 1);
+});
+
+test('summary del turno sigue leyéndose con el parser de ReserveChecker', () => {
+  const r = leer('summary');
+  assert.equal(r.filas.length, 88);
+  assert.equal(r.filas.find((x) => x.loc === 'WIL/00119956').total, 279);
+});
+
+test('comun: tarifa, nombres y localizador', () => {
+  assert.deepEqual(c.partirLoc('WIL/00119278/123371'), { loc: 'WIL/00119278/123371', locBase: 'WIL/00119278', linea: '123371' });
+  assert.equal(c.claveNombre('Ana Pérez'), c.claveNombre('PEREZ , ANA'));
+  assert.equal(c.parecidoNombre('Jose Luis Mogollon', 'Luis Mogollon , Jose'), 1);
+  assert.equal(c.parecidoNombre('ANA PEREZ, TBAAB TBAAB', 'Perez , Ana'), 1);
+  assert.equal(c.tarifa('BARSA').noRef, false);
+  assert.equal(c.tarifa('BARSA').soloAlojamiento, true);
+  assert.equal(c.tarifa('XYZ').conocida, false);
+  assert.equal(c.fechaDeNombre('Listado_de_Salidas_-_Wilson_Barcelona_-_07122026.csv'), '2026-12-07');
+});

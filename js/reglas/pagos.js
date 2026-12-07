@@ -1,0 +1,125 @@
+/*
+ * Turno de noche · Forma de pago a anotar en el welcome (guía del hotel §5). Funciones puras.
+ *
+ * Cada señal tiene fuerza: «fuerte» (dicho expresamente por el canal o recepción) o «débil» (deducida).
+ * Si hay señales fuertes, mandan ellas; si se contradicen, se muestran las dos con aviso ámbar.
+ * Sin señales: «?». Nunca se inventa.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const deps = isNode ? { format: require('../format.js'), config: require('../config.js') } : root.RC;
+  const api = factory(deps);
+  if (isNode) module.exports = api;
+  else (root.RC = root.RC || {}).pagos = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
+  'use strict';
+  const f = deps.format;
+  const CONFIG = deps.config;
+
+  const RE = {
+    bookingPrepago: /this reservation has been pre-?paid|prepaid to booking/,
+    bookingCobra: /cobra a los clientes|charge the guest|collect payment from guest/,
+    pagoDirecto: /pago directo|pago en el hotel|paga en el hotel|pagara en el hotel|pay at (the )?hotel/,
+    expediaCollect: /expedia collect/,
+    hotelCollect: /hotel collect/,
+    noRef: /no reembolsable|non-?refundable|no refundable/,
+    desayunoAD: /-ad\b|desayuno incluido|breakfast included/,
+  };
+
+  /** Todas las notas de una fila juntas, en minúsculas y sin tildes. */
+  const notas = (r) => f.clave([r.nota1, r.nota2, r.obs].filter(Boolean).join(' \n '));
+
+  /** No reembolsable: texto en notas o NR en el código de tarifa. */
+  function noRef(r) {
+    return RE.noRef.test(notas(r)) || !!(r.tarifa && r.tarifa.noRef);
+  }
+
+  /** Desayuno: pensión DES, tarifa que termina en DES o «-AD» en las notas. */
+  function desayuno(r) {
+    return String(r.pension || '').toUpperCase() === 'DES' || !!(r.tarifa && r.tarifa.desayuno) || RE.desayunoAD.test(notas(r));
+  }
+
+  /** Canal de crédito de una fila (o null): hotelbeds · expedia (solo AG o Collect) · corteingles. */
+  function credito(r, cfg) {
+    const C = (cfg || CONFIG).CREDITO;
+    const id = r.canal && r.canal.id;
+    if (id === 'hotelbeds' || id === 'corteingles') return Object.assign({ id }, C[id]);
+    if (id === 'expedia' && (r.tipoPago === 'AG' || RE.expediaCollect.test(notas(r)))) return Object.assign({ id }, C.expedia);
+    if (r.tipoPago === 'AG') return { id: 'otro', etiqueta: 'Crédito', clase: 'otro' };
+    return null;
+  }
+
+  /** Señales de pago de una fila: [{ texto, fuerte, motivo }]. */
+  function senales(r) {
+    const n = notas(r);
+    const id = r.canal && r.canal.id;
+    const out = [];
+    const add = (texto, fuerte, motivo) => out.push({ texto, fuerte, motivo });
+    const pendiente = typeof r.pendiente === 'number' ? r.pendiente : null;
+
+    if (RE.pagoDirecto.test(f.clave(r.obs || ''))) add('P.D', true, 'Observación «pago directo»');
+
+    if (id === 'booking') {
+      if (RE.bookingPrepago.test(n)) add('BKT', true, 'Booking: reserva prepagada');
+      if (RE.bookingCobra.test(n)) add('P.D', true, 'Booking: «Cobra a los clientes en tu alojamiento»');
+    } else if (id === 'directo') {
+      if (pendiente !== null && pendiente > 0.004) add('P.D', true, `Web con ${f.moneda(pendiente)} pendiente`);
+      if (noRef(r)) add('DINERS', false, 'Web con tarifa No Reembolsable');
+      if (pendiente !== null && Math.abs(pendiente) <= 0.004) add('DINERS', false, 'Web sin nada pendiente');
+    } else if (id === 'expedia') {
+      if (RE.expediaCollect.test(n) || r.tipoPago === 'AG') add('CR', true, r.tipoPago === 'AG' ? 'Expedia, tipo de pago AG (crédito)' : 'Expedia Collect');
+      else if (RE.hotelCollect.test(n) || r.tipoPago === 'G') add('P.D', true, 'Expedia sin «Collect» (paga en el hotel)');
+    } else if (id === 'hotelbeds') {
+      add('CR', true, 'Hotelbeds (crédito)');
+    } else if (id === 'corteingles') {
+      add('CR', true, 'El Corte Inglés (crédito)');
+    } else if (r.tipoPago === 'AG') {
+      add('CR', true, 'Tipo de pago AG (crédito)');
+    }
+    return out;
+  }
+
+  /** Pista para cuando no hay señal suficiente. */
+  function pista(r) {
+    const id = r.canal && r.canal.id;
+    if (id === 'booking') return 'Booking: BKT si está prepagada, P.D si pone «Cobra a los clientes» (mirar extranet/email)';
+    if (id === 'expedia') return 'Expedia: CR si es Expedia Collect, P.D si paga en el hotel';
+    if (id === 'directo') return 'Web: DINERS si está pagada, P.D si queda pendiente (mirar el folio)';
+    return 'Revisar forma de pago';
+  }
+
+  /**
+   * Forma de pago para el welcome.
+   * @returns {{texto, nivel, motivos, contradictorias, alternativas, avisos, pista}}
+   *   texto: 'BKT' | 'P.D' | 'DINERS' | 'CR' | '?' (o 'BKT / P.D' si se contradicen)
+   */
+  function formaPago(r, cfg) {
+    const C = cfg || CONFIG;
+    const s = senales(r);
+    const fuertes = s.filter((x) => x.fuerte);
+    const usar = fuertes.length ? fuertes : s;
+    const distintas = Array.from(new Set(usar.map((x) => x.texto)));
+    const avisos = [];
+    const id = r.canal && r.canal.id;
+    if (id === 'hotelbeds') avisos.push({ nivel: 'ambar', texto: `Hotelbeds: ${C.HOTELBEDS.aviso}` });
+    if (id === 'corteingles') avisos.push({ nivel: 'ambar', texto: `El Corte Inglés: ${C.CORTE_INGLES.aviso}` });
+    if (!distintas.length) {
+      return { texto: '?', nivel: 'gris', motivos: [], contradictorias: false, alternativas: [], avisos, pista: pista(r) };
+    }
+    const contradictorias = distintas.length > 1;
+    if (contradictorias) avisos.unshift({ nivel: 'ambar', texto: `Formas de pago contradictorias: ${distintas.join(' / ')}` });
+    const texto = distintas.join(' / ');
+    const nivel = contradictorias ? 'ambar' : { 'P.D': 'pd', BKT: 'bkt', DINERS: 'diners', CR: 'cr' }[distintas[0]] || 'gris';
+    return { texto, nivel, motivos: usar.map((x) => x.motivo), contradictorias, alternativas: distintas, avisos, pista: '' };
+  }
+
+  /** Peticiones del cliente / observaciones resumidas (cuna, sofá, factura…), sin repetir. */
+  function peticiones(r, cfg) {
+    const n = notas(r);
+    const out = [];
+    for (const p of (cfg || CONFIG).PETICIONES) if (p.re.test(n) && !out.includes(p.texto)) out.push(p.texto);
+    return out;
+  }
+
+  return { RE, notas, noRef, desayuno, credito, senales, formaPago, peticiones };
+});

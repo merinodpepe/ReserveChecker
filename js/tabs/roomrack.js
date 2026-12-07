@@ -1,0 +1,99 @@
+/*
+ * Turno de noche · Pestaña Room rack (§5): lo que hay que escribir en cada welcome.
+ */
+(function () {
+  'use strict';
+  const { format: f, ui } = window.RC;
+  const esc = ui.esc;
+  const filtros = { soloPendientes: false, soloAvisos: false };
+
+  function tarjeta(a, T) {
+    const r = a.r;
+    const rev = T.marcas.welcome.has(r.loc);
+    const id = `wel-${ui.idSeguro(r.loc)}`;
+    const rojo = a.avisos.some((x) => x.nivel === 'rojo');
+    const obs = r.obs ? `<p class="obs-interna"><span class="t-label">Observaciones</span>${esc(r.obs).replace(/\n/g, '<br>')}</p>` : '';
+    const pets = a.peticiones.length ? `<p class="peticiones">${a.peticiones.map((p) => `<span class="chip chip-gris">${esc(p)}</span>`).join('')}</p>` : '';
+    const enlaces = a.enlazadas.length
+      ? `<p class="enlaces">Va con ${a.enlazadas.map((h) => `<button type="button" class="btn-link" data-act="ir-hab" data-hab="${esc(h)}">hab. ${esc(h)}</button>`).join(', ')}</p>` : '';
+    const pend = a.pendiente && (a.pago.texto.includes('P.D'))
+      ? `<span class="pend ${a.pendiente.valor > 0.004 ? 'pend-rojo' : 'pend-ok'}" title="Según ${esc(a.pendiente.fuente)}">Pendiente ${f.moneda(a.pendiente.valor)}</span>` : '';
+    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
+      <header class="rack-cab">
+        <span class="rack-num">${esc(r.habitacion || '—')}</span>
+        <span class="rack-tipo">${esc(r.productoNombre)} · ${ui.personas(r)}</span>
+        <span class="rack-salida rack-salida-${esc(a.salida.clase)}">${esc(a.salida.texto)}</span>
+      </header>
+      <h3 class="rack-nombre">${esc(r.huesped)}</h3>
+      <div class="welcome" aria-label="Para el welcome">
+        ${ui.chipPago(a.pago, true)}
+        ${a.noRef ? '<span class="wel wel-noref">No ref</span>' : ''}
+        ${a.desayuno ? '<span class="wel wel-des">Des+</span>' : ''}
+        ${a.girar ? '<span class="wel wel-girar" title="Crédito: girar la reserva física">↻ Girar</span>' : ''}
+        ${pend}
+      </div>
+      <p class="rack-canal">${ui.chipCanal(r.canal)}${ui.chipCredito(a.credito)} <span class="sub">${f.fechaCorta(r.llegada).slice(0, 5)} → ${f.fechaCorta(r.salida).slice(0, 5)}</span></p>
+      ${ui.listaAlertas(a.avisos)}${enlaces}${obs}${pets}
+      <footer class="rack-pie"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="welcome" data-loc="${esc(r.loc)}"${rev ? ' checked' : ''}><span class="revisada-texto">Welcome revisado</span></label>
+      <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar localizador">${esc(r.loc)} <span aria-hidden="true">⧉</span></button></footer>
+    </article>`;
+  }
+
+  function render(T) {
+    const cont = document.getElementById('tab-roomrack');
+    if (!T.informes.inhouse) {
+      cont.innerHTML = ui.vacio('Room rack', 'Sube el <b>Listado de Huéspedes Alojados</b> (In House) de Ulysses. Si subes también las <b>Salidas</b> o el <b>summary</b>, se añade el pendiente de cada P.D.');
+      return;
+    }
+    const an = T.calc.roomrack;
+    const hechos = an.filter((a) => T.marcas.welcome.has(a.r.loc)).length;
+    const pct = an.length ? Math.round((hechos / an.length) * 100) : 0;
+    const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
+    const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length));
+    const sinCruce = !T.informes.salidas && !(T.reservas().length);
+    cont.innerHTML = `
+      <div class="tab-cab">
+        <div>
+          <h2>Room rack <span class="cuenta">${ui.plural(an.length, 'habitación ocupada', 'habitaciones ocupadas')}</span></h2>
+          <div class="progreso"><span class="progreso-txt">Welcomes revisados <b>${hechos}</b> / ${an.length}</span>
+            <span class="barra" role="progressbar" aria-label="Welcomes revisados" aria-valuemin="0" aria-valuemax="${an.length}" aria-valuenow="${hechos}"><span class="barra-relleno w-${Math.round(pct / 5) * 5}"></span></span></div>
+        </div>
+        <div class="tab-botones"><button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="roomrack">Imprimir (una hoja)</button></div>
+      </div>
+      <div class="resumen-chips">
+        ${['BKT', 'P.D', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
+        <span class="chip chip-noref">No ref <b>${an.filter((a) => a.noRef).length}</b></span>
+        <span class="chip chip-des">Des+ <b>${an.filter((a) => a.desayuno).length}</b></span>
+        <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloPendientes"${filtros.soloPendientes ? ' checked' : ''}> <span>Ocultar revisados</span></label>
+        <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloAvisos"${filtros.soloAvisos ? ' checked' : ''}> <span>Solo con avisos</span></label>
+      </div>
+      ${sinCruce ? '<p class="mensaje mensaje-aviso">Sin Salidas ni summary cargados no se sabe el pendiente de las P.D ni si las web flexibles están pagadas.</p>' : ''}
+      <div class="racks">${lista.map((a) => tarjeta(a, T)).join('') || '<p class="sin-resultados">No queda ninguna con estos filtros.</p>'}</div>`;
+  }
+
+  function enlazar(T) {
+    const cont = document.getElementById('tab-roomrack');
+    cont.addEventListener('change', (e) => {
+      const c = e.target;
+      if (c.dataset.act === 'welcome') {
+        if (c.checked) T.marcas.welcome.add(c.dataset.loc); else T.marcas.welcome.delete(c.dataset.loc);
+        T.cambioMarcas('roomrack', `[data-act="welcome"][data-loc="${CSS.escape(c.dataset.loc)}"]`);
+      } else if (c.dataset.act === 'filtro') {
+        filtros[c.dataset.filtro] = c.checked;
+        render(T);
+      }
+    });
+    cont.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act="ir-hab"]');
+      if (!b) return;
+      const destino = document.getElementById(`hab-${b.dataset.hab}`);
+      if (!destino) return;
+      destino.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      destino.classList.add('resaltar');
+      setTimeout(() => destino.classList.remove('resaltar'), 1600);
+    });
+  }
+
+  window.RC.tabs = window.RC.tabs || {};
+  window.RC.tabs.roomrack = { render, enlazar };
+})();

@@ -54,7 +54,7 @@
 
     const ck = d.checklist;
     if (ck && ck.pendientes && ck.pendientes.length) {
-      add(`Checklist sin terminar (${ck.hechos}/${ck.total})`, ck.pendientes);
+      add(`Guía del turno sin terminar (${ck.hechos}/${ck.total})`, ck.pendientes);
     }
     if (d.faltan && d.faltan.length) add('Informes no cargados', d.faltan);
 

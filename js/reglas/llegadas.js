@@ -185,7 +185,7 @@
       if (r.tarifa && !r.tarifa.codigo) alertas.push({ nivel: 'ambar', id: 'tarifa', texto: 'Sin código de tarifa' });
       const habitacionesPersona = Math.max(porBase.get(r.locBase) || 1, porNombre.get(r.claveNombre) || 1);
       if (habitacionesPersona > 1) alertas.push({ nivel: 'ambar', id: 'proforma', texto: `${habitacionesPersona} habitaciones de la misma persona: hacer una proforma por habitación` });
-      if (pago.texto === '?') alertas.push({ nivel: 'ambar', id: 'pagoDesconocido', texto: pago.pista });
+      if (pago.texto === '?') alertas.push({ nivel: 'pista', id: 'pagoDesconocido', texto: pago.pista });
       const deposito = cfg.DEPOSITOS.canales.includes(r.canal.id)
         ? { cuando: noRef ? 'ya' : 'dia-antes', texto: noRef ? 'No ref: depósito ya' : 'Flexible: depósito el día antes' }
         : null;

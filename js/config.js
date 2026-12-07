@@ -164,8 +164,8 @@
 
   /** Avisos por hora del dispositivo (Checklist). minutos: cuánto dura el banner si no se cierra. */
   const AVISOS_HORA = [
-    { id: 'puertas', hora: '23:00', minutos: 30, titulo: 'Puertas en 50', texto: 'Pon las puertas en 50 (círculo rojo con raya blanca).', paso: 'p2-1' },
-    { id: 'cierre', hora: '02:00', minutos: 30, titulo: 'Hacer el cierre', texto: 'Son las 2:00: haz el cierre aunque falten check-ins.', paso: 'p8-1' },
+    { id: 'puertas', hora: '23:00', minutos: 30, titulo: 'Puertas en 50', texto: 'Pon las puertas en 50 (círculo rojo con raya blanca).' },
+    { id: 'cierre', hora: '02:00', minutos: 30, titulo: 'Hacer el cierre', texto: 'Son las 2:00: haz el cierre aunque falten check-ins.' },
   ];
 
   return {

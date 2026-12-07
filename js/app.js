@@ -1,5 +1,6 @@
 /*
- * ReserveChecker · Interfaz. Todo en memoria: nada se envía ni se guarda.
+ * ReserveChecker · Pestaña «Reservas del día» del Turno de noche. Todo en memoria: nada se envía ni se guarda.
+ * La carga de archivos, el tema y «Borrar datos» los lleva main.js; aquí llegan los lotes ya leídos.
  */
 (function () {
   'use strict';
@@ -36,14 +37,7 @@
   const esCancelada = (r) => rules.categoriaEstado(r) === 'cancelada';
   const alertasDe = (r) => estado.alertas.get(r.loc) || [];
 
-  let toastTimer = null;
-  function toast(msg) {
-    const t = $('#toast');
-    t.textContent = msg;
-    t.classList.add('visible');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('visible'), 2600);
-  }
+  const toast = (msg) => window.RC.ui.toast(msg);
 
   function mostrarMensajes(lista, tipo) {
     const destino = estado.lotes.length ? $('#mensajes') : $('#errores-vacio');
@@ -56,52 +50,17 @@
     $('#errores-vacio').innerHTML = '';
   }
 
-  // ---------------------------------------------------------------- carga de archivos
-  function decodificarTexto(buffer) {
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
-    } catch (e) {
-      return new TextDecoder('windows-1252').decode(buffer);
-    }
-  }
-
-  async function procesarArchivos(lista) {
-    const archivos = Array.from(lista || []).sort((a, b) => a.lastModified - b.lastModified);
-    if (!archivos.length) return;
+  // ---------------------------------------------------------------- carga (desde main.js)
+  /** Añade un lote ya leído (summary de reservas). Si un localizador se repite, gana el último. */
+  function anadirLote(archivo, reservas, avisos) {
     limpiarMensajes();
-    const errores = [];
-    const avisos = [];
-    let nuevas = 0;
     const antes = estado.reservas.length;
-    for (const archivo of archivos) {
-      const tipo = parser.tipoArchivo(archivo.name);
-      if (!tipo) {
-        errores.push(`"${archivo.name}": formato no reconocido. Usa un export .tsv, .csv o .xlsx del PMS.`);
-        continue;
-      }
-      try {
-        const buffer = await archivo.arrayBuffer();
-        if (!buffer.byteLength) throw new parser.ErrorImportacion(`El archivo "${archivo.name}" está vacío.`);
-        const lote = tipo === 'xlsx'
-          ? parser.parseXlsx(buffer, archivo.name, window.XLSX)
-          : parser.parseTexto(decodificarTexto(buffer), archivo.name);
-        estado.lotes.push({ archivo: archivo.name, reservas: lote.reservas, avisos: lote.avisos });
-        avisos.push(...lote.avisos.map((a) => `${archivo.name}: ${a}`));
-        nuevas += lote.reservas.length;
-      } catch (e) {
-        errores.push(e instanceof parser.ErrorImportacion ? e.message : `No se pudo leer "${archivo.name}". ¿Es un export del PMS?`);
-        if (!(e instanceof parser.ErrorImportacion)) console.error(e);
-      }
-    }
+    estado.lotes.push({ archivo, reservas, avisos: avisos || [] });
     recalcular();
     render();
-    mostrarMensajes(errores, 'error');
-    mostrarMensajes(avisos.slice(0, 20), 'aviso');
-    if (nuevas) {
-      const repetidas = antes + nuevas - estado.reservas.length;
-      toast(`${plural(estado.reservas.length, 'reserva', 'reservas')} en total` +
-        (repetidas ? ` · ${plural(repetidas, 'repetida sustituida', 'repetidas sustituidas')} por la del último archivo` : ''));
-    }
+    mostrarMensajes((avisos || []).slice(0, 20).map((a) => `${archivo}: ${a}`), 'aviso');
+    const repetidas = antes + reservas.length - estado.reservas.length;
+    return { total: estado.reservas.length, repetidas };
   }
 
   function recalcular() {
@@ -125,10 +84,7 @@
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
     sincronizarControles();
     limpiarMensajes();
-    $('#input-archivos').value = '';
     render();
-    toast('Datos borrados de la memoria');
-    $('#dropzone').focus();
   }
 
   // ---------------------------------------------------------------- datos de ejemplo (ficticios)
@@ -144,10 +100,8 @@
     ];
     const tsv = [cab].concat(filas.map((f2) => f2.join('\t'))).join('\n');
     const lote = parser.parseTexto(tsv, 'ejemplo (ficticio).tsv');
-    estado.lotes.push({ archivo: 'ejemplo (ficticio).tsv', reservas: lote.reservas, avisos: [] });
-    limpiarMensajes();
-    recalcular();
-    render();
+    anadirLote('ejemplo (ficticio).tsv', lote.reservas, []);
+    avisarCambio();
     toast('Cargadas 4 reservas ficticias de ejemplo');
   }
 
@@ -477,12 +431,16 @@
     ).join('') + `<span class="archivos-total">${plural(estado.reservas.length, 'reserva', 'reservas')}${filas !== estado.reservas.length ? ` (${filas - estado.reservas.length} repetidas)` : ''}</span>`;
   }
 
+  /** Avisa a main.js de que cambió algo (contadores de la pestaña, nota para el jefe). */
+  function avisarCambio() {
+    document.dispatchEvent(new CustomEvent('rc:reservas-cambio'));
+  }
+
   function render() {
     const hay = estado.lotes.length > 0;
     $('#vacio').hidden = hay;
     $('#contenido').hidden = !hay;
-    document.body.classList.toggle('con-datos', hay);
-    if (typeof medirTopbar === 'function') medirTopbar();
+    $('#tab-reservas').classList.toggle('con-datos', hay);
     if (!hay) return;
     $('#vista-tabla').setAttribute('aria-pressed', String(estado.vista === 'tabla'));
     $('#vista-tarjetas').setAttribute('aria-pressed', String(estado.vista === 'tarjetas'));
@@ -556,24 +514,6 @@
     toast(`Exportadas ${plural(lista.length, 'reserva', 'reservas')}`);
   }
 
-  const TEMAS = ['auto', 'oscuro', 'claro'];
-  const ICONOS_TEMA = {
-    auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z"/></svg>',
-    oscuro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5z"/></svg>',
-    claro: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.8 2.8-1.4 1.4zM15.6 17l1.4-1.4 2.8 2.8-1.4 1.4zM4.2 18.4l2.8-2.8 1.4 1.4-2.8 2.8zM15.6 7l2.8-2.8 1.4 1.4-2.8 2.8z"/></svg>',
-  };
-  const NOMBRE_TEMA = { auto: 'automático', oscuro: 'oscuro', claro: 'claro' };
-  function cambiarTema() {
-    estado.tema = TEMAS[(TEMAS.indexOf(estado.tema) + 1) % TEMAS.length];
-    if (estado.tema === 'auto') delete document.documentElement.dataset.tema;
-    else document.documentElement.dataset.tema = estado.tema;
-    const b = $('#btn-tema');
-    b.setAttribute('aria-label', `Tema: ${NOMBRE_TEMA[estado.tema]}`);
-    b.title = `Tema: ${NOMBRE_TEMA[estado.tema]} (pulsa para cambiar)`;
-    b.innerHTML = ICONOS_TEMA[estado.tema];
-    toast(`Tema ${NOMBRE_TEMA[estado.tema]}`);
-  }
-
   function sincronizarControles() {
     const F = estado.filtros;
     $('#buscar').value = F.buscar;
@@ -585,74 +525,17 @@
     $('#f-creacion-hasta').value = F.creacionHasta;
   }
 
-  const TEXTO_BORRAR = 'Borrar<span class="largo">datos</span>';
-  let borrarArmado = null;
-  function pulsarBorrar() {
-    const b = $('#btn-borrar');
-    if (borrarArmado) {
-      clearTimeout(borrarArmado);
-      borrarArmado = null;
-      b.innerHTML = TEXTO_BORRAR;
-      b.classList.remove('armado');
-      borrarTodo();
-      return;
-    }
-    b.textContent = '¿Seguro? Otra vez';
-    b.classList.add('armado');
-    borrarArmado = setTimeout(() => {
-      borrarArmado = null;
-      b.innerHTML = TEXTO_BORRAR;
-      b.classList.remove('armado');
-    }, 4000);
-  }
-
   // ---------------------------------------------------------------- eventos
   function enlazar() {
-    const input = $('#input-archivos');
-    const abrir = () => input.click();
-    $('#btn-cargar').addEventListener('click', abrir);
+    const abrir = () => window.RC.abrirCarga();
     $('#btn-anadir').addEventListener('click', abrir);
     $('#dropzone').addEventListener('click', abrir);
     $('#dropzone').addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); }
     });
-    input.addEventListener('change', () => {
-      procesarArchivos(input.files);
-      input.value = '';
-    });
     $('#btn-ejemplo').addEventListener('click', datosEjemplo);
-    $('#btn-borrar').addEventListener('click', pulsarBorrar);
     $('#btn-exportar').addEventListener('click', exportarCSV);
-    $('#btn-imprimir').addEventListener('click', () => window.print());
-    $('#btn-tema').addEventListener('click', cambiarTema);
-
-    // Arrastrar y soltar en toda la ventana.
-    const overlay = $('#soltar-overlay');
-    let profundidad = 0;
-    const conArchivos = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
-    window.addEventListener('dragenter', (e) => {
-      if (!conArchivos(e)) return;
-      e.preventDefault();
-      profundidad++;
-      overlay.hidden = false;
-    });
-    window.addEventListener('dragover', (e) => {
-      if (!conArchivos(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = 'copy';
-    });
-    window.addEventListener('dragleave', (e) => {
-      if (!conArchivos(e)) return;
-      profundidad = Math.max(0, profundidad - 1);
-      if (!profundidad) overlay.hidden = true;
-    });
-    window.addEventListener('drop', (e) => {
-      if (!conArchivos(e)) return;
-      e.preventDefault();
-      profundidad = 0;
-      overlay.hidden = true;
-      procesarArchivos(e.dataTransfer.files);
-    });
+    $('#btn-imprimir').addEventListener('click', () => window.RC.ui.imprimir('reservas'));
 
     // Filtros
     let tBuscar = null;
@@ -695,7 +578,7 @@
     });
 
     // Acciones dentro de la lista y contadores (delegación).
-    document.addEventListener('click', (e) => {
+    $('#tab-reservas').addEventListener('click', (e) => {
       const b = e.target.closest('button[data-accion]');
       if (!b) return;
       const loc = b.dataset.loc;
@@ -719,6 +602,7 @@
           recalcular();
           render();
           if (!estado.lotes.length) limpiarMensajes();
+          avisarCambio();
           break;
         default:
       }
@@ -733,11 +617,12 @@
         if (c.checked) estado.hechos.add(loc); else estado.hechos.delete(loc);
       } else return;
       renderConFoco();
+      avisarCambio();
     });
 
     // Atajo: "/" enfoca el buscador.
     document.addEventListener('keydown', (e) => {
-      if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && estado.lotes.length) {
+      if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && estado.lotes.length && !$('#tab-reservas').hidden) {
         e.preventDefault();
         $('#buscar').focus();
       }
@@ -753,11 +638,26 @@
     }, 60000);
   }
 
-  function medirTopbar() {
-    if (!$('.topbar')) return;
-    document.documentElement.style.setProperty('--alto-top', `${$('.topbar').offsetHeight}px`);
+  /** Rojos pendientes (para el contador de la pestaña). */
+  function contarRojos() {
+    let n = 0;
+    for (const r of estado.reservas) {
+      for (const a of alertasDe(r)) if (a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc))) n++;
+    }
+    return n;
   }
-  window.addEventListener('resize', medirTopbar);
+
+  window.RC.reservasTab = {
+    anadirLote,
+    borrar: borrarTodo,
+    render,
+    contarRojos,
+    reservas: () => estado.reservas,
+    progreso: () => {
+      const base = estado.reservas.filter((r) => !esCancelada(r));
+      return { revisadas: base.filter((r) => estado.revisadas.has(r.loc)).length, total: base.length };
+    },
+  };
 
   enlazar();
   render();

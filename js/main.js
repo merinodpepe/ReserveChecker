@@ -1,0 +1,485 @@
+/*
+ * Turno de noche · Arranque: pestañas, zona de carga común, detección de informes, avisos de hora,
+ * tema y «Borrar datos». Todo vive en memoria: recargar la página lo borra todo.
+ */
+(function () {
+  'use strict';
+  const RC = window.RC;
+  const { format: f, ui, registro, reglas, config } = RC;
+  const $ = ui.$;
+  const esc = ui.esc;
+
+  const PESTANAS = ['checklist', 'reservas', 'salidas', 'roomrack', 'llegadas', 'mossos', 'nota'];
+  const NOMBRES_INFORME = {
+    summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
+  };
+
+  // ---------------------------------------------------------------- estado (solo memoria)
+  const T = {
+    informes: { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], summary: [] },
+    marcas: null,
+    dia: null,
+    diaManual: false,
+    calc: {},
+    activa: 'checklist',
+  };
+  function marcasVacias() {
+    return {
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), depositos: new Set(), facturas: new Map(), observaciones: '',
+    };
+  }
+  T.marcas = marcasVacias();
+  T.reservas = () => (RC.reservasTab ? RC.reservasTab.reservas() : []);
+  T.pestanaActiva = () => T.activa;
+
+  // ---------------------------------------------------------------- día del turno
+  function diaPorDefecto() {
+    const ahora = new Date();
+    const hoy = f.isoHoy(ahora);
+    return ahora.getHours() >= 12 ? ui.sumarDias(hoy, 1) : hoy; // por la noche se prepara el día siguiente
+  }
+  function deducirDia() {
+    if (T.diaManual && T.dia) return T.dia;
+    const lle = Array.from(T.informes.llegadas.values()).sort((a, b) => b.orden - a.orden)[0];
+    if (lle && lle.fecha) return lle.fecha;
+    if (T.informes.salidas && T.informes.salidas.fecha) return T.informes.salidas.fecha;
+    if (T.informes.inhouse) return T.informes.inhouse.fecha || reglas.roomrack.diaReferencia(T.informes.inhouse.filas);
+    return diaPorDefecto();
+  }
+
+  // ---------------------------------------------------------------- cálculo
+  function todasLlegadas() {
+    return Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
+  }
+  function siteminderCombinado() {
+    const mapa = new Map();
+    for (const lote of T.informes.siteminder) for (const r of lote.filas) mapa.set(`${r.ref}|${r.llegada}|${r.estado}`, r);
+    return Array.from(mapa.values());
+  }
+
+  function recalcular() {
+    T.dia = deducirDia();
+    const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
+    const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
+    const llegadas = todasLlegadas();
+    const summary = T.reservas();
+    T.calc.salidas = reglas.salidas.analizar(salidas, { inhouse });
+    T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
+    T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.dia });
+    T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
+    T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
+    recalcularNota();
+  }
+
+  function recalcularNota() {
+    const pasos = RC.checklistDatos.todosLosPasos();
+    const pendientes = pasos.filter((p) => !T.marcas.checklist.has(p.id));
+    const faltan = Object.keys(NOMBRES_INFORME).filter((id) => !hayInforme(id)).map((id) => NOMBRES_INFORME[id]);
+    T.calc.nota = reglas.nota.generar({
+      fecha: T.dia, salidas: T.calc.salidas, roomrack: T.calc.roomrack, comparacion: T.calc.comparacion, arrivals: T.calc.arrivals,
+      depositosHechos: T.marcas.depositos,
+      checklist: { total: pasos.length, hechos: pasos.length - pendientes.length, pendientes: pendientes.map((p) => `${p.seccion} · ${p.titulo}`) },
+      faltan, observaciones: T.marcas.observaciones,
+    });
+    renderBadges();
+  }
+  T.recalcularNota = recalcularNota;
+
+  T.hayInforme = (id) => hayInforme(id);
+  function hayInforme(id) {
+    if (id === 'summary') return T.reservas().length > 0;
+    if (id === 'llegadas') return T.informes.llegadas.size > 0;
+    if (id === 'siteminder') return T.informes.siteminder.length > 0;
+    return !!T.informes[id];
+  }
+
+  // ---------------------------------------------------------------- render
+  function badge(nombre, n, nivel) {
+    const el = document.querySelector(`[data-badge="${nombre}"]`);
+    if (!el) return;
+    el.textContent = n ? String(n) : '';
+    el.className = `badge${n ? ` badge-${nivel}` : ''}`;
+  }
+  function renderBadges() {
+    const c = T.calc;
+    badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
+    const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo')).length;
+    const salA = (c.salidas || []).filter((a) => a.alertas.length).length;
+    badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
+    const rrR = (c.roomrack || []).filter((a) => a.avisos.some((x) => x.nivel === 'rojo')).length;
+    const rrPend = (c.roomrack || []).filter((a) => !T.marcas.welcome.has(a.r.loc)).length;
+    badge('roomrack', rrR || rrPend, rrR ? 'rojo' : 'gris');
+    let lleR = 0;
+    for (const d of (c.comparacion && c.comparacion.fechas) || []) {
+      lleR += d.faltanEnUlysses.length + d.canceladas.filter((x) => x.activaEnUlysses).length
+        + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
+    }
+    lleR += (c.arrivals || []).filter((a) => a.especialSinAsignar || a.twin1).length;
+    badge('llegadas', lleR, 'rojo');
+    badge('nota', c.nota ? c.nota.total : 0, 'gris');
+  }
+
+  function renderInformes() {
+    const chips = [];
+    const chip = (id, tab, texto, detalle, quitar) => chips.push(
+      `<span class="inf inf-ok"><button type="button" class="inf-ir" data-act="ir" data-tab="${tab}" title="${esc(detalle)}"><span aria-hidden="true">✓</span> ${esc(texto)}</button>` +
+      `<button type="button" class="inf-quitar" data-act="quitar-informe" data-informe="${quitar}" aria-label="Quitar ${esc(texto)}">×</button></span>`);
+    const falta = (id, tab) => chips.push(`<span class="inf inf-falta"><button type="button" class="inf-ir" data-act="abrir-carga" title="Falta: ${esc(NOMBRES_INFORME[id])}">${esc(NOMBRES_INFORME[id])}: falta</button></span>`);
+    if (hayInforme('summary')) chip('summary', 'reservas', `Summary · ${T.reservas().length}`, T.informes.summary.join(', ') || 'summary', 'summary');
+    else falta('summary', 'reservas');
+    if (T.informes.llegadas.size) {
+      for (const [fecha, l] of Array.from(T.informes.llegadas.entries()).sort()) {
+        chip('llegadas', 'llegadas', `Llegadas ${f.fechaCorta(fecha).slice(0, 5)} · ${l.filas.length}`, l.archivo, `llegadas|${fecha}`);
+      }
+    } else falta('llegadas', 'llegadas');
+    if (T.informes.salidas) chip('salidas', 'salidas', `Salidas ${T.informes.salidas.fecha ? f.fechaCorta(T.informes.salidas.fecha).slice(0, 5) : ''} · ${T.informes.salidas.filas.length}`, T.informes.salidas.archivo, 'salidas');
+    else falta('salidas', 'salidas');
+    if (T.informes.inhouse) chip('inhouse', 'roomrack', `In House · ${T.informes.inhouse.filas.length}`, T.informes.inhouse.archivo, 'inhouse');
+    else falta('inhouse', 'roomrack');
+    if (T.informes.siteminder.length) {
+      const sm = siteminderCombinado();
+      const fechas = Array.from(new Set(sm.map((r) => r.llegada))).sort().map((x) => f.fechaCorta(x).slice(0, 5));
+      chip('siteminder', 'llegadas', `SiteMinder ${fechas.join(' y ')} · ${sm.length}`, T.informes.siteminder.map((l) => l.archivo).join(', '), 'siteminder');
+    } else falta('siteminder', 'llegadas');
+    const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
+    $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
+    $('#dia-turno').value = T.dia || '';
+    document.body.classList.toggle('sin-informes', n === 0);
+  }
+
+  function renderTab(id) {
+    if (id === 'reservas') return; // ReserveChecker se pinta solo
+    const mod = RC.tabs[id];
+    if (mod && mod.render) mod.render(T);
+  }
+
+  function renderTodo() {
+    renderInformes();
+    for (const id of PESTANAS) renderTab(id);
+    renderBadges();
+  }
+
+  /** Tras cambiar una marca: recalcula la nota y repinta la pestaña manteniendo el foco. */
+  T.cambioMarcas = function (tab, selectorFoco) {
+    recalcularNota();
+    if (tab) {
+      renderTab(tab);
+      if (selectorFoco) { const el = document.querySelector(selectorFoco); if (el) el.focus(); }
+    }
+    if (T.activa === 'nota' && tab !== 'nota') renderTab('nota');
+  };
+
+  // ---------------------------------------------------------------- pestañas
+  function irA(id, opciones) {
+    if (!PESTANAS.includes(id)) id = 'checklist';
+    T.activa = id;
+    for (const p of PESTANAS) {
+      $(`#tab-${p}`).hidden = p !== id;
+      const b = $(`#pt-${p}`);
+      b.setAttribute('aria-selected', String(p === id));
+      b.tabIndex = p === id ? 0 : -1;
+    }
+    if (opciones && opciones.modo && RC.tabs.llegadas) RC.tabs.llegadas.modo(opciones.modo);
+    if (id === 'mossos') RC.tabs.mossos.mostrar();
+    if (id === 'nota' || (opciones && opciones.modo)) renderTab(id);
+    if (history.replaceState) history.replaceState(null, '', `#${id}`);
+    if (opciones && opciones.ancla) {
+      const el = document.getElementById(opciones.ancla);
+      if (el) { el.scrollIntoView({ block: 'start' }); return; }
+    }
+    window.scrollTo(0, 0);
+  }
+  T.irA = irA;
+
+  // ---------------------------------------------------------------- carga de informes
+  function decodificarTexto(buffer) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch (e) {
+      return new TextDecoder('windows-1252').decode(buffer);
+    }
+  }
+
+  let orden = 0;
+  /** Guarda un informe ya leído en su sitio. Devuelve texto para el resumen. */
+  function guardar(inf) {
+    orden++;
+    switch (inf.id) {
+      case 'summary': {
+        T.informes.summary.push(inf.archivo);
+        RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
+        break;
+      }
+      case 'llegadas': T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf)); break;
+      case 'salidas': T.informes.salidas = Object.assign({ orden }, inf); break;
+      case 'inhouse': T.informes.inhouse = Object.assign({ orden }, inf); break;
+      case 'siteminder': T.informes.siteminder.push(Object.assign({ orden }, inf)); break;
+      default:
+    }
+    return `${inf.nombre} → ${ui.plural(inf.filas.length, 'fila', 'filas')}`;
+  }
+
+  function mensajes(lista, tipo) {
+    if (!lista.length) return;
+    $('#mensajes-globales').insertAdjacentHTML('beforeend', lista.map((m) => `<p class="mensaje mensaje-${tipo}">${esc(m)}</p>`).join(''));
+  }
+
+  /** archivos: [{ nombre, texto } | { nombre, buffer, xlsx: true }] */
+  function procesar(archivos) {
+    $('#mensajes-globales').innerHTML = '';
+    const ok = [];
+    const errores = [];
+    const avisos = [];
+    const destinos = new Set();
+    for (const a of archivos) {
+      try {
+        const inf = a.xlsx ? registro.leerXlsx(a.buffer, a.nombre, window.XLSX) : registro.leerTexto(a.texto, a.nombre);
+        ok.push(guardar(inf));
+        destinos.add(inf.pestana);
+        if (inf.id !== 'summary') avisos.push(...inf.avisos.slice(0, 5).map((x) => `${a.nombre}: ${x}`));
+      } catch (e) {
+        errores.push(e instanceof registro.InformeNoReconocido || e instanceof RC.parser.ErrorImportacion
+          ? e.message : `No se pudo leer "${a.nombre}": ${e.message}`);
+        if (!(e instanceof registro.InformeNoReconocido || e instanceof RC.parser.ErrorImportacion)) console.error(e);
+      }
+    }
+    recalcular();
+    renderTodo();
+    mensajes(errores, 'error');
+    mensajes(avisos, 'aviso');
+    if (ok.length) ui.toast(ok.length === 1 ? ok[0] : `${ok.length} informes cargados`);
+    return destinos;
+  }
+
+  async function procesarArchivos(lista) {
+    const archivos = [];
+    for (const archivo of Array.from(lista || [])) {
+      const ext = String(archivo.name).toLowerCase().split('.').pop();
+      if (!['tsv', 'csv', 'txt', 'xlsx', 'xls'].includes(ext)) {
+        mensajes([`"${archivo.name}": formato no reconocido. Usa .csv, .tsv o .xlsx.`], 'error');
+        continue;
+      }
+      const buffer = await archivo.arrayBuffer();
+      if (ext === 'xlsx' || ext === 'xls') archivos.push({ nombre: archivo.name, buffer, xlsx: true });
+      else archivos.push({ nombre: archivo.name, texto: decodificarTexto(buffer) });
+    }
+    if (archivos.length) procesar(archivos);
+  }
+
+  function abrirCarga() { $('#input-archivos').click(); }
+  RC.abrirCarga = abrirCarga;
+
+  function cargarEjemplo() {
+    if (!RC.ejemplo) return;
+    procesar(RC.ejemplo.archivos.map((a) => ({ nombre: a.nombre, texto: a.texto })));
+    ui.toast('Cargados los 5 informes de ejemplo (datos ficticios)');
+  }
+
+  function quitarInforme(clave) {
+    const [id, fecha] = clave.split('|');
+    if (id === 'summary') { T.informes.summary = []; RC.reservasTab.borrar(); }
+    else if (id === 'llegadas') T.informes.llegadas.delete(fecha);
+    else if (id === 'siteminder') T.informes.siteminder = [];
+    else T.informes[id] = null;
+    recalcular();
+    renderTodo();
+  }
+
+  function borrarTodo() {
+    T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], summary: [] };
+    T.marcas = marcasVacias();
+    T.diaManual = false;
+    RC.reservasTab.borrar();
+    $('#mensajes-globales').innerHTML = '';
+    $('#input-archivos').value = '';
+    recalcular();
+    renderTodo();
+    ui.toast('Datos borrados de la memoria');
+  }
+
+  const TEXTO_BORRAR = 'Borrar<span class="largo">datos</span>';
+  let borrarArmado = null;
+  function pulsarBorrar() {
+    const b = $('#btn-borrar');
+    if (borrarArmado) {
+      clearTimeout(borrarArmado);
+      borrarArmado = null;
+      b.innerHTML = TEXTO_BORRAR;
+      b.classList.remove('armado');
+      borrarTodo();
+      return;
+    }
+    b.textContent = '¿Seguro? Otra vez';
+    b.classList.add('armado');
+    borrarArmado = setTimeout(() => {
+      borrarArmado = null;
+      b.innerHTML = TEXTO_BORRAR;
+      b.classList.remove('armado');
+    }, 4000);
+  }
+
+  // ---------------------------------------------------------------- tema (se recuerda: no es un dato personal)
+  const TEMAS = ['auto', 'oscuro', 'claro'];
+  const ICONOS_TEMA = {
+    auto: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z"/></svg>',
+    oscuro: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14.5A9 9 0 0 1 9.5 3a9 9 0 1 0 11.5 11.5z"/></svg>',
+    claro: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M11 1h2v4h-2zM11 19h2v4h-2zM1 11h4v2H1zM19 11h4v2h-4zM4.2 5.6l1.4-1.4 2.8 2.8-1.4 1.4zM15.6 17l1.4-1.4 2.8 2.8-1.4 1.4zM4.2 18.4l2.8-2.8 1.4 1.4-2.8 2.8zM15.6 7l2.8-2.8 1.4 1.4-2.8 2.8z"/></svg>',
+  };
+  const NOMBRE_TEMA = { auto: 'automático', oscuro: 'oscuro', claro: 'claro' };
+  let tema = 'auto';
+  function aplicarTema(t, avisar) {
+    tema = TEMAS.includes(t) ? t : 'auto';
+    if (tema === 'auto') delete document.documentElement.dataset.tema;
+    else document.documentElement.dataset.tema = tema;
+    const b = $('#btn-tema');
+    b.setAttribute('aria-label', `Tema: ${NOMBRE_TEMA[tema]}`);
+    b.title = `Tema: ${NOMBRE_TEMA[tema]} (pulsa para cambiar)`;
+    b.innerHTML = ICONOS_TEMA[tema];
+    try { localStorage.setItem('turno.tema', tema); } catch (e) { /* sin almacenamiento */ }
+    if (avisar) ui.toast(`Tema ${NOMBRE_TEMA[tema]}`);
+  }
+
+  // ---------------------------------------------------------------- avisos de hora (23:00 y 2:00)
+  const avisosCerrados = new Set();
+  const notificados = new Set();
+  function avisoActivo() {
+    const ahora = new Date();
+    const min = ahora.getHours() * 60 + ahora.getMinutes();
+    for (const a of config.AVISOS_HORA) {
+      const [h, m] = a.hora.split(':').map(Number);
+      const desde = (min - (h * 60 + m) + 1440) % 1440;
+      if (desde < a.minutos) {
+        const clave = `${a.id}|${f.isoHoy(ahora)}`;
+        if (!avisosCerrados.has(clave)) return { a, clave };
+      }
+    }
+    return null;
+  }
+  function comprobarAvisos() {
+    const act = avisoActivo();
+    const el = $('#aviso-hora');
+    if (!act) { el.hidden = true; el.innerHTML = ''; }
+    else if (el.dataset.clave !== act.clave || el.hidden) {
+      el.dataset.clave = act.clave;
+      el.innerHTML = `<span class="aviso-hora-icono" aria-hidden="true">⏰</span><div><strong>${esc(act.a.hora)} · ${esc(act.a.titulo)}</strong><span>${esc(act.a.texto)}</span></div>
+        <button type="button" class="btn btn-top" data-act="cerrar-aviso" data-clave="${esc(act.clave)}">Entendido</button>`;
+      el.hidden = false;
+      if (!notificados.has(act.clave) && 'Notification' in window && Notification.permission === 'granted') {
+        notificados.add(act.clave);
+        try { new Notification(`Turno de noche · ${act.a.titulo}`, { body: act.a.texto, tag: act.clave }); } catch (e) { /* móvil sin soporte */ }
+      }
+    }
+    if (RC.tabs.checklist) RC.tabs.checklist.renderProximoAviso();
+  }
+  function botonNotificaciones() {
+    const b = $('#btn-notificaciones');
+    if (!('Notification' in window)) { b.hidden = true; return; }
+    if (Notification.permission === 'granted') { b.textContent = '🔔 Avisos del navegador activados'; b.disabled = true; }
+    else if (Notification.permission === 'denied') { b.textContent = 'Avisos bloqueados en el navegador'; b.disabled = true; }
+  }
+
+  // ---------------------------------------------------------------- eventos
+  function medirTopbar() {
+    const alto = $('.topbar').offsetHeight + $('.pestanas').offsetHeight;
+    document.documentElement.style.setProperty('--alto-top', `${alto}px`);
+    document.documentElement.style.setProperty('--alto-barra', `${$('.topbar').offsetHeight}px`);
+  }
+
+  function enlazar() {
+    const input = $('#input-archivos');
+    input.addEventListener('change', () => { procesarArchivos(input.files); input.value = ''; });
+    $('#btn-cargar').addEventListener('click', abrirCarga);
+    $('#btn-anadir-global').addEventListener('click', abrirCarga);
+    $('#btn-ejemplo-turno').addEventListener('click', cargarEjemplo);
+    $('#btn-borrar').addEventListener('click', pulsarBorrar);
+    $('#btn-tema').addEventListener('click', () => aplicarTema(TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length], true));
+    const dz = $('#dropzone-global');
+    dz.addEventListener('click', abrirCarga);
+    dz.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirCarga(); } });
+    $('#dia-turno').addEventListener('change', (e) => {
+      T.diaManual = !!e.target.value;
+      T.dia = e.target.value || null;
+      recalcular();
+      renderTodo();
+    });
+
+    // Pestañas: clic y flechas
+    $('#pestanas').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (b) irA(b.dataset.tab);
+    });
+    $('#pestanas').addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+      e.preventDefault();
+      let i = PESTANAS.indexOf(T.activa);
+      if (e.key === 'ArrowLeft') i = (i - 1 + PESTANAS.length) % PESTANAS.length;
+      if (e.key === 'ArrowRight') i = (i + 1) % PESTANAS.length;
+      if (e.key === 'Home') i = 0;
+      if (e.key === 'End') i = PESTANAS.length - 1;
+      irA(PESTANAS[i]);
+      $(`#pt-${PESTANAS[i]}`).focus();
+    });
+
+    // Acciones comunes (data-act) en toda la página, salvo dentro de ReserveChecker.
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]');
+      if (!b || b.closest('#tab-reservas')) return;
+      switch (b.dataset.act) {
+        case 'ir':
+          irA(b.dataset.tab, { ancla: b.dataset.ancla, modo: b.dataset.modo });
+          if (b.dataset.paso) {
+            const el = document.getElementById(`paso-${b.dataset.paso}`);
+            if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('resaltar'); setTimeout(() => el.classList.remove('resaltar'), 1600); }
+          }
+          break;
+        case 'ir-ancla': { const el = document.getElementById(b.dataset.ancla); if (el) el.scrollIntoView({ block: 'start' }); break; }
+        case 'abrir-carga': abrirCarga(); break;
+        case 'quitar-informe': quitarInforme(b.dataset.informe); break;
+        case 'copiar': ui.copiar(b.dataset.texto); break;
+        case 'imprimir': ui.imprimir(b.dataset.variante); break;
+        case 'cerrar-aviso': avisosCerrados.add(b.dataset.clave); comprobarAvisos(); break;
+        default:
+      }
+    });
+    $('#btn-notificaciones').addEventListener('click', async () => {
+      try { await Notification.requestPermission(); } catch (e) { /* navegador antiguo */ }
+      botonNotificaciones();
+    });
+
+    // Arrastrar y soltar en toda la ventana.
+    const overlay = $('#soltar-overlay');
+    let profundidad = 0;
+    const conArchivos = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    window.addEventListener('dragenter', (e) => { if (!conArchivos(e) || T.activa === 'mossos') return; e.preventDefault(); profundidad++; overlay.hidden = false; });
+    window.addEventListener('dragover', (e) => { if (!conArchivos(e) || T.activa === 'mossos') return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+    window.addEventListener('dragleave', (e) => { if (!conArchivos(e)) return; profundidad = Math.max(0, profundidad - 1); if (!profundidad) overlay.hidden = true; });
+    window.addEventListener('drop', (e) => {
+      if (!conArchivos(e) || T.activa === 'mossos') return;
+      e.preventDefault();
+      profundidad = 0;
+      overlay.hidden = true;
+      procesarArchivos(e.dataTransfer.files);
+    });
+
+    // Cambios en ReserveChecker (revisadas, archivos quitados…)
+    document.addEventListener('rc:reservas-cambio', () => { recalcular(); renderTodo(); });
+    window.addEventListener('resize', medirTopbar);
+    window.addEventListener('hashchange', () => irA(location.hash.slice(1)));
+
+    for (const id of PESTANAS) if (RC.tabs[id] && RC.tabs[id].enlazar) RC.tabs[id].enlazar(T);
+    setInterval(comprobarAvisos, 20000);
+  }
+
+  // ---------------------------------------------------------------- arranque
+  let temaGuardado = 'auto';
+  try { temaGuardado = localStorage.getItem('turno.tema') || 'auto'; } catch (e) { /* sin almacenamiento */ }
+  aplicarTema(temaGuardado, false);
+  enlazar();
+  recalcular();
+  renderTodo();
+  botonNotificaciones();
+  comprobarAvisos();
+  medirTopbar();
+  irA(location.hash.slice(1) || 'checklist');
+  RC.turno = T; // para depurar en la consola
+})();

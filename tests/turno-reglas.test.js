@@ -82,7 +82,7 @@ test('salidas: ordenadas por habitación de menor a mayor', () => {
   assert.deepEqual(habs, habs.slice().sort((a, b) => a - b));
 });
 
-test('salidas: Grossi (502) y Giunchi (505) con 100 € pendientes en rojo', () => {
+test('salidas: 502 y 505 con 100 € pendientes en rojo', () => {
   for (const h of ['502', '505']) {
     const a = porHab(anSal, h);
     assert.equal(a.pago.texto, 'P.D');
@@ -98,7 +98,7 @@ test('salidas: Expedia AG como crédito; Hotelbeds/Corte Inglés con su color', 
   assert.equal(hb[0].credito.clase, 'hotelbeds');
 });
 
-test('salidas: folio de Tsereteli (507) muy por encima; Zinza (208) folio a 0; el resto sin aviso', () => {
+test('salidas: folio de la 507 muy por encima; la 208 con folio a 0; el resto sin aviso', () => {
   const t = porHab(anSal, '507');
   assert.equal(t.folio.aviso.id, 'folio');
   assert.match(t.folio.aviso.texto, /336,18 € por encima/);
@@ -318,7 +318,7 @@ test('nota para el jefe: recoge los pendientes de todas las pestañas', () => {
   assert.ok(titulos.includes('SiteMinder: reservas que faltan en Ulysses'));
   assert.ok(titulos.includes('Depósitos sin marcar'));
   assert.ok(titulos.includes('Room rack: forma de pago «?»'));
-  assert.ok(titulos.some((t) => /^Checklist sin terminar \(1\/3\)/.test(t)));
+  assert.ok(titulos.some((t) => /^Guía del turno sin terminar \(1\/3\)/.test(t)));
   assert.match(n.texto, /315,90 €/);
   assert.match(n.texto, /Cashier no cuadra por 2 €/);
   assert.match(N.generar({}).texto, /Sin pendientes/);

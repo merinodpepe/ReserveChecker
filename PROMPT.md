@@ -1,146 +1,197 @@
 # Prompt: ReserveChecker (web de revisión de reservas del hotel)
 
-> Copia todo lo que hay debajo de la línea y pégalo en tu asistente de código (Claude Code, Cursor, etc.).
-> Adjunta también un TSV/XLSX de ejemplo (el export "summary" del PMS).
+> Pega todo esto en tu asistente de código (Claude Code, Cursor, etc.) y adjunta los TSV/XLSX de ejemplo (exports "summary" del PMS).
 
 ---
 
 ## ROL
 
-Eres un desarrollador front-end senior. Construye una web estática, sin backend, que pueda publicarse en GitHub Pages desde la raíz de este repositorio.
+Eres un desarrollador front-end senior. Construye una web estática, sin backend, publicable en GitHub Pages desde la raíz de este repositorio.
 
 ## CONTEXTO
 
-Soy recepcionista de noche en un hotel boutique de Barcelona. En cada turno debo revisar todas las reservas creadas entre ayer y hoy (el turno de noche cruza la medianoche, así que "hoy" es el día en que termina el turno). Las agrupo por mes de llegada (por ejemplo todo diciembre; las del día en curso ya las reviso aparte, así que se pueden ocultar con un interruptor).
+Soy recepcionista de noche en un hotel boutique de Barcelona (PMS: Ulysses Suite). En cada turno reviso todas las reservas creadas desde ayer hasta hoy (el turno cruza la medianoche). Para cada una compruebo precio, canal, check-in/check-out, adultos y niños, tipo de habitación y si tiene habitación asignada.
 
-Ahora tengo que abrir cada reserva una a una en el PMS (Ulysses Suite), y tardo muchísimo. Quiero subir el export de la lista de reservas y ver todo junto, claro y ordenado, para comprobar cada reserva de un vistazo.
+Hoy tengo que abrir cada reserva una a una en el PMS y tardo muchísimo. Quiero subir el export de la lista de reservas y revisarlas todas de un vistazo.
 
-Tengo permiso del hotel para hacer esto. Los datos que uses para pruebas son ficticios.
+Tengo permiso del hotel para hacer esto. Los datos de prueba son ficticios.
 
 ## OBJETIVO
 
-Una página donde subo un `.tsv` o `.xlsx` exportado del PMS y obtengo una vista de revisión rápida de cada reserva, ordenada por fecha de llegada y, dentro de la misma fecha, alfabéticamente por titular.
+Una página donde subo uno o varios `.tsv`, `.csv` o `.xlsx` y veo todas las reservas ordenadas por fecha de llegada, y a igual fecha alfabéticamente por titular, agrupadas por mes.
+
+Flujo de uso: cada día que toca subo solo las reservas creadas ese día (no un archivo por mes). La web las ordena y agrupa sola. Debe aceptar **varios archivos a la vez** y combinarlos en memoria. Si un localizador aparece repetido, gana la fila del archivo más reciente (el último subido).
+
+## LO IMPORTANTE (diseño "de una pasada")
+
+Lo que más necesito ver sin esfuerzo, por orden de prioridad:
+
+1. **Qué tengo que hacer.** Panel superior "Acciones pendientes" con contadores por tipo de alerta (ver Reglas). Al pulsar uno se filtra la lista. Las alertas de acción van en rojo y las informativas en ámbar.
+2. **Cuándo llega y cuántas noches** (llegada → salida, noches reales, día de la semana).
+3. **Habitación:** tipo y número asignado, o un aviso grande si falta.
+4. **Personas:** adultos y niños.
+5. **Pago:** etiqueta `DINERS` o `P.D` (ver Reglas) y el importe.
+6. **Canal** y **desayuno incluido**.
+
+Todo lo demás (localizador, hora de creación, tarifa, etc.) va en un segundo plano (gris, pequeño o en un detalle desplegable).
+
+Cada reserva tiene una casilla **"Revisada"** (solo en memoria) y un contador visible "Revisadas 12 / 40" para saber cuánto me falta del turno.
 
 ## PRIVACIDAD (requisito duro)
 
 - Todo se procesa en el navegador. Ningún dato se envía a ningún servidor.
-- Sin analíticas, sin fuentes ni scripts externos en tiempo de ejecución. Incluye las librerías en el repo (carpeta `vendor/`), por ejemplo SheetJS para leer `.xlsx`. Nada de CDN.
-- No uses `localStorage`, cookies ni IndexedDB con datos de reservas. Al cerrar o recargar la pestaña, todo desaparece. Muestra un aviso visible: "Los datos no salen de tu navegador".
-- Botón "Borrar datos" que limpie la memoria y la vista.
-- Añade `<meta name="referrer" content="no-referrer">` y una Content-Security-Policy restrictiva (`default-src 'self'`).
+- Sin analíticas, sin fuentes ni scripts externos en tiempo de ejecución. Incluye las librerías en `vendor/` (por ejemplo SheetJS para `.xlsx`). Nada de CDN.
+- No uses `localStorage`, cookies ni IndexedDB con datos de reservas. Al cerrar o recargar la pestaña, todo desaparece. Aviso visible: "Los datos no salen de tu navegador".
+- Botón "Borrar datos" que limpie memoria y vista.
+- `<meta name="referrer" content="no-referrer">` y una Content-Security-Policy restrictiva (`default-src 'self'`).
 
 ## ENTRADA
 
-Acepta `.tsv`, `.csv` y `.xlsx` (arrastrar y soltar, o botón de selección). Detecta el separador automáticamente.
-
-Columnas del export (la fila 1 es la cabecera; **la cabecera tiene dos columnas llamadas "Alojamiento"**, así que léelas por posición):
+Acepta `.tsv`, `.csv` y `.xlsx` (arrastrar y soltar o botón). Detecta el separador. La fila 1 es la cabecera. **Hay dos columnas llamadas "Alojamiento"**, así que léelas por posición:
 
 | Pos. | Cabecera | Contenido |
 |---|---|---|
 | 1 | Localizador PMS | `WIL/00120168` |
 | 2 | Llegada | `dd/mm/yyyy` (en xlsx puede venir como fecha) |
 | 3 | Salida | `dd/mm/yyyy` |
-| 4 | Estancia | número de habitaciones/unidades de la reserva |
-| 5 | Noches | nº de noches |
+| 4 | Estancia | **nº de habitaciones** de la reserva (1, 2, 3, 5, 7…) |
+| 5 | Noches | **noches-habitación** (= noches reales × habitaciones; ver nota) |
 | 6 | Titular | `Apellido , Nombre` |
-| 7 | Booker | canal: `BOOKING.COM`, `SELF (DIRECTOS)`, etc. |
-| 8 | Alojamiento | **tipo de habitación**: Doble, Twin, King, Doble con Balcón, Junior Suite… |
-| 9 | Pensión | `Sólo Alojamiento`, etc. |
+| 7 | Booker | canal (ver Canales) |
+| 8 | Alojamiento | **tipo de habitación** |
+| 9 | Pensión | `Sólo Alojamiento` o `Alojamiento y Desayuno` |
 | 10 | Alojamiento | **nº de habitación asignada** (vacío si no hay) |
 | 11 | Ocupación | `adultos / niños`, por ejemplo `3 / 1` |
-| 12 | Total | importe, con punto decimal |
+| 12 | Total | importe |
 | 13 | Total pagado | importe |
 | 14 | Balance | importe pendiente |
 | 15 | Fecha de creación | `dd/mm/yyyy hh:mm` |
-| 16 | Período de tarifa | suele venir vacío |
-| 17 | Tipo | suele venir vacío |
-| 18 | Estado | `Reservada`, etc. |
+| 16 | Período de tarifa | casi siempre vacío; a veces `Dia` |
+| 17 | Tipo | casi siempre vacío; a veces `Revisión Pendiente` |
+| 18 | Estado | ver Estados |
 
-Parsea las fechas de forma explícita en formato europeo `dd/mm/yyyy`. Nunca uses `new Date(string)`. Tolera filas vacías, espacios sobrantes, comillas y BOM. Si falta una columna esperada, muestra un error claro en español.
+### Particularidades de los datos reales (importante)
 
-## FILTRO DE TURNO
+- **Importes:** coma como separador de miles y punto decimal: `2,073.12`. Quita las comas antes de convertir. En `.xlsx` pueden venir ya como número.
+- **Noches:** la columna "Noches" cuenta noches-habitación. Ejemplo: 4 noches con 3 habitaciones aparece como `12`. Las **noches reales** son `Salida − Llegada`. El precio por noche y habitación es `Total ÷ Noches`. No des alerta por la diferencia entre "Noches" y `Salida − Llegada`: es normal y a veces no cuadra del todo (por ejemplo con tarifa `Dia`).
+- **Fechas:** formato europeo `dd/mm/yyyy`. Nunca `new Date(string)`. Hay llegadas hasta 2027, así que agrupa por mes y año.
+- **Titular:** a veces hay espacios sobrantes (`MAYA , JORDI `), doble espacio, falta el espacio antes de la coma (`García Rodríguez, Maria Fernanda`), o el titular es una empresa (`BV , Areal`). Normaliza espacios y mayúsculas (`ALFERAIH , GHADAH` → `Alferaih, Ghadah`; `fino , Wayne` → `Fino, Wayne`). Para ordenar y para detectar duplicados, compara sin tildes ni mayúsculas.
+- Tolera filas vacías, comillas, BOM y celdas con espacios. Si falta una columna esperada, error claro en español.
 
-- Filtro por **fecha de creación**, con un rango por defecto de "ayer 00:00 → ahora" calculado con la fecha del dispositivo. Pueden cambiarse a mano.
-- Filtro por mes de llegada (pestañas o selector: Todos / Diciembre / Enero…).
-- Interruptor "Ocultar llegadas de hoy".
-- Buscador por titular o localizador.
-- Contadores visibles: nº de reservas mostradas y nº con alertas.
+### Estados (columna 18)
 
-## LO QUE DEBE MOSTRAR DE CADA RESERVA
+- `Reservada`: activa. Se aplican todas las reglas.
+- `EnCasa` y `CheckedOut`: informativas. Fila en gris, con etiqueta, sin alertas.
+- `Cancelada`: fila tachada en gris, **oculta por defecto** con interruptor "Mostrar canceladas", sin alertas. Si la columna Tipo dice `Revisión Pendiente`, muéstralo como etiqueta.
+- Cualquier otro estado: trátalo como informativo y muéstralo tal cual.
 
-Cada reserva es una fila o tarjeta compacta, legible de un vistazo, con:
+### Canales (columna 7)
 
-1. Localizador (con botón de copiar al portapapeles, para pegarlo en el buscador del PMS).
-2. Titular, normalizado: `Apellido, Nombre` con mayúsculas bien puestas (corrige `fino , Wayne` o `ALFERAIH , GHADAH`).
-3. Canal/compañía, con una etiqueta de color (Booking, Directo, otros).
-4. Check-in → check-out, noches, y día de la semana.
-5. Ocupación: **adultos y niños** por separado, con iconos.
-6. Tipo de habitación y **nº de habitación asignada** (o un aviso si falta).
-7. Precio: Total, Pagado y Balance. Etiqueta "Pagada" en verde si el balance es 0, y "Pendiente X €" en ámbar si no.
-8. Estado y hora de creación.
+Normaliza a mayúsculas y reconoce, con etiqueta de color:
+
+- `SELF (DIRECTOS)` → **Directo**
+- `BOOKING.COM` → **Booking**
+- `EXPEDIA TRAVEL` → **Expedia**
+- `HOTELBEDS PRODUCT SLU` → **Hotelbeds**
+- vacío → **Sin canal**
+- cualquier otro (`DISTILLERIA F.LLI CAFFO, SRL`, `Areal BV`…) → **Empresa/Agencia**, mostrando el nombre
+- Todo esto en un objeto de configuración para añadir canales fácilmente.
+
+Si "Período de tarifa" es `Dia`, muéstralo como etiqueta "Tarifa Dia" (en los ejemplos son reservas de varias habitaciones por un día o varios).
+
+## PAGO (etiquetas)
+
+- Canal **Directo** y Balance = 0 → etiqueta verde **`DINERS`**.
+- Canal **Directo** y Balance > 0 → etiqueta ámbar **`P.D`**, con el importe pendiente.
+- **Booking, Expedia, Hotelbeds, Empresa y Sin canal:** no pongas etiqueta de pago ni deduzcas nada. Muestra Total y Pagado en gris neutro. Con Booking no se puede saber el estado de pago por el export.
+- Las reglas de pago están en un objeto de configuración editable (`PAGO_POR_CANAL`).
 
 ## REGLAS DE NEGOCIO Y ALERTAS
 
-Muestra una insignia de alerta, con el motivo escrito, en cada reserva que incumpla algo. Un panel resumen arriba lista todas las alertas, con clic para saltar a la reserva.
+Cada regla es una función pura, con pruebas, en `rules.js`. Cada reserva muestra sus alertas con el motivo escrito y el panel superior las cuenta. Solo se evalúan reservas `Reservada`, salvo que se indique lo contrario.
 
-1. **Habitación sin asignar.** Toda reserva debe tener habitación asignada, **excepto** las de tipo `Doble` (sin balcón). Las `Doble con Balcón` **sí** deben estar asignadas. Importante: `Doble con Balcón` no es `Doble`; compara el texto completo, no con `includes`.
-2. **ALERTA: Twin con una sola persona.** Si el tipo es `Twin` (o "dos camas") y la ocupación es 1 adulto, 0 niños, genera una alerta roja, la de mayor prioridad, con el texto "Twin con 1 persona: cambiar a Doble. NO cambiar el precio". Va la primera en el panel resumen y la reserva se resalta en rojo. Incluye una casilla "Hecho" para marcarla como resuelta (solo en memoria).
-3. **Ocupación incoherente con la habitación.** Avisa (en ámbar, solo informativo) si adultos+niños supera la capacidad típica, por ejemplo 3/2 en una `Doble`. En el ejemplo, `Deschamps` tiene 3 adultos + 2 niños en una Doble. Haz que las capacidades sean un objeto de configuración fácil de editar.
-4. **Estancia > 1.** Si "Estancia" es mayor que 1 (varias habitaciones), muéstralo bien visible: "2 habitaciones". Comprueba que la ocupación y el precio se refieren al total de la reserva.
-5. **Pago.** Si Balance > 0, indícalo. Si Total pagado > Total, alerta de incoherencia.
-6. **Precio por noche.** Calcula Total ÷ noches (÷ habitaciones si aplica) y muéstralo. Resáltalo si es muy bajo o muy alto respecto a la mediana del propio lote (umbral configurable), porque puede indicar un error de tarifa.
-7. **Fechas incoherentes.** Salida ≤ llegada, o noches distintas de salida − llegada: alerta.
-8. **Duplicados potenciales.** Mismo titular y mismas fechas en más de una reserva: alerta.
+**Rojas (acción):**
 
-Cada regla está en una función pura, con pruebas, en un archivo propio (`rules.js`) para que pueda añadir más reglas sin tocar la interfaz.
+1. **Twin con 1 persona.** Tipo `Twin` y ocupación `1 / 0`. Texto: "Twin con 1 persona: cambiar a Doble. NO cambiar el precio". Es la alerta de mayor prioridad: va la primera en el panel, la fila se resalta y tiene casilla "Hecho". (`1 / 1`, es decir 1 adulto y 1 niño, no cuenta.)
+2. **Habitación sin asignar.** Toda reserva debe tener habitación asignada **excepto** las `Doble` (sin balcón). `Doble con Balcón` **sí** debe tenerla. Compara el texto completo del tipo, no con `includes`. Aplica también a Suite, Junior Suite, King, Twin y Triple. Que una `Doble` tenga habitación asignada no es un error.
+3. **Varias habitaciones, pocas asignadas.** Si Estancia > 1 y el tipo no es `Doble`, el export muestra un solo número de habitación (por ejemplo 3 King y solo `401`). Avisa: "3 habitaciones, solo se ve 1: revisar en el PMS".
+4. **Habitación repetida.** Dos reservas activas con el mismo número de habitación y fechas que se solapan (la salida de una es la llegada de otra no es solapamiento).
+5. **Fechas imposibles.** Salida ≤ llegada.
+6. **Pagado de más.** Total pagado > Total.
 
-## ORDEN
+**Ámbar (informativas):**
 
-Orden fijo y estable: llegada ascendente, luego titular alfabético sin distinguir mayúsculas ni tildes (`localeCompare('es', {sensitivity:'base'})`), luego localizador. Agrupa con cabeceras de mes ("Diciembre 2026") y, dentro, de día ("Mar 8 dic").
+7. **Ocupación mayor que la capacidad.** Personas > capacidad × Estancia. Capacidades iniciales editables: Doble 2, Doble con Balcón 2, Twin 2, King 2, Triple 4, Junior Suite 4, Suite 4. Ejemplo: `Deschamps`, 3 adultos + 2 niños en 2 Dobles (capacidad 4).
+8. **Varias habitaciones.** Etiqueta "N habitaciones" siempre visible cuando Estancia > 1.
+9. **Mismo huésped, varias reservas.** Mismo titular (normalizado) con reservas encadenadas o solapadas. Ejemplo: `LIU, YEAI` tiene 22/12→03/01 y 03/01→10/01 en la 404: "Estancia partida en 2 reservas".
+10. **Cancelada y nueva del mismo titular.** Si hay una reserva cancelada y otra activa con el mismo titular (por ejemplo cambio de Doble a Twin): "Sustituye a la cancelada WIL/…". Compara sin tildes ni mayúsculas (`José`/`JOSE`).
+11. **Precio por noche raro.** `Total ÷ Noches` muy por debajo o por encima de la mediana del propio tipo de habitación en el lote (umbral configurable). Ignora lotes con menos de 5 reservas del mismo tipo.
+12. **Desayuno incluido.** Etiqueta 🍳 cuando la pensión es `Alojamiento y Desayuno`, con el nº de personas. Es informativa, no una alerta.
+13. **Llegada ya pasada.** Si Llegada < hoy y el estado es `Reservada`: "Llegada pasada, ¿no-show?".
+
+Que cada alerta sea un tipo con `id`, `nivel` (rojo/ámbar), `prioridad` y `texto`, para añadir más sin tocar la interfaz.
+
+## FILTROS Y ORDEN
+
+- **Orden fijo y estable:** llegada ascendente → titular (`localeCompare('es', {sensitivity:'base'})`) → localizador.
+- Cabeceras de mes ("Diciembre 2026") y de día ("Mar 8 dic"). Muestra los meses como pestañas o selector (Todos / Diciembre / Enero…).
+- Interruptor "Ocultar llegadas de hoy" (las reviso aparte).
+- Filtro opcional por fecha de creación (por defecto sin filtrar, porque subo solo lo que toca).
+- Interruptores: "Solo con alertas", "Mostrar canceladas", "Ocultar revisadas".
+- Buscador por titular o localizador.
+- Contadores: reservas mostradas, con alertas, revisadas.
 
 ## DISEÑO
 
-- Estética parecida a un PMS: barra superior azul `#1a73c8`, fondo gris muy claro, tabla limpia con filas finas, tipografía sans-serif del sistema, enlaces de localizador en azul. Se parece al PMS, pero no es una copia.
-- Optimizado para uso nocturno y rápido: modo oscuro opcional (respeta `prefers-color-scheme`), texto grande, buen contraste, filas altas y fáciles de tocar.
-- Dos vistas con un interruptor: **Tabla** (densa, tipo PMS) y **Tarjetas** (más legible).
-- Responsive y funcional en escritorio y móvil. Teclado accesible, etiquetas ARIA, foco visible.
-- Toda la interfaz en **español**.
-- Estado vacío claro con instrucciones de subida, y un botón "Cargar datos de ejemplo" con 3 o 4 reservas ficticias.
-- Botón para exportar la vista filtrada a CSV, y botón de imprimir (con CSS `@media print` limpio).
+- Estética parecida a un PMS, sin copiarlo: barra superior azul `#1a73c8`, fondo gris muy claro, filas finas, tipografía sans-serif del sistema, localizador en azul.
+- Rápido de leer de noche: modo oscuro opcional (respeta `prefers-color-scheme`), texto grande, buen contraste, filas altas.
+- Dos vistas con interruptor: **Tabla** (densa, tipo PMS) y **Tarjetas** (más legible).
+- Botón de copiar el localizador al portapapeles, para pegarlo en el buscador del PMS.
+- Responsive (escritorio y móvil), accesible con teclado, ARIA y foco visible.
+- Toda la interfaz en español.
+- Estado vacío claro con instrucciones y botón "Cargar datos de ejemplo" (3 o 4 reservas ficticias).
+- Exportar la vista filtrada a CSV, e imprimir con `@media print` limpio.
 
 ## RESTRICCIONES TÉCNICAS
 
-- HTML + CSS + JavaScript vanilla (módulos ES). Sin frameworks, sin paso de compilación, sin dependencias de runtime fuera de `vendor/`.
+- HTML + CSS + JavaScript vanilla (módulos ES). Sin frameworks, sin compilación, sin dependencias de runtime fuera de `vendor/`.
 - Estructura mínima:
   ```
   index.html
   css/styles.css
   js/app.js        (UI)
   js/parser.js     (TSV/CSV/XLSX → objetos)
-  js/rules.js      (reglas de negocio puras)
-  js/format.js     (fechas, moneda, nombres)
+  js/rules.js      (reglas puras)
+  js/format.js     (fechas, moneda, nombres, canales)
+  js/config.js     (capacidades, canales, pagos, umbrales)
   vendor/xlsx.full.min.js
-  tests/           (pruebas con Node, sin framework: node --test)
+  tests/           (node --test, sin framework)
   README.md
   ```
-- Funciona abriendo `index.html` en local y publicado en GitHub Pages (rutas relativas, nada de rutas absolutas).
+- Funciona abriendo `index.html` en local y en GitHub Pages (rutas relativas).
 - Moneda en formato `es-ES` (`1.234,50 €`).
-- Maneja con elegancia: archivo vacío, formato no reconocido, columnas movidas, miles de filas (renderiza sin bloquear).
+- Maneja con elegancia: archivo vacío, formato no reconocido, columnas movidas, cientos de filas, varios archivos a la vez.
 
 ## CÓMO TRABAJAR
 
-1. Empieza por `parser.js` y `rules.js` con pruebas, usando el export de ejemplo adjunto. Verifica que de las 15 reservas de ejemplo salen estas alertas:
-   - `WIL/00120255` (Twin, 1 adulto, hab. 102) → cambiar a Doble sin tocar el precio.
-   - `WIL/00120241` (Doble, 3 adultos + 2 niños, Estancia 2) → ocupación a revisar.
-   - Ninguna Doble sin habitación debe dar alerta de "sin asignar".
-2. Construye la interfaz y comprueba el resultado de verdad en un navegador, con capturas en escritorio y móvil, antes de dar nada por terminado.
-3. Escribe un `README.md` corto en español con: cómo usarla, cómo exportar del PMS, cómo activar GitHub Pages (Settings → Pages → Deploy from branch → `main` / root) y cómo ajustar las reglas.
-4. Haz commits pequeños y claros. No pidas confirmaciones intermedias: toma decisiones razonables y anótalas en el README.
+1. Empieza por `parser.js` y `rules.js` con pruebas, usando los exports de ejemplo adjuntos. Comprueba al menos esto con el ejemplo grande (88 filas):
+   - Alerta Twin con 1 persona solo en `WIL/00120255` y `WIL/00120249`. No en `WIL/00119906` (CheckedOut) ni en `WIL/00120240` (1 adulto + 1 niño).
+   - Ninguna `Doble` sin habitación da alerta. Las `Cancelada` sin habitación (`WIL/00119984`, `WIL/00120001`) tampoco.
+   - Alerta de habitaciones pendientes en `WIL/00119950` (3 King, solo 401) y `WIL/00120087` (2 Twin, solo 204).
+   - Ocupación excedida en `WIL/00120241`.
+   - Estancia partida en `WIL/00119911` y `WIL/00119912` (LIU, YEAI).
+   - Importes con miles (`2,073.12`) se leen bien y `Noches` no da falsas alertas en reservas de varias habitaciones.
+   - `DINERS` y `P.D` solo en reservas Directo. Booking sin etiqueta de pago.
+2. Construye la interfaz y comprueba en un navegador real, con capturas en escritorio y móvil, antes de dar nada por terminado.
+3. `README.md` corto en español: uso, cómo exportar del PMS, activar GitHub Pages (Settings → Pages → Deploy from branch → `main` / root) y cómo ajustar reglas y canales.
+4. Commits pequeños. No pidas confirmaciones: toma decisiones razonables y anótalas en el README.
 
 ## CRITERIOS DE ACEPTACIÓN
 
-- [ ] Subo el export de ejemplo y veo las 15 reservas ordenadas, sin errores en consola.
-- [ ] Las alertas de la sección "Reglas" salen exactamente donde deben.
-- [ ] Ninguna petición de red tras cargar la página (comprobable en la pestaña Network).
-- [ ] Recargar la página borra todo.
-- [ ] Se ve bien y se usa cómodamente en móvil y en escritorio.
+- [ ] Subo uno o varios exports y veo todas las reservas ordenadas y agrupadas por mes, sin errores en consola.
+- [ ] El panel de acciones cuenta bien cada alerta y filtra al pulsarlo.
+- [ ] Las alertas salen donde deben y no salen falsas alertas en reservas de varias habitaciones, canceladas o ya en casa.
+- [ ] `DINERS` / `P.D` correctos solo para Directo.
+- [ ] Ninguna petición de red tras cargar la página.
+- [ ] Recargar borra todo.
+- [ ] Se usa cómodamente en móvil y escritorio.

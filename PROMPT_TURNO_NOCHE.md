@@ -269,10 +269,21 @@ Ulysses y SiteMinder tienen más informes útiles. El usuario los irá subiendo;
 
 | Informe | Para qué | Pestaña |
 |---|---|---|
-| **Reservas (lista) con columnas extra**: Ulysses exporta el listado de Reservas a Excel respetando las columnas visibles. Añadir: tarifa, segmento, situación/tipo («Revisión pendiente»), garantía/depósito, localizador OTA, comentarios | No ref, Des+, segmento vacío, «Revisión pendiente» sin quitar, depósitos que faltan, cruce exacto con SiteMinder por referencia | Reservas del día, Llegadas |
+| **Reservas (lista) con columnas extra** (ver 12.1) | No ref, Des+, segmento vacío, «Revisión pendiente» sin quitar, depósitos que faltan, cruce exacto con SiteMinder por localizador OTA | Reservas del día, Llegadas |
 | **Cuentas en casa** (lo que deben los alojados hoy) | P.D con saldo pendiente sin abrir folios | Room rack |
-| **Créditos pendientes** | Créditos a cerrar y su importe | Salidas (§10) |
 | **Ledger de depósitos** | Depósitos cobrados sin imputar; «depósitos pendientes» antes de la auditoría | Checklist §8, Llegadas |
 | **Llegadas por huésped** (fecha de nacimiento, dirección, titular) | Datos que faltarán en Mossos, antes del cierre | Mossos |
 | **SiteMinder: lista de Reservas en CSV** con la columna **Connectivity delivery / estado de entrega al PMS** (Delivered / Pending / Failed), filtrable por *Booked on* o *Cancelled on* | Ver directamente las reservas que no llegaron a Ulysses y las cancelaciones del día | Llegadas, Reservas del día |
 | **SiteMinder: Room stay report** (tipo de habitación y plan de tarifa por habitación) | Comparar tipo y tarifa, no solo precio | Llegadas |
+
+### 12.1 Vistas guardadas del listado de Reservas
+
+El usuario guardará dos vistas en Reservas → Lista y exportará a Excel (el export respeta filtros, orden y columnas visibles). La web debe reconocer las columnas **por el texto de la cabecera** (no por posición), aceptar columnas extra y avisar de las que falten.
+
+- **Vista A «Revisión del día»:** filtro *Fecha de creación* = ayer 00:00 → ahora; estados Reservada, Cancelada, EnCasa (todos, la web filtra). Sustituye al summary actual.
+- **Vista B «Llegadas de mañana»:** filtro *Llegada* = mañana → mañana; estados Reservada y Cancelada.
+
+Columnas a mostrar en ambas (además de las del summary): Tarifa (código y/o nombre), Segmento, Tipo / Situación («Revisión pendiente» / «Sin tipo»), Garantía o Depósito, Localizador OTA, Canal/Origen, Comentarios u Observaciones, Fecha de cancelación.
+
+Reglas nuevas con esas columnas: **segmento vacío** (rojo: «poner turismo individual o similar»), **«Revisión pendiente» todavía puesta** tras revisar (ámbar), **No ref sin depósito** (rojo), **flexible que llega mañana sin depósito** (ámbar), y cruce exacto con SiteMinder por localizador OTA.
+

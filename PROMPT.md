@@ -84,7 +84,7 @@ Cada reserva es una fila o tarjeta compacta, legible de un vistazo, con:
 Muestra una insignia de alerta, con el motivo escrito, en cada reserva que incumpla algo. Un panel resumen arriba lista todas las alertas, con clic para saltar a la reserva.
 
 1. **Habitación sin asignar.** Toda reserva debe tener habitación asignada, **excepto** las de tipo `Doble` (sin balcón). Las `Doble con Balcón` **sí** deben estar asignadas. Importante: `Doble con Balcón` no es `Doble`; compara el texto completo, no con `includes`.
-2. **Twin con una sola persona.** Si el tipo es `Twin` (o "dos camas") y la ocupación es 1 adulto, 0 niños, avisa: "Cambiar a Doble. No cambiar el precio". Marca la reserva con una acción visible para que no se me pase.
+2. **ALERTA: Twin con una sola persona.** Si el tipo es `Twin` (o "dos camas") y la ocupación es 1 adulto, 0 niños, genera una alerta roja, la de mayor prioridad, con el texto "Twin con 1 persona: cambiar a Doble. NO cambiar el precio". Va la primera en el panel resumen y la reserva se resalta en rojo. Incluye una casilla "Hecho" para marcarla como resuelta (solo en memoria).
 3. **Ocupación incoherente con la habitación.** Avisa (en ámbar, solo informativo) si adultos+niños supera la capacidad típica, por ejemplo 3/2 en una `Doble`. En el ejemplo, `Deschamps` tiene 3 adultos + 2 niños en una Doble. Haz que las capacidades sean un objeto de configuración fácil de editar.
 4. **Estancia > 1.** Si "Estancia" es mayor que 1 (varias habitaciones), muéstralo bien visible: "2 habitaciones". Comprueba que la ocupación y el precio se refieren al total de la reserva.
 5. **Pago.** Si Balance > 0, indícalo. Si Total pagado > Total, alerta de incoherencia.

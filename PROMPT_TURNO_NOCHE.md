@@ -117,6 +117,7 @@ Ojo: hay una estancia larga de todo el año (`21/07/2026 → 21/07/2027`, 65.700
 - `Guest names`: «Nombre Apellido», a veces varios separados por comas, a veces con coma final o nombres de relleno (`TBAAB TBAAB`). El titular es el primero.
 - `Channel`: `Booking.com`, `Expedia`, `Hotelbeds`, **`GNA Hotel Solutions` = nuestra web = `SELF (DIRECTOS)`**. Tabla de equivalencias en `config.js`.
 - `Booking status`: `Booked`, `Modified`, `Cancelled`.
+- Nombre de archivo típico: `reservations_summary_report_*.csv`. **Puede cubrir varios días de llegada** (p. ej. 07/12 y 08/12 en el mismo archivo). Compara cada fecha de llegada con lo que haya de Ulysses para esa fecha: Listado de Llegadas si está cargado para ese día; si no, el summary de reservas (Llegada + Titular + Total). Si no hay datos de Ulysses para una fecha, lista esas reservas en un grupo gris «sin listado de Ulysses para el DD/MM: sube las llegadas de ese día».
 - El `Channel reference` coincide con el **Localizador OTA** del Listado de Salidas (col. 18). En Llegadas no viene, así que allí hay que cruzar por nombre + fechas + precio.
 
 ### 4.5 Summary de reservas (ya soportado por ReserveChecker)
@@ -264,6 +265,8 @@ Generada sola con todo lo pendiente de las otras pestañas: P.D con pendiente, f
 - [ ] Cero peticiones de red fuera de Mossos y recargar borra todo.
 
 ## 12. Informes opcionales (prepara el terreno)
+
+**Hoy el usuario solo puede dar los 5 informes de la sección 4** (summary de reservas, Llegadas, Salidas, Huéspedes Alojados y SiteMinder). No encontró cómo elegir columnas en el listado de Reservas. Todo lo de esta sección es **opcional y futuro**: la web tiene que funcionar completa sin ello.
 
 Ulysses y SiteMinder tienen más informes útiles. El usuario los irá subiendo; deja la **detección de informes extensible** (un registro de parsers con `detectar()` y `leer()`) y, para cada uno de estos, implementa el parser **cuando haya un ejemplo** en `tests/fixtures/`. Mientras no lo haya, la web debe decir «informe no reconocido: pásale un ejemplo a la sesión de desarrollo» en vez de fallar.
 

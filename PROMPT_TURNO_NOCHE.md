@@ -15,7 +15,7 @@ Tengo permiso del hotel. Los datos de prueba son de personas de ejemplo.
 ## 2. Lo que ya existe (no lo rompas)
 
 - **ReserveChecker** (este repo): revisa el export «summary» de reservas (TSV/XLSX con cabecera), con alertas, panel de acciones, DINERS/P.D, revisadas, tabla/tarjetas, modo oscuro, CSV, impresión, y pruebas con `node --test`. Lee su `README.md`, `js/config.js`, `js/rules.js`, `js/parser.js` y `js/format.js` antes de empezar: **reutiliza** su parser, formato de nombres/fechas/moneda, canales, configuración y estilo. Sus decisiones (scripts clásicos en `window.RC` para funcionar con `file://`, CSP `default-src 'self'` y `connect-src 'none'`, sin `localStorage` con datos, fixtures anonimizados) se mantienen.
-- **MossSqCleaner** (`https://github.com/merinodpepe/MossSqCleaner`): limpiador del txt de Mossos (separador `|`; teléfonos, indicador D/P, código postal). Es un proyecto aparte y **hace peticiones de red** (búsqueda de CP), así que **no lo integres en el código**: pon solo un enlace en el paso de Mossos de la checklist.
+- **MossSqCleaner** (`https://github.com/merinodpepe/MossSqCleaner`, del mismo autor): limpiador del txt de Mossos de un solo `index.html` (separador `|`; teléfonos, indicador D/P, código postal con búsqueda en Photon/Nominatim, configuración en `localStorage`). **Se integra dentro** como pestaña «Mossos» (ver 6.5). Es la **única parte con acceso a internet**.
 
 La pestaña actual de ReserveChecker pasa a ser la pestaña **«Reservas del día»** del nuevo automatizador, sin perder nada de lo que hace. Sus pruebas tienen que seguir pasando.
 
@@ -30,6 +30,7 @@ Una sola página con pestañas (y la checklist como columna fija o pestaña inic
 | **Salidas** | Listado de Salidas (CSV) | Lista por habitación con créditos marcados por color y descuadres de folio | §4, §10 |
 | **Room rack** | Listado de Huéspedes Alojados / In House (CSV) | Por habitación: forma de pago a anotar en el welcome, No ref, Des+, crédito a girar, notas | §5 |
 | **Llegadas de mañana** | Listado de Llegadas (CSV) + SiteMinder (CSV) | Comparación SiteMinder↔Ulysses y lista alfabética de arrivals con avisos | §6, §7 |
+| **Mossos** | txt de Mossos | MossSqCleaner integrado: corrige el txt antes de subirlo a la web de Mossos | §8 |
 | **Nota para el jefe** | nada (sale de las otras) | Resumen de pendientes copiable/imprimible | final |
 
 Se pueden subir **todos los archivos de golpe** en una zona de carga común: la web **detecta qué informe es cada uno** (por cabecera o por la forma de las columnas) y lo manda a su pestaña. Muestra qué informes hay cargados y cuáles faltan.
@@ -150,7 +151,7 @@ Además:
 - Avisos con la hora del dispositivo: **23:00** «Puertas en 50» y **2:00** «Hacer el cierre aunque falten check-ins». Banner grande y, si el navegador lo permite, notificación (pide permiso al pulsar un botón, nunca solo).
 - Botón grande **«¡Camión de la basura!»**: muestra los pasos (3 cubos grises al -1, hueco izquierdo; el marrón donde quepa) y vuelve al paso en el que estabas.
 - Recordatorio en el paso de Salidas: «Antes del cierre la fecha es **tomorrow**; después, **today**».
-- En el paso de Mossos, enlace a MossSqCleaner.
+- En el paso de Mossos, botón «Ir a la pestaña Mossos».
 
 ### 6.2 Salidas (§4, §5, §10)
 - Ordenadas por **habitación de menor a mayor**.
@@ -194,12 +195,20 @@ Una tarjeta por habitación ocupada (In House), ordenadas por número, con lo qu
 - Casilla «tick» por llegada (equivale al tick en el papel) y contador.
 - Imprimible en orden alfabético para grapar en la carpeta 1.
 
-### 6.5 Nota para el jefe de mañana
+### 6.5 Mossos (MossSqCleaner integrado, la única sección con internet)
+- Copia el código de MossSqCleaner (clona `https://github.com/merinodpepe/MossSqCleaner`) a `mossos/index.html` (y sus recursos en `mossos/`), conservando su funcionamiento, reglas y pruebas si las tiene. Adapta solo el estilo a la barra y colores del resto.
+- **Aislamiento de red:** la página principal mantiene `connect-src 'none'`. La pestaña Mossos se muestra con un `<iframe src="mossos/index.html">` (añade `frame-src 'self'` a la CSP principal) y `mossos/index.html` lleva **su propia CSP** que solo permite `connect-src https://photon.komoot.io https://nominatim.openstreetmap.org` (y nada más). Así el resto de la web sigue sin poder conectarse a nada.
+- Aviso visible en la pestaña: «Esta sección envía calle, localidad y país (nunca nombres) a Photon/Nominatim para buscar códigos postales. Se puede desactivar.» Mantén el interruptor de MossSqCleaner para desactivar la búsqueda.
+- Puede usar `localStorage` **solo para su configuración y CP aprendidos** (como ya hace), nunca para datos de huéspedes del resto de la web.
+- Si los txt de Mossos llevan algo que ya está en los informes cargados (p. ej. teléfonos vacíos «desti/.»), muestra al lado la habitación y el nombre del In House para buscarlo rápido, pasando los datos por `postMessage` desde la página principal solo cuando el usuario pulse un botón.
+- Pruebas: la principal sigue con cero peticiones de red; desde Mossos solo salen peticiones a esos dos dominios.
+
+### 6.6 Nota para el jefe de mañana
 Generada sola con todo lo pendiente de las otras pestañas: P.D con pendiente, folios que no cuadran, reservas en SiteMinder que faltan en Ulysses, canceladas aún activas, especiales sin asignar, depósitos sin marcar, formas de pago «?», checklist sin terminar. Añade un campo de texto libre para observaciones. Botones **Copiar** e **Imprimir**.
 
 ## 7. Privacidad y técnica (requisitos duros)
 
-- Todo en el navegador. CSP con `connect-src 'none'`: ninguna petición de red. Sin CDN, analíticas ni fuentes externas. Librerías en `vendor/`.
+- Todo en el navegador. CSP con `connect-src 'none'`: ninguna petición de red (excepción única y aislada: la pestaña Mossos, ver 6.5). Sin CDN, analíticas ni fuentes externas. Librerías en `vendor/`.
 - Los datos solo viven en memoria. Recargar borra todo. Botón «Borrar datos». Solo se puede guardar en `localStorage` **configuración sin datos personales** (p. ej. tema), si hace falta.
 - Mantén el patrón de ReserveChecker: scripts clásicos registrados en `window.RC` (para que funcione con `file://`) y `module.exports` para las pruebas en Node. Sin frameworks ni compilación.
 - Un archivo por informe en `js/parsers/` (o similar) y uno por pestaña en `js/tabs/`; reglas puras en archivos propios; todo lo ajustable en `js/config.js`.
@@ -227,7 +236,7 @@ Generada sola con todo lo pendiente de las otras pestañas: P.D con pendiente, f
 **5. Room rack**: forma de pago en cada welcome · P.D con balance 0 · «no ref» · girar créditos · marcar welcome revisado (→ Room rack).
 **6. Llegadas de mañana**: email · SiteMinder mañana–mañana (→ Llegadas de mañana, comparación) · cancelaciones/modificaciones con su email · tickear contra Ulysses · proforma o reserva · depósitos · ordenar alfabéticamente.
 **7. Arrivals**: asignar especiales · comparar papel con Ulysses · tick · imprimir arrivals · grapar en carpeta 1 (→ Llegadas de mañana, arrivals).
-**8. Auditoría y Mossos**: esperar check-ins hasta las 2:00 · auditoría nocturna · cerrar depósitos pendientes · 3 informes de emergencia · txt de Mossos (→ enlace MossSqCleaner) · revisar «desti/.» sin inventar · In House post-cierre por habitación · HSK · subir a la web de Mossos · comprobante en vertical + captura con fecha · carpetero Mossos.
+**8. Auditoría y Mossos**: esperar check-ins hasta las 2:00 · auditoría nocturna · cerrar depósitos pendientes · 3 informes de emergencia · txt de Mossos (→ pestaña Mossos) · revisar «desti/.» sin inventar · In House post-cierre por habitación · HSK · subir a la web de Mossos · comprobante en vertical + captura con fecha · carpetero Mossos.
 **9. Caja**: proformas cobradas antes del cierre → bandeja 5 · Excel de caja (no borrar efectivo apuntado) · TC · imprimir y recortar tiras · «Ir a facturación» (botón, no pestaña) · empresa: NIF intracomunitario, ¡precio y cómo han pagado!
 **10. Créditos y archivo**: cerrar folios crédito con importe del room rack (→ Salidas, créditos a cerrar) · FRA completo con FO · Cashier Posting (×2) y Summary (×1); si no cuadra, nota para el jefe · bandeja 5 y cajón 1.
 **11. Revisión final de reservas**: última bandeja · comprobar en el sistema · Des+, No ref, tipo de hab · especiales asignadas · segmento y recuadro Self/empresa · «Revisión pendiente» → «Sin tipo» · ordenar en los 3 carpeteros (→ Reservas del día).
@@ -251,4 +260,19 @@ Generada sola con todo lo pendiente de las otras pestañas: P.D con pendiente, f
 - [ ] Arrivals alfabéticas con especiales sin asignar, Twin con 1 persona, No ref, Des+ y depósitos.
 - [ ] Checklist con avisos 23:00 y 2:00, botón del camión y nota para el jefe.
 - [ ] «Reservas del día» funciona igual que antes y sus pruebas pasan.
-- [ ] Cero peticiones de red y recargar borra todo.
+- [ ] Pestaña Mossos con MossSqCleaner funcionando; solo ella sale a internet (Photon/Nominatim).
+- [ ] Cero peticiones de red fuera de Mossos y recargar borra todo.
+
+## 12. Informes opcionales (prepara el terreno)
+
+Ulysses y SiteMinder tienen más informes útiles. El usuario los irá subiendo; deja la **detección de informes extensible** (un registro de parsers con `detectar()` y `leer()`) y, para cada uno de estos, implementa el parser **cuando haya un ejemplo** en `tests/fixtures/`. Mientras no lo haya, la web debe decir «informe no reconocido: pásale un ejemplo a la sesión de desarrollo» en vez de fallar.
+
+| Informe | Para qué | Pestaña |
+|---|---|---|
+| **Reservas (lista) con columnas extra**: Ulysses exporta el listado de Reservas a Excel respetando las columnas visibles. Añadir: tarifa, segmento, situación/tipo («Revisión pendiente»), garantía/depósito, localizador OTA, comentarios | No ref, Des+, segmento vacío, «Revisión pendiente» sin quitar, depósitos que faltan, cruce exacto con SiteMinder por referencia | Reservas del día, Llegadas |
+| **Cuentas en casa** (lo que deben los alojados hoy) | P.D con saldo pendiente sin abrir folios | Room rack |
+| **Créditos pendientes** | Créditos a cerrar y su importe | Salidas (§10) |
+| **Ledger de depósitos** | Depósitos cobrados sin imputar; «depósitos pendientes» antes de la auditoría | Checklist §8, Llegadas |
+| **Llegadas por huésped** (fecha de nacimiento, dirección, titular) | Datos que faltarán en Mossos, antes del cierre | Mossos |
+| **SiteMinder: lista de Reservas en CSV** con la columna **Connectivity delivery / estado de entrega al PMS** (Delivered / Pending / Failed), filtrable por *Booked on* o *Cancelled on* | Ver directamente las reservas que no llegaron a Ulysses y las cancelaciones del día | Llegadas, Reservas del día |
+| **SiteMinder: Room stay report** (tipo de habitación y plan de tarifa por habitación) | Comparar tipo y tarifa, no solo precio | Llegadas |

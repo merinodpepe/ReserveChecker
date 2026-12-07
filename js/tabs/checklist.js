@@ -24,8 +24,8 @@
     let progreso = '';
     switch (p.id) {
       case 'g-reservas': {
-        const n = window.RC.reservasTab ? window.RC.reservasTab.contarRojos() : 0;
-        if (n) out.push(aviso('rojo', `${ui.plural(n, 'reserva', 'reservas')} con alertas rojas`));
+        const rt = window.RC.reservasTab;
+        if (rt) { const pr = rt.progreso(); progreso = `Revisadas ${pr.revisadas}/${pr.total}`; }
         break;
       }
       case 'g-salidas':
@@ -82,6 +82,22 @@
     return { avisos: out, progreso };
   }
 
+  /** §3: cada reserva sin revisar con todos sus datos, para apuntarla en la hoja. Al marcarla desaparece. */
+  function fichasReservas(T) {
+    const rt = window.RC.reservasTab;
+    const lista = rt ? rt.pendientes() : [];
+    if (!lista.length) return '<p class="guia-ok">✓ Todas revisadas</p>';
+    const item = (r) => `<li class="ficha-item">
+      <label class="fi-check"><input type="checkbox" data-act="reserva-revisada" data-loc="${esc(r.loc)}" aria-label="Revisada ${esc(r.titular)}"> Revisada</label>
+      ${rt.htmlFicha(r)}</li>`;
+    // Las creadas desde el día anterior al turno van delante; las más antiguas, plegadas.
+    const desde = T.dia ? ui.sumarDias(T.dia, -1) : '';
+    const recientes = desde ? lista.filter((r) => (r.creacion || '') >= desde) : lista;
+    const antiguas = desde ? lista.filter((r) => (r.creacion || '') < desde) : [];
+    return `<ul class="fichas">${recientes.map(item).join('')}</ul>
+      ${antiguas.length ? `<details class="fichas-antiguas"><summary>${ui.plural(antiguas.length, 'reserva', 'reservas')} creada${antiguas.length === 1 ? '' : 's'} antes del ${esc(f.fechaCorta(desde))}</summary><ul class="fichas">${antiguas.map(item).join('')}</ul></details>` : ''}`;
+  }
+
   function render(T) {
     const pasos = D.todosLosPasos();
     const hechos = pasos.filter((p) => T.marcas.checklist.has(p.id)).length;
@@ -100,7 +116,8 @@
       else if (avisos.length) {
         const vis = avisos.slice(0, MAX);
         estado = `<ul class="guia-avisos">${vis.map((a) => `<li class="ga-${a.nivel}">${esc(a.texto)}</li>`).join('')}${avisos.length > MAX ? `<li class="ga-mas">y ${avisos.length - MAX} más en la pestaña</li>` : ''}</ul>`;
-      } else estado = p.id === 'g-mossos' || p.id === 'g-nota' ? '' : '<p class="guia-ok">✓ Nada raro</p>';
+      } else if (p.id === 'g-reservas') estado = fichasReservas(T);
+      else estado = p.id === 'g-mossos' || p.id === 'g-nota' ? '' : '<p class="guia-ok">✓ Nada raro</p>';
       const clase = ['guia-paso', hecho ? 'hecho' : '', actual && actual.id === p.id ? 'actual' : '', rojos ? 'con-rojo' : avisos.length ? 'con-ambar' : ''].filter(Boolean).join(' ');
       return `<li class="${clase}" id="paso-${p.id}">
         <div class="guia-cab">
@@ -135,6 +152,7 @@
   function enlazar(T) {
     document.getElementById('checklist').addEventListener('change', (e) => {
       const c = e.target;
+      if (c.dataset.act === 'reserva-revisada') { window.RC.reservasTab.marcarRevisada(c.dataset.loc, c.checked); return; }
       if (c.dataset.act !== 'paso') return;
       if (c.checked) T.marcas.checklist.add(c.dataset.id); else T.marcas.checklist.delete(c.dataset.id);
       T.cambioMarcas('checklist', `[data-act="paso"][data-id="${c.dataset.id}"]`);

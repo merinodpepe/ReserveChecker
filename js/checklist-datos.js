@@ -10,7 +10,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
   const GUIA = [
-    { id: 'g-reservas', seccion: '§3', titulo: 'Revisar las reservas del día', pestana: 'reservas', informes: ['summary'] },
+    { id: 'g-reservas', seccion: '§3', titulo: 'Reservas que han entrado: apuntarlas y revisarlas', pestana: 'reservas', informes: ['summary'] },
     { id: 'g-salidas', seccion: '§4', titulo: 'Salidas: imprimir copia pintada y copia para cocina', pestana: 'salidas', informes: ['salidas'],
       nota: 'Antes del cierre la fecha es tomorrow; después, today.' },
     { id: 'g-roomrack', seccion: '§5', titulo: 'Room rack: forma de pago en cada welcome', pestana: 'roomrack', informes: ['inhouse'] },

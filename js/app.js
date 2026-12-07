@@ -20,6 +20,8 @@
     revisadas: new Set(),
     hechos: new Set(),
     abiertos: new Set(),
+    cerrados: new Set(),
+    verTodo: true,
     filtros: Object.assign({}, FILTROS_INICIALES),
     vista: window.matchMedia('(min-width: 900px)').matches ? 'tabla' : 'tarjetas',
     tema: 'auto',
@@ -233,8 +235,10 @@
     return `<dl class="detalle">${filas.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   }
 
+  const estaAbierto = (r) => (estado.verTodo ? !estado.cerrados.has(r.loc) : estado.abiertos.has(r.loc));
+
   function botonDetalle(r) {
-    const abierto = estado.abiertos.has(r.loc);
+    const abierto = estaAbierto(r);
     return `<button type="button" class="btn-detalle" data-accion="detalle" data-loc="${esc(r.loc)}" aria-expanded="${abierto}" aria-label="${abierto ? 'Ocultar' : 'Ver'} detalle de ${esc(r.loc)}">${abierto ? '▾' : '▸'}</button>`;
   }
 
@@ -275,7 +279,7 @@
   }
 
   function filaTabla(r) {
-    const abierto = estado.abiertos.has(r.loc);
+    const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
       <td class="c-rev">${htmlRevisada(r)}</td>
       <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}</span></td>
@@ -292,7 +296,7 @@
   }
 
   function tarjeta(r) {
-    const abierto = estado.abiertos.has(r.loc);
+    const abierto = estaAbierto(r);
     return `<article class="tarjeta reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}" aria-label="${esc(r.titular)} ${esc(r.loc)}">
       <header class="t-cab">
         <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
@@ -585,7 +589,7 @@
       switch (b.dataset.accion) {
         case 'copiar': copiar(loc); break;
         case 'detalle':
-          if (estado.abiertos.has(loc)) estado.abiertos.delete(loc); else estado.abiertos.add(loc);
+          { const set = estado.verTodo ? estado.cerrados : estado.abiertos; if (set.has(loc)) set.delete(loc); else set.add(loc); }
           renderConFoco();
           break;
         case 'quitar-filtros':
@@ -638,6 +642,42 @@
     }, 60000);
   }
 
+  /** Ficha con todo lo de la reserva, para apuntarla en la hoja sin abrir nada (la usa la Guía). */
+  function htmlFicha(r) {
+    const al = alertasDe(r).filter((a) => a.id !== 'variasHab' && !(a.id === 'twin1' && estado.hechos.has(r.loc)));
+    const dato = (k, v) => `<span class="fi-dato"><span class="fi-k">${k}</span> ${v}</span>`;
+    return `<div class="ficha">
+      <div class="fi-cab"><b class="titular">${esc(r.titular || '(sin titular)')}</b>${chipEstado(r)}
+        <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar localizador">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
+        <span class="sub fi-creada">creada ${r.creacion ? `${f.fechaCorta(r.creacion)} ${esc(r.creacionHora)}` : '—'}</span></div>
+      <div class="fi-datos">
+        ${dato('Fechas', htmlFechas(r))}
+        ${dato('Hab.', htmlHabitacion(r))}
+        ${dato('Pers.', htmlPersonas(r))}
+        ${dato('Pensión', esc(r.pension || '—'))}
+        ${dato('Canal', chipCanal(r) + chipsExtra(r))}
+        ${dato('Tarifa', esc(r.periodoTarifa || '—'))}
+        ${dato('Pago', htmlPago(r))}
+        ${dato('Total · Pagado · Balance', `${f.moneda(r.total)} · ${f.moneda(r.pagado)} · ${f.moneda(r.balance)}`)}
+        ${r.booker && r.canal.id === 'empresa' ? dato('Booker', esc(r.booker)) : ''}
+      </div>
+      ${al.length ? `<ul class="alertas">${al.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+
+  /** Reservas sin revisar, la más reciente primero (canceladas antiguas fuera). */
+  function pendientes() {
+    return estado.reservas
+      .filter((r) => !estado.revisadas.has(r.loc) && (!esCancelada(r) || alertasDe(r).length))
+      .sort((a, b) => `${b.creacion || ''} ${b.creacionHora || ''}`.localeCompare(`${a.creacion || ''} ${a.creacionHora || ''}`));
+  }
+
+  function marcarRevisada(loc, si) {
+    if (si) estado.revisadas.add(loc); else estado.revisadas.delete(loc);
+    render();
+    avisarCambio();
+  }
+
   /** Rojos pendientes (para el contador de la pestaña). */
   function contarRojos() {
     let n = 0;
@@ -652,6 +692,9 @@
     borrar: borrarTodo,
     render,
     contarRojos,
+    htmlFicha,
+    pendientes,
+    marcarRevisada,
     reservas: () => estado.reservas,
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));

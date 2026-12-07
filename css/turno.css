@@ -325,3 +325,21 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 /* Dentro de un contenedor con scroll horizontal el sticky se calcula contra el contenedor: cabecera fija desactivada. */
 .tabla-scroll thead th { position: static; }
 .alerta-pista { background: none; border: 0; color: var(--texto-3); font-size: .85rem; padding: .1rem 0; }
+
+/* Fichas de reservas en la Guía (§3): todo a la vista para apuntar en la hoja */
+.fichas { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.ficha-item { display: flex; gap: .7rem; align-items: flex-start; border: 1px solid var(--borde); border-radius: 10px; padding: .5rem .7rem; background: var(--superficie-2); }
+.fi-check { display: flex; flex-direction: column; align-items: center; gap: .1rem; font-size: .72rem; color: var(--texto-3); cursor: pointer; padding-top: .15rem; }
+.fi-check input { width: 22px; height: 22px; accent-color: var(--azul); }
+.ficha { flex: 1; min-width: 0; }
+.fi-cab { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: baseline; }
+.fi-cab .titular { font-size: 1.08rem; }
+.fi-creada { display: inline; }
+.fi-datos { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin-top: .3rem; font-size: .95rem; }
+.fi-dato { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+.fi-k { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-3); font-weight: 700; }
+.fi-dato .personas, .fi-dato .fechas, .fi-dato .pago-neutro { display: inline-flex; gap: .35rem; }
+.ficha .alertas { margin: .35rem 0 0; }
+@media (max-width: 760px) { .ficha-item { padding: .45rem; } .fi-datos { gap: .25rem .8rem; } }
+.fichas-antiguas { margin-top: .5rem; } .fichas-antiguas > summary { cursor: pointer; color: var(--texto-2); font-weight: 600; }
+.fi-dato .personas, .fi-dato .pago-neutro { flex-direction: row; align-items: baseline; }

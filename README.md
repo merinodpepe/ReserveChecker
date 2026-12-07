@@ -1,10 +1,51 @@
-# ReserveChecker
+# Turno de noche (ReserveChecker)
 
-Web estática para revisar de un vistazo las reservas creadas en el turno de noche, a partir del export de la lista de reservas del PMS (Ulysses Suite).
+Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulysses) y de SiteMinder de golpe, la web reconoce cada uno y te va guiando por los pasos de la checklist que puede hacer por ti, avisándote solo de lo raro.
 
-**Privacidad:** todo se procesa en tu navegador. No hay servidor, analíticas, CDN, cookies ni `localStorage`. Al recargar o cerrar la pestaña, los datos desaparecen. El botón **Borrar datos** los quita de la memoria en el momento.
+**Privacidad:** todo se procesa en tu navegador. La página principal no puede conectarse a nada (CSP `connect-src 'none'`). Solo se guarda en `localStorage` el tema claro/oscuro. Al recargar, los datos desaparecen; **Borrar datos** los quita al momento. La única excepción es la pestaña **Mossos** (ver abajo), aislada en su propio marco.
 
-## Uso
+## Turno de noche: uso rápido
+
+1. Abre la web y suelta los 5 informes en la zona de carga (o **Cargar informes**). Arriba ves cuáles están cargados y cuáles faltan.
+2. La pestaña **Guía** lista solo los pasos automatizados, en orden: reservas del día (§3), salidas (§4), room rack (§5), SiteMinder ↔ Ulysses (§6), arrivals (§6–7), Mossos (§8), créditos con FRA (§10) y nota para el jefe. Cada paso muestra lo raro que ha encontrado (rojo = hay que actuar, ámbar = mirar) o «✓ Nada raro», y un botón **Ir →** a su herramienta. Marca el paso al acabar.
+3. A las 23:00 (puertas en 50) y a las 2:00 (cierre) sale un aviso grande. Con **Activar avisos del navegador** también te llega como notificación.
+
+### Qué informes exportar
+
+| Informe | De dónde | Pestaña |
+|---|---|---|
+| Summary de reservas (`.tsv`/`.xlsx`, con cabecera) | Ulysses · Reservas → Lista | Reservas del día |
+| Listado de Llegadas (`.csv`) | Ulysses · listados | Llegadas de mañana |
+| Listado de Salidas (`.csv`) | Ulysses · listados (tomorrow antes del cierre, today después) | Salidas |
+| Listado de Huéspedes Alojados / In House (`.csv`) | Ulysses · listados | Room rack |
+| reservations_summary_report (`.csv`) | SiteMinder, de mañana a mañana | Llegadas de mañana |
+
+Los CSV de Ulysses no llevan cabecera: se reconocen por la forma de las columnas. Si uno no se reconoce, la web lo dice.
+
+### Pestaña Mossos
+
+Es [MossSqCleaner](https://github.com/merinodpepe/MossSqCleaner) integrado en `mossos/`, dentro de un `<iframe>` con su propia CSP que solo permite conectarse a `photon.komoot.io` y `nominatim.openstreetmap.org` para buscar códigos postales (envía calle, localidad y país, nunca nombres). La búsqueda se puede desactivar en su configuración. Guarda en `localStorage` solo su configuración y los CP aprendidos. El botón **Pasar habitaciones y nombres del In House** le manda por `postMessage` la habitación y el nombre de cada huésped, para que al lado de cada línea del txt (p. ej. con teléfono «desti/.») salga su habitación.
+
+### Por confirmar (ajustable en `js/config.js`)
+
+- **Tasa turística**: el folio esperado se calcula como total + 9,24 € × (adultos + juniors) × noches (`TASA`). No cuadra en todas las reservas de ejemplo, así que el aviso es ámbar y con tolerancia (`TASA.maxDiferencia`, 50 €).
+- **Hotelbeds**: se avisa de revisar el 18 % de descuento (`HOTELBEDS.factor`).
+- **Códigos de tarifa** (`BARNRSA`, `BARNRDES`, `BARSA`…): No ref y Des+ salen de `TARIFA`.
+- **Depósitos**: solo se piden para Booking (`DEPOSITOS.canales`).
+- **El Corte Inglés**: está como canal de crédito aunque no aparece en los ejemplos.
+
+### Decisiones del turno de noche
+
+- Forma de pago: cada señal (prepago, «Cobra a los clientes», No ref, Expedia Collect, tipo `AG`…) suma; si dos señales fuertes se contradicen se muestran las dos en ámbar en vez de elegir.
+- SiteMinder ↔ Ulysses: se agrupan las habitaciones de una misma reserva y se suman sus precios; se empareja por nombre (sin orden ni acentos), fechas, canal y precio, y por la referencia OTA cuando está en el Listado de Salidas. Las canceladas solo se emparejan con lo que sobra.
+- El día del turno sale de los informes (Llegadas → Salidas → In House); se puede cambiar a mano.
+- Los fixtures de `tests/fixtures/turno/` están anonimizados con `tools/anonimizar.js`; los originales van en `datos/` (ignorado por git).
+
+---
+
+## Reservas del día (ReserveChecker original)
+
+### Uso
 
 1. Abre la web (GitHub Pages) o `index.html` directamente en el ordenador.
 2. Arrastra uno o varios exports (`.tsv`, `.csv` o `.xlsx`) o pulsa **Cargar archivos**. Puedes añadir más archivos cuando quieras: se combinan en memoria y, si un localizador se repite, gana la fila del último archivo subido.
@@ -26,7 +67,7 @@ Si falta alguna, la web dice cuál.
 
 ## Activar GitHub Pages
 
-*Settings → Pages → Build and deployment → Deploy from a branch →* rama `main`, carpeta `/ (root)` → *Save*. En un par de minutos estará en `https://<usuario>.github.io/ReserveChecker/`.
+*Settings → Pages → Build and deployment → Source: Deploy from a branch →* rama `main` (o la rama de trabajo para probar), carpeta `/ (root)` → *Save*. En un par de minutos estará en `https://merinodpepe.github.io/ReserveChecker/`. Funciona también abriendo `index.html` directamente.
 
 ## Ajustar reglas, canales y pagos
 

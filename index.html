@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>ReserveChecker · Revisión de reservas</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a73c8'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="vendor/xlsx.full.min.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/format.js" defer></script>
+  <script src="js/parser.js" defer></script>
+  <script src="js/rules.js" defer></script>
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <a class="saltar" href="#lista">Saltar a las reservas</a>
+
+  <header class="topbar">
+    <div class="marca">
+      <svg class="marca-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path d="M9 16.5l4.5 4.5L23 11.5"/></svg>
+      <span>ReserveChecker</span>
+    </div>
+    <p class="privacidad" title="Todo se procesa en este navegador. Al cerrar o recargar la pestaña, los datos desaparecen.">
+      <span aria-hidden="true">🔒</span> Los datos no salen de tu navegador
+    </p>
+    <div class="acciones-top">
+      <button type="button" class="btn btn-top" id="btn-cargar">Cargar<span class="largo">archivos</span></button>
+      <button type="button" class="btn btn-top solo-con-datos" id="btn-exportar">Exportar<span class="largo">CSV</span></button>
+      <button type="button" class="btn btn-top solo-con-datos" id="btn-imprimir">Imprimir</button>
+      <button type="button" class="btn btn-top btn-icono" id="btn-tema" aria-label="Tema: automático" title="Tema: automático (pulsa para cambiar)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z"/></svg></button>
+      <button type="button" class="btn btn-top btn-peligro solo-con-datos" id="btn-borrar">Borrar<span class="largo">datos</span></button>
+    </div>
+    <input type="file" id="input-archivos" multiple accept=".tsv,.csv,.txt,.xlsx" hidden>
+  </header>
+
+  <main id="main">
+    <!-- Estado vacío -->
+    <section id="vacio" class="vacio" aria-labelledby="vacio-titulo">
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-describedby="vacio-pasos">
+        <div class="dropzone-icono" aria-hidden="true">⇪</div>
+        <h1 id="vacio-titulo">Suelta aquí los exports de reservas</h1>
+        <p>o pulsa para elegir archivos <strong>.tsv</strong>, <strong>.csv</strong> o <strong>.xlsx</strong> (puedes elegir varios)</p>
+      </div>
+      <ol class="pasos" id="vacio-pasos">
+        <li>En el PMS: <em>Reservas → Lista</em>, filtra por fecha de creación (ayer → hoy) y exporta.</li>
+        <li>Arrastra el archivo aquí. Puedes añadir más archivos después; si un localizador se repite, gana el último.</li>
+        <li>Empieza por el panel <em>Acciones pendientes</em> y marca cada reserva como <em>Revisada</em>.</li>
+      </ol>
+      <p class="vacio-ejemplo">
+        <button type="button" class="btn btn-secundario" id="btn-ejemplo">Cargar datos de ejemplo</button>
+      </p>
+      <p class="nota-privacidad">Nada se envía a ningún servidor ni se guarda: al recargar o cerrar la pestaña, todo desaparece.</p>
+      <div id="errores-vacio" class="mensajes" role="alert" aria-live="assertive"></div>
+    </section>
+
+    <!-- Con datos -->
+    <section id="contenido" hidden>
+      <div class="barra-archivos">
+        <div id="archivos" class="archivos" aria-label="Archivos cargados"></div>
+        <button type="button" class="btn btn-secundario btn-pequeno" id="btn-anadir">+ Añadir archivos</button>
+      </div>
+      <div id="mensajes" class="mensajes" role="status" aria-live="polite"></div>
+
+      <section class="panel" aria-labelledby="panel-titulo">
+        <div class="panel-cabecera">
+          <h2 id="panel-titulo">Acciones pendientes</h2>
+          <div class="progreso" id="progreso" aria-live="polite"></div>
+        </div>
+        <div class="panel-chips" id="panel-chips"></div>
+      </section>
+
+      <section class="filtros" aria-label="Filtros">
+        <div class="meses" id="meses" role="group" aria-label="Mes de llegada"></div>
+        <div class="filtros-fila">
+          <label class="buscar">
+            <span class="sr-only">Buscar por titular, localizador o habitación</span>
+            <input type="search" id="buscar" placeholder="Buscar titular, localizador o hab." autocomplete="off" spellcheck="false">
+          </label>
+          <div class="interruptores">
+            <label class="switch"><input type="checkbox" id="f-ocultar-hoy"> <span>Ocultar llegadas de hoy</span></label>
+            <label class="switch"><input type="checkbox" id="f-solo-alertas"> <span>Solo con alertas</span></label>
+            <label class="switch"><input type="checkbox" id="f-canceladas"> <span>Mostrar canceladas</span></label>
+            <label class="switch"><input type="checkbox" id="f-ocultar-revisadas"> <span>Ocultar revisadas</span></label>
+          </div>
+          <div class="vista" role="group" aria-label="Vista">
+            <button type="button" class="btn-seg" id="vista-tabla" aria-pressed="true">Tabla</button>
+            <button type="button" class="btn-seg" id="vista-tarjetas" aria-pressed="false">Tarjetas</button>
+          </div>
+        </div>
+        <details class="mas-filtros">
+          <summary>Filtrar por fecha de creación</summary>
+          <div class="filtros-fila">
+            <label>Desde <input type="date" id="f-creacion-desde"></label>
+            <label>Hasta <input type="date" id="f-creacion-hasta"></label>
+            <button type="button" class="btn btn-secundario btn-pequeno" id="btn-creacion-limpiar">Quitar filtro</button>
+          </div>
+        </details>
+        <p class="contadores" id="contadores" aria-live="polite"></p>
+      </section>
+
+      <div id="lista" class="lista" tabindex="-1"></div>
+    </section>
+  </main>
+
+  <div class="soltar-overlay" id="soltar-overlay" hidden><div>Suelta para añadir los archivos</div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">ReserveChecker necesita JavaScript activado.</p></noscript>
+</body>
+</html>

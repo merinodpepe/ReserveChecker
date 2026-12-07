@@ -1,0 +1,8 @@
+{
+  "name": "reservechecker",
+  "private": true,
+  "description": "Revisión de reservas del hotel en el navegador. Sin dependencias de runtime.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

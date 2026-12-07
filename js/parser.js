@@ -1,0 +1,249 @@
+/*
+ * ReserveChecker · Lectura de exports del PMS (TSV / CSV / XLSX) → objetos de reserva.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const deps = isNode ? { format: require('./format.js'), config: require('./config.js') } : root.RC;
+  const api = factory(deps);
+  if (isNode) module.exports = api;
+  else (root.RC = root.RC || {}).parser = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
+  'use strict';
+  const f = deps.format;
+  const config = deps.config;
+
+  /**
+   * Columnas esperadas, en el orden del export. Se localizan por nombre de cabecera;
+   * las dos "Alojamiento" se distinguen por orden de aparición (1ª = tipo, 2ª = nº de habitación).
+   */
+  const COLUMNAS = [
+    { campo: 'loc', cabecera: 'Localizador PMS' },
+    { campo: 'llegada', cabecera: 'Llegada' },
+    { campo: 'salida', cabecera: 'Salida' },
+    { campo: 'estancia', cabecera: 'Estancia' },
+    { campo: 'nochesHab', cabecera: 'Noches' },
+    { campo: 'titular', cabecera: 'Titular' },
+    { campo: 'booker', cabecera: 'Booker' },
+    { campo: 'tipoHab', cabecera: 'Alojamiento', ocurrencia: 0 },
+    { campo: 'pension', cabecera: 'Pensión' },
+    { campo: 'habitacion', cabecera: 'Alojamiento', ocurrencia: 1 },
+    { campo: 'ocupacion', cabecera: 'Ocupación' },
+    { campo: 'total', cabecera: 'Total' },
+    { campo: 'pagado', cabecera: 'Total pagado' },
+    { campo: 'balance', cabecera: 'Balance' },
+    { campo: 'creacion', cabecera: 'Fecha de creación' },
+    { campo: 'periodoTarifa', cabecera: 'Período de tarifa', opcional: true },
+    { campo: 'tipo', cabecera: 'Tipo', opcional: true },
+    { campo: 'estado', cabecera: 'Estado' },
+  ];
+
+  class ErrorImportacion extends Error {}
+
+  /** Detecta el separador mirando la primera línea con contenido. */
+  function detectarSeparador(texto) {
+    const linea = texto.split(/\r?\n/).find((l) => l.trim() !== '') || '';
+    let fuera = '';
+    let enComillas = false;
+    for (const ch of linea) {
+      if (ch === '"') enComillas = !enComillas;
+      else if (!enComillas) fuera += ch;
+    }
+    const cuenta = (c) => fuera.split(c).length - 1;
+    const candidatos = [['\t', cuenta('\t')], [';', cuenta(';')], [',', cuenta(',')]];
+    candidatos.sort((a, b) => b[1] - a[1]);
+    return candidatos[0][1] > 0 ? candidatos[0][0] : '\t';
+  }
+
+  /** Parser CSV/TSV con comillas (RFC 4180). Devuelve matriz de textos. */
+  function parseDelimitado(texto, sep) {
+    const filas = [];
+    let fila = [];
+    let celda = '';
+    let enComillas = false;
+    for (let i = 0; i < texto.length; i++) {
+      const ch = texto[i];
+      if (enComillas) {
+        if (ch === '"') {
+          if (texto[i + 1] === '"') { celda += '"'; i++; } else enComillas = false;
+        } else celda += ch;
+      } else if (ch === '"' && celda.trim() === '') {
+        enComillas = true;
+        celda = '';
+      } else if (ch === sep) {
+        fila.push(celda); celda = '';
+      } else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && texto[i + 1] === '\n') i++;
+        fila.push(celda); filas.push(fila); fila = []; celda = '';
+      } else celda += ch;
+    }
+    if (celda !== '' || fila.length) { fila.push(celda); filas.push(fila); }
+    return filas;
+  }
+
+  const celdaVacia = (v) => v === null || v === undefined || String(v).trim() === '';
+
+  /** Encuentra el índice de cada columna a partir de la fila de cabecera. */
+  function mapearCabecera(cabecera) {
+    const claves = cabecera.map((c) => f.clave(c));
+    const indices = {};
+    const faltan = [];
+    for (const col of COLUMNAS) {
+      const buscada = f.clave(col.cabecera);
+      const posiciones = [];
+      claves.forEach((c, i) => { if (c === buscada) posiciones.push(i); });
+      const idx = posiciones[col.ocurrencia || 0];
+      if (idx === undefined) {
+        if (!col.opcional) {
+          faltan.push(col.ocurrencia === 1 ? `${col.cabecera} (2ª columna, nº de habitación)` : col.cabecera);
+        }
+      } else indices[col.campo] = idx;
+    }
+    if (faltan.length) {
+      throw new ErrorImportacion(
+        `Faltan columnas en la cabecera: ${faltan.map((x) => `"${x}"`).join(', ')}. ` +
+        'Exporta la lista de reservas del PMS con todas las columnas (la fila 1 debe ser la cabecera).'
+      );
+    }
+    return indices;
+  }
+
+  function texto(v) {
+    return celdaVacia(v) ? '' : String(v).replace(/\s+/g, ' ').trim();
+  }
+
+  /** Convierte una fila ya mapeada en un objeto de reserva. */
+  function crearReserva(get, archivo, numFila) {
+    const llegada = f.parseFecha(get('llegada'));
+    const salida = f.parseFecha(get('salida'));
+    const creacion = f.parseFecha(get('creacion'));
+    const ocup = f.parseOcupacion(get('ocupacion'));
+    const habitacion = texto(get('habitacion'));
+    const habitaciones = habitacion ? habitacion.split(/[\s,;/+]+/).filter(Boolean) : [];
+    const titularOriginal = celdaVacia(get('titular')) ? '' : String(get('titular'));
+    const total = f.parseImporte(get('total'));
+    const nochesHab = f.entero(get('nochesHab'));
+    const pension = texto(get('pension'));
+    const r = {
+      loc: texto(get('loc')),
+      llegada: llegada ? llegada.iso : null,
+      salida: salida ? salida.iso : null,
+      estancia: Math.max(1, f.entero(get('estancia')) || 1),
+      nochesHab,
+      titularOriginal,
+      titular: f.normalizarNombre(titularOriginal),
+      claveTitular: f.clave(titularOriginal),
+      booker: texto(get('booker')),
+      canal: f.normalizarCanal(get('booker')),
+      tipoHab: texto(get('tipoHab')),
+      pension,
+      desayuno: f.clave(pension) === f.clave(config.PENSION_DESAYUNO),
+      habitacion,
+      habitaciones,
+      adultos: ocup.adultos,
+      ninos: ocup.ninos,
+      personas: ocup.adultos + ocup.ninos,
+      total,
+      pagado: f.parseImporte(get('pagado')),
+      balance: f.parseImporte(get('balance')),
+      creacion: creacion ? creacion.iso : null,
+      creacionHora: creacion ? creacion.hora : '',
+      periodoTarifa: texto(get('periodoTarifa')),
+      tipo: texto(get('tipo')),
+      estado: texto(get('estado')),
+      archivo,
+      fila: numFila,
+    };
+    r.noches = r.llegada && r.salida ? f.diasEntre(r.llegada, r.salida) : null;
+    r.precioNoche = nochesHab > 0 ? total / nochesHab : null;
+    return r;
+  }
+
+  /**
+   * Matriz de celdas (fila 1 = cabecera) → { reservas, avisos }.
+   * Lanza ErrorImportacion con mensaje en español si el archivo no sirve.
+   */
+  function parseMatriz(matriz, archivo) {
+    const filas = (matriz || []).map((fila) => (fila || []).map((c) => (typeof c === 'string' ? c.replace(/^﻿/, '') : c)));
+    const iCab = filas.findIndex((fila) => fila.some((c) => !celdaVacia(c)));
+    if (iCab === -1) throw new ErrorImportacion(`El archivo "${archivo}" está vacío.`);
+    const indices = mapearCabecera(filas[iCab]);
+    const reservas = [];
+    const avisos = [];
+    for (let i = iCab + 1; i < filas.length; i++) {
+      const fila = filas[i];
+      if (!fila.some((c) => !celdaVacia(c))) continue; // fila vacía
+      const get = (campo) => (indices[campo] === undefined ? '' : fila[indices[campo]]);
+      const r = crearReserva(get, archivo, i + 1);
+      if (!r.loc) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); continue; }
+      if (!r.llegada) { avisos.push(`Fila ${i + 1} (${r.loc}): fecha de llegada no válida, se ignora.`); continue; }
+      reservas.push(r);
+    }
+    if (!reservas.length && !avisos.length) {
+      avisos.push(`"${archivo}" solo tiene la cabecera, sin reservas.`);
+    }
+    return { reservas, avisos };
+  }
+
+  /** Texto TSV/CSV → { reservas, avisos } */
+  function parseTexto(contenido, archivo) {
+    const limpio = String(contenido || '').replace(/^﻿/, '');
+    if (!limpio.trim()) throw new ErrorImportacion(`El archivo "${archivo}" está vacío.`);
+    const sep = detectarSeparador(limpio);
+    return parseMatriz(parseDelimitado(limpio, sep), archivo);
+  }
+
+  /** ArrayBuffer XLSX → { reservas, avisos }. Requiere SheetJS (XLSX). */
+  function parseXlsx(buffer, archivo, XLSX) {
+    if (!XLSX) throw new ErrorImportacion('No se ha podido cargar el lector de Excel (vendor/xlsx.full.min.js).');
+    let libro;
+    try {
+      libro = XLSX.read(buffer, { type: 'array', cellDates: false, cellNF: false, cellHTML: false, dense: true });
+    } catch (e) {
+      throw new ErrorImportacion(`"${archivo}" no parece un Excel válido.`);
+    }
+    const hoja = libro.Sheets[libro.SheetNames[0]];
+    if (!hoja) throw new ErrorImportacion(`"${archivo}" no tiene hojas.`);
+    const matriz = XLSX.utils.sheet_to_json(hoja, { header: 1, raw: true, defval: '', blankrows: false });
+    return parseMatriz(matriz, archivo);
+  }
+
+  /** Decide el lector por extensión. contenido: string (tsv/csv) o ArrayBuffer (xlsx). */
+  function tipoArchivo(nombre) {
+    const ext = String(nombre || '').toLowerCase().split('.').pop();
+    if (ext === 'xlsx' || ext === 'xls') return 'xlsx';
+    if (ext === 'tsv' || ext === 'csv' || ext === 'txt') return 'texto';
+    return null;
+  }
+
+  /**
+   * Combina lotes (en orden de subida). Si un localizador se repite, gana el último.
+   * Devuelve un array nuevo de reservas.
+   */
+  function combinar(lotes) {
+    const mapa = new Map();
+    for (const lote of lotes) {
+      for (const r of lote.reservas) {
+        mapa.delete(r.loc);
+        mapa.set(r.loc, r);
+      }
+    }
+    return Array.from(mapa.values());
+  }
+
+  /** Orden fijo: llegada ↑ → titular (es, sin tildes/mayúsculas) → localizador. */
+  function comparar(a, b) {
+    if (a.llegada !== b.llegada) return a.llegada < b.llegada ? -1 : 1;
+    const t = a.titular.localeCompare(b.titular, 'es', { sensitivity: 'base' });
+    if (t !== 0) return t;
+    return a.loc < b.loc ? -1 : a.loc > b.loc ? 1 : 0;
+  }
+
+  function ordenar(reservas) {
+    return reservas.slice().sort(comparar);
+  }
+
+  return {
+    COLUMNAS, ErrorImportacion, detectarSeparador, parseDelimitado, parseMatriz,
+    parseTexto, parseXlsx, tipoArchivo, combinar, ordenar, comparar,
+  };
+});

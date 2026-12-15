@@ -113,3 +113,11 @@ test('comun: tarifa, nombres y localizador', () => {
   assert.equal(c.tarifa('XYZ').conocida, false);
   assert.equal(c.fechaDeNombre('Listado_de_Salidas_-_Wilson_Barcelona_-_07122026.csv'), '2026-12-07');
 });
+
+test('summary con cabecera «Cliente» se reconoce como summary', () => {
+  const cab = 'Localizador PMS\tLlegada\tSalida\tEstancia\tNoches\tCliente\tBooker\tAlojamiento\tPensión\tAlojamiento\tOcupación\tTotal\tFecha de creación\tPeríodo de tarifa\tTipo\tEstado';
+  const fila = 'WIL/00121054/125250\t19/12/2026\t20/12/2026\t1\t1\tGelabert moll , Dioni\tBOOKING.COM\tTwin\tSólo Alojamiento\t308\t2 / 0\t188,10\t15/12/2026 09:37\t\t\tReservada';
+  const r = R.leerTexto(cab + '\n' + fila, 'summary.tsv');
+  assert.equal(r.id, 'summary');
+  assert.equal(r.filas.length, 1);
+});

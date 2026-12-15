@@ -126,6 +126,17 @@
     cuentanNinos: false,
   };
 
+  /**
+   * Enlace directo a una reserva en Ulysses. WIL/00121066/125263 → número 00121066, línea (roomStay) 125263.
+   * La parte «{"roomStay":N}» va codificada como en el navegador. Sin línea, se abre la reserva sin habitación.
+   */
+  const ULYSSES = { base: 'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/' };
+  function enlaceUlysses(loc) {
+    const m = String(loc || '').trim().match(/^[A-Za-z]{2,4}\/(\d{5,})(?:\/(\d+))?$/);
+    if (!m) return null;
+    return `${ULYSSES.base}${m[1]}${m[2] ? `?ReservationState_1=%7B%22roomStay%22:${m[2]}%7D` : ''}#overview`;
+  }
+
   /** Diferencia de precio SiteMinder ↔ Ulysses a partir de la cual se marca en rojo. */
   const TOLERANCIA_PRECIO = 0.05;
 
@@ -193,6 +204,7 @@
 
   return {
     PRODUCTOS, PRODUCTOS_SIN_ASIGNACION, PENSIONES, TARIFA, CREDITO, HOTELBEDS, CORTE_INGLES, TASA,
+    ULYSSES, enlaceUlysses,
     TOLERANCIA_PRECIO, HABITACIONES_SM, SM_TARIFA, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
     CAPACIDADES,
     TIPOS_SIN_ASIGNACION_OBLIGATORIA,

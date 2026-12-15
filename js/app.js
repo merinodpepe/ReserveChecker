@@ -11,7 +11,7 @@
   // ---------------------------------------------------------------- estado (solo memoria)
   const FILTROS_INICIALES = {
     mes: 'todos', buscar: '', ocultarHoy: false, soloAlertas: false, canceladas: false,
-    ocultarRevisadas: false, creacionDesde: '', creacionHasta: '', alerta: null,
+    ocultarRevisadas: false, verSM: true, creacionDesde: '', creacionHasta: '', alerta: null,
   };
   const estado = {
     lotes: [],
@@ -208,8 +208,41 @@
     }).join('')}</ul>`;
   }
 
+  /** Botón para copiar el enlace de Ulysses + enlace para abrirlo en otra pestaña. */
+  function htmlEnlace(r) {
+    const url = window.RC.config.enlaceUlysses(r.loc);
+    if (!url) return '';
+    return `<span class="enlace-ulysses"><button type="button" class="loc loc-enlace" data-accion="copiar-enlace" data-url="${esc(url)}" title="Copiar el enlace de esta reserva en Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar enlace de Ulysses)</span></button>` +
+      `<a class="loc loc-abrir" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir la reserva en Ulysses">Abrir ↗</a></span>`;
+  }
+
   function htmlLocalizador(r) {
     return `<button type="button" class="loc" data-accion="copiar" data-loc="${esc(r.loc)}" title="Copiar localizador"><span>${esc(r.loc)}</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar)</span></button>`;
+  }
+
+  // ---------------------------------------------------------------- cruce con SiteMinder (extra, no toca las alertas)
+  let cruce = null;
+  const baseLoc = (loc) => { const m = String(loc).match(/^([A-Z]{2,4}\/\d{5,})/); return m ? m[1] : String(loc); };
+  const verSM = () => estado.filtros.verSM !== false;
+  const itemCruce = (r) => (cruce && cruce.hay ? cruce.porLoc.get(baseLoc(r.loc)) || null : null);
+
+  function botonRef(ref, canal) {
+    return `<button type="button" class="loc loc-ref" data-accion="copiar-ref" data-ref="${esc(ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(canal || 'Canal')}</span><span>${esc(ref)}</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar)</span></button>`;
+  }
+  function htmlRefSM(r) {
+    const it = itemCruce(r);
+    return it ? botonRef(it.ref, it.e.canalSM) : '';
+  }
+  function htmlAvisosCruce(avisos) {
+    return `<ul class="alertas alertas-cruce">${avisos.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>`;
+  }
+  /** Chips (No ref, Des+) y avisos del cruce de una reserva. */
+  function htmlCruce(r) {
+    const it = itemCruce(r);
+    if (!it) return '';
+    const chips = it.chips.map((c) => `<span class="chip chip-sm chip-${c.clase}" title="Según la tarifa de SiteMinder">${esc(c.texto)}</span>`).join('');
+    const ok = it.avisos.length ? '' : '<span class="chip chip-sm chip-ok" title="Coincide con SiteMinder">✓ SiteMinder</span>';
+    return `<div class="cruce-reserva">${ok}${chips}${it.avisos.length ? htmlAvisosCruce(it.avisos.map((a) => ({ nivel: a.nivel, texto: `SiteMinder: ${a.texto}` }))) : ''}</div>`;
   }
 
   function htmlRevisada(r) {
@@ -229,6 +262,7 @@
       ['Pensión', esc(r.pension || '—')],
       ['Tarifa', esc(r.periodoTarifa || '—')],
       ['Booker', esc(r.booker || '—')],
+      ['Ref. del canal (SiteMinder)', itemCruce(r) ? esc(`${itemCruce(r).e.canalSM} · ${itemCruce(r).ref}`) : '—'],
       ['Titular (PMS)', esc(r.titularOriginal || '—')],
       ['Archivo', esc(r.archivo)],
     ];
@@ -282,13 +316,13 @@
     const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
       <td class="c-rev">${htmlRevisada(r)}</td>
-      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}</span></td>
+      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
       <td class="c-fechas">${htmlFechas(r)}</td>
       <td class="c-hab">${htmlHabitacion(r)}</td>
       <td class="c-pers">${htmlPersonas(r)}</td>
       <td class="c-pago">${htmlPago(r)}</td>
       <td class="c-canal">${chipCanal(r)}${chipsExtra(r)}</td>
-      <td class="c-alertas">${htmlAlertas(r)}</td>
+      <td class="c-alertas">${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}</td>
       <td class="c-det">${botonDetalle(r)}</td>
     </tr>`;
     if (abierto) h += `<tr class="fila-detalle ${clasesFila(r)}"><td></td><td colspan="8">${htmlDetalle(r)}</td></tr>`;
@@ -302,14 +336,14 @@
         <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
         <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
       </header>
-      ${htmlAlertas(r)}
+      ${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}
       <div class="t-fechas">${htmlFechas(r)}</div>
       <div class="t-grid">
         <div><span class="t-label">Habitación</span>${htmlHabitacion(r)}</div>
         <div><span class="t-label">Personas</span>${htmlPersonas(r)}</div>
         <div class="t-pago"><span class="t-label">Pago</span>${htmlPago(r)}</div>
       </div>
-      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${botonDetalle(r)}</footer>
+      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}${botonDetalle(r)}</footer>
       ${abierto ? htmlDetalle(r) : ''}
     </article>`;
   }
@@ -499,12 +533,14 @@
       return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const cab = ['Localizador', 'Llegada', 'Salida', 'Noches', 'Titular', 'Canal', 'Booker', 'Tipo habitación', 'Habitación', 'Nº habitaciones',
-      'Adultos', 'Niños', 'Pensión', 'Total', 'Pagado', 'Balance', 'Pago', 'Estado', 'Alertas', 'Revisada'];
+      'Adultos', 'Niños', 'Pensión', 'Total', 'Pagado', 'Balance', 'Pago', 'Estado', 'Alertas', 'Revisada', 'Ref. canal', 'Cruce SiteMinder', 'Enlace Ulysses'];
     const filas = lista.map((r) => {
       const pago = rules.etiquetaPago(r);
       return [r.loc, f.fechaCorta(r.llegada), f.fechaCorta(r.salida), r.noches, r.titular, r.canal.etiqueta, r.booker, r.tipoHab, r.habitacion,
         r.estancia, r.adultos, r.ninos, r.pension, num(r.total), num(r.pagado), num(r.balance), pago ? pago.texto : '', r.estado,
-        alertasDe(r).map((a) => a.texto).join(' | '), estado.revisadas.has(r.loc) ? 'Sí' : 'No'];
+        alertasDe(r).map((a) => a.texto).join(' | '), estado.revisadas.has(r.loc) ? 'Sí' : 'No',
+        itemCruce(r) ? itemCruce(r).ref : '', itemCruce(r) ? (itemCruce(r).avisos.map((a) => a.texto).join(' | ') || 'Coincide') : '',
+        window.RC.config.enlaceUlysses(r.loc) || ''];
     });
     const csv = '﻿' + [cab].concat(filas).map((fila) => fila.map(campo).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -525,6 +561,7 @@
     $('#f-solo-alertas').checked = F.soloAlertas;
     $('#f-canceladas').checked = F.canceladas;
     $('#f-ocultar-revisadas').checked = F.ocultarRevisadas;
+    $('#f-ver-sm').checked = F.verSM !== false;
     $('#f-creacion-desde').value = F.creacionDesde;
     $('#f-creacion-hasta').value = F.creacionHasta;
   }
@@ -552,6 +589,7 @@
     interruptor('#f-solo-alertas', 'soloAlertas');
     interruptor('#f-canceladas', 'canceladas');
     interruptor('#f-ocultar-revisadas', 'ocultarRevisadas');
+    interruptor('#f-ver-sm', 'verSM');
     $('#f-creacion-desde').addEventListener('change', (e) => { estado.filtros.creacionDesde = e.target.value; render(); });
     $('#f-creacion-hasta').addEventListener('change', (e) => { estado.filtros.creacionHasta = e.target.value; render(); });
     $('#btn-creacion-limpiar').addEventListener('click', () => {
@@ -588,6 +626,8 @@
       const loc = b.dataset.loc;
       switch (b.dataset.accion) {
         case 'copiar': copiar(loc); break;
+        case 'copiar-ref': copiar(b.dataset.ref); break;
+        case 'copiar-enlace': copiar(b.dataset.url); break;
         case 'detalle':
           { const set = estado.verTodo ? estado.cerrados : estado.abiertos; if (set.has(loc)) set.delete(loc); else set.add(loc); }
           renderConFoco();
@@ -695,6 +735,7 @@
     htmlFicha,
     pendientes,
     marcarRevisada,
+    setCruce: (c) => { cruce = c; render(); },
     reservas: () => estado.reservas,
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));

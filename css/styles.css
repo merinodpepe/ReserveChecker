@@ -469,3 +469,11 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .loc-ref { margin-left: .3rem; }
 .ref-canal { font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; opacity: .75; margin-right: .3rem; }
 
+
+/* ---- Enlace a Ulysses ---- */
+.enlace-ulysses { display: inline-flex; gap: .3rem; align-items: center; margin-left: .3rem; }
+.loc-abrir { text-decoration: none; display: inline-flex; align-items: center; }
+.loc-abrir:hover, .loc-abrir:focus-visible { text-decoration: underline; }
+@media print { .enlace-ulysses { display: none; } }
+.c-titular .sub { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .3rem; }
+.c-titular .sub .enlace-ulysses, .c-titular .sub .loc-ref { margin-left: 0; }

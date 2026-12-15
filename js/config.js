@@ -129,6 +129,28 @@
   /** Diferencia de precio SiteMinder ↔ Ulysses a partir de la cual se marca en rojo. */
   const TOLERANCIA_PRECIO = 0.05;
 
+  /**
+   * Cruce con SiteMinder: nombre de la habitación/tarifa en SiteMinder → tipo de Ulysses (el primero que case manda).
+   * null = no se sabe (no se compara). Ajustable: el texto cambia según el canal.
+   */
+  const HABITACIONES_SM = [
+    [/junior/i, 'Junior Suite'],
+    [/family|familiar/i, null],
+    [/suite/i, 'Suite'],
+    [/triple/i, 'Triple'],
+    [/extragrande|extra[ -]?large|\bking\b/i, 'King'],
+    [/twin|2 camas|dos camas|two beds|2 beds/i, 'Twin'],
+    [/balc/i, 'Doble con Balcón'],
+    [/doble|double/i, 'Doble'],
+  ];
+  /** Señales dentro del nombre de la tarifa de SiteMinder. */
+  const SM_TARIFA = {
+    /** Canales cuyo nombre de tarifa dice de verdad si lleva desayuno (en Hotelbeds o GNA no se puede deducir). */
+    canalesDesayuno: ['booking', 'expedia'],
+    desayuno: /breakfast|desayuno/i,
+    noReembolsable: /no reembolsable|non[ -]?refundable|no refundable/i,
+  };
+
   /** SiteMinder: canal → canal de Ulysses (id de CANALES). GNA = nuestra web. */
   const SITEMINDER_CANALES = {
     'booking.com': 'booking',
@@ -171,7 +193,7 @@
 
   return {
     PRODUCTOS, PRODUCTOS_SIN_ASIGNACION, PENSIONES, TARIFA, CREDITO, HOTELBEDS, CORTE_INGLES, TASA,
-    TOLERANCIA_PRECIO, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
+    TOLERANCIA_PRECIO, HABITACIONES_SM, SM_TARIFA, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
     CAPACIDADES,
     TIPOS_SIN_ASIGNACION_OBLIGATORIA,
     CANALES,

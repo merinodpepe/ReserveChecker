@@ -447,3 +447,25 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* ---- Cruce con SiteMinder (extra) ---- */
+.panel-cruce { margin-top: 1rem; }
+.cruce-resumen { display: flex; flex-wrap: wrap; gap: .4rem; margin: .4rem 0 .6rem; }
+.chip-ok { background: var(--verde-fondo, #e6f4ea); border-color: #2e7d32; color: var(--verde, #1b5e20); }
+.chip-ambar-cruce { background: var(--ambar-fondo); border-color: #d18a00; color: var(--ambar); }
+.chip-sm { font-size: .78rem; padding: .05rem .4rem; margin-right: .25rem; }
+.chip-noref { background: #fff3e0; border-color: #e65100; color: #bf360c; }
+.chip-desayuno { background: #fffde7; border-color: #f9a825; color: #6d4c00; }
+.cruce-reserva { margin-top: .35rem; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .2rem; }
+.alertas-cruce { width: 100%; }
+.alerta-gris { background: var(--superficie-2); border-color: var(--borde); color: var(--texto-2); font-weight: 500; }
+.cruce-hint { margin: .3rem 0; color: var(--texto-2); font-size: .9rem; }
+.cruce-grupo { margin: .35rem 0; border-top: 1px solid var(--borde); padding-top: .35rem; }
+.cruce-grupo > summary { cursor: pointer; font-weight: 700; }
+.cruce-lista { list-style: none; margin: .4rem 0 0; padding: 0; display: grid; gap: .55rem; }
+.cruce-fila { padding-bottom: .45rem; border-bottom: 1px dashed var(--borde); }
+.cruce-quien { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.cruce-sub { color: var(--texto-2); font-size: .9rem; margin-bottom: .2rem; }
+.loc-ref { margin-left: .3rem; }
+.ref-canal { font-size: .72rem; text-transform: uppercase; letter-spacing: .02em; opacity: .75; margin-right: .3rem; }
+@media print { .panel-cruce { display: none; } }

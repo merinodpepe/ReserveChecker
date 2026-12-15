@@ -116,7 +116,7 @@ test('comun: tarifa, nombres y localizador', () => {
 
 test('summary con cabecera «Cliente» se reconoce como summary', () => {
   const cab = 'Localizador PMS\tLlegada\tSalida\tEstancia\tNoches\tCliente\tBooker\tAlojamiento\tPensión\tAlojamiento\tOcupación\tTotal\tFecha de creación\tPeríodo de tarifa\tTipo\tEstado';
-  const fila = 'WIL/00121054/125250\t19/12/2026\t20/12/2026\t1\t1\tGelabert moll , Dioni\tBOOKING.COM\tTwin\tSólo Alojamiento\t308\t2 / 0\t188,10\t15/12/2026 09:37\t\t\tReservada';
+  const fila = 'WIL/00121054/125250\t19/12/2026\t20/12/2026\t1\t1\tVigo zozo , Tepa\tBOOKING.COM\tTwin\tSólo Alojamiento\t308\t2 / 0\t188,10\t15/12/2026 09:37\t\t\tReservada';
   const r = R.leerTexto(cab + '\n' + fila, 'summary.tsv');
   assert.equal(r.id, 'summary');
   assert.equal(r.filas.length, 1);
@@ -124,7 +124,7 @@ test('summary con cabecera «Cliente» se reconoce como summary', () => {
 
 test('summary con título encima de la cabecera y «Cliente» se reconoce', () => {
   const cab = ['Localizador PMS', 'Llegada', 'Salida', 'Estancia', 'Noches', 'Cliente', 'Booker', 'Alojamiento', 'Pensión', 'Alojamiento', 'Ocupación', 'Total', 'Fecha de creación', 'Período de tarifa', 'Tipo', 'Estado'];
-  const fila = ['WIL/00121054/125250', '19/12/2026', '20/12/2026', 1, 1, 'Gelabert moll , Dioni', 'BOOKING.COM', 'Twin', 'Sólo Alojamiento', '308', '2 / 0', 188.1, '15/12/2026 09:37', '', '', 'Reservada'];
+  const fila = ['WIL/00121054/125250', '19/12/2026', '20/12/2026', 1, 1, 'Vigo zozo , Tepa', 'BOOKING.COM', 'Twin', 'Sólo Alojamiento', '308', '2 / 0', 188.1, '15/12/2026 09:37', '', '', 'Reservada'];
   const r = R.leerMatriz([['Export reservas'], cab, fila], 'summary.xlsx');
   assert.equal(r.id, 'summary');
   assert.equal(r.filas.length, 1);

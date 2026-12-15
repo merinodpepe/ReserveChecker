@@ -72,3 +72,11 @@ test('parseOcupacion', () => {
   assert.deepEqual(f.parseOcupacion('3 / 1'), { adultos: 3, ninos: 1 });
   assert.deepEqual(f.parseOcupacion('1/0'), { adultos: 1, ninos: 0 });
 });
+
+test('enlace de Ulysses desde el localizador', () => {
+  const cfg = require('../js/config.js');
+  assert.equal(cfg.enlaceUlysses('WIL/00121066/125263'),
+    'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/00121066?ReservationState_1=%7B%22roomStay%22:125263%7D#overview');
+  assert.equal(cfg.enlaceUlysses('WIL/00121066'), 'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/00121066#overview');
+  assert.equal(cfg.enlaceUlysses('raro'), null);
+});

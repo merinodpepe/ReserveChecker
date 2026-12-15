@@ -24,13 +24,13 @@
   const f = deps.format;
   const I = deps.informes;
 
-  /** Summary de reservas (ReserveChecker): cabecera con «Localizador PMS» y «Titular». */
+  /** Summary de reservas (ReserveChecker): cabecera con «Localizador PMS» y «Titular» (o «Cliente» en las versiones nuevas del PMS). */
   const summary = {
     ID: 'summary',
     NOMBRE: 'Summary de reservas',
     detectar(matriz) {
       const i = (matriz || []).findIndex((r) => r && r.some((v) => String(v).trim() !== ''));
-      return i !== -1 && matriz[i].some((v) => f.clave(v) === f.clave('Localizador PMS')) && matriz[i].some((v) => f.clave(v) === 'titular');
+      return i !== -1 && matriz[i].some((v) => f.clave(v) === f.clave('Localizador PMS')) && matriz[i].some((v) => ['titular', 'cliente'].includes(f.clave(v)));
     },
     leer(matriz, archivo) {
       const lote = parser.parseMatriz(matriz, archivo);

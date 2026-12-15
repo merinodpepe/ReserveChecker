@@ -212,65 +212,6 @@
     return `<button type="button" class="loc" data-accion="copiar" data-loc="${esc(r.loc)}" title="Copiar localizador"><span>${esc(r.loc)}</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar)</span></button>`;
   }
 
-  // ---------------------------------------------------------------- cruce con SiteMinder (extra, no toca las alertas)
-  let cruce = null;
-  const baseLoc = (loc) => { const m = String(loc).match(/^([A-Z]{2,4}\/\d{5,})/); return m ? m[1] : String(loc); };
-  const itemCruce = (r) => (cruce && cruce.hay ? cruce.porLoc.get(baseLoc(r.loc)) || null : null);
-
-  function botonRef(ref, canal) {
-    return `<button type="button" class="loc loc-ref" data-accion="copiar-ref" data-ref="${esc(ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(canal || 'Canal')}</span><span>${esc(ref)}</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar)</span></button>`;
-  }
-  function htmlRefSM(r) {
-    const it = itemCruce(r);
-    return it ? botonRef(it.ref, it.e.canalSM) : '';
-  }
-  function htmlAvisosCruce(avisos) {
-    return `<ul class="alertas alertas-cruce">${avisos.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>`;
-  }
-  /** Chips (No ref, Des+) y avisos del cruce de una reserva. */
-  function htmlCruce(r) {
-    const it = itemCruce(r);
-    if (!it) return '';
-    const chips = it.chips.map((c) => `<span class="chip chip-sm chip-${c.clase}" title="Según la tarifa de SiteMinder">${esc(c.texto)}</span>`).join('');
-    const ok = it.avisos.length ? '' : '<span class="chip chip-sm chip-ok" title="Coincide con SiteMinder">✓ SiteMinder</span>';
-    return `<div class="cruce-reserva">${ok}${chips}${it.avisos.length ? htmlAvisosCruce(it.avisos.map((a) => ({ nivel: a.nivel, texto: `SiteMinder: ${a.texto}` }))) : ''}</div>`;
-  }
-
-  function renderCruce() {
-    const cont = $('#cruce');
-    if (!cont) return;
-    if (!cruce || !cruce.hay) { cont.hidden = true; cont.innerHTML = ''; return; }
-    cont.hidden = false;
-    const R = cruce.resumen;
-    const orden = { rojo: 0, ambar: 1, gris: 2, verde: 3 };
-    const fila = (titulo, loc, ref, canal, sub, avisos) => `<li class="cruce-fila">
-      <div class="cruce-quien"><strong>${esc(titulo)}</strong> ${loc ? `<button type="button" class="loc" data-accion="copiar" data-loc="${esc(loc)}" title="Copiar localizador"><span>${esc(loc)}</span><span class="loc-icono" aria-hidden="true">⧉</span></button>` : ''} ${ref ? botonRef(ref, canal) : ''}</div>
-      ${sub ? `<div class="cruce-sub">${esc(sub)}</div>` : ''}${avisos && avisos.length ? htmlAvisosCruce(avisos) : ''}</li>`;
-    const fechas = (a, b) => `${f.fechaCorta(a)} → ${f.fechaCorta(b) || '—'}`;
-    const dif = cruce.items.filter((x) => x.nivel !== 'verde').sort((a, b) => orden[a.nivel] - orden[b.nivel]);
-    const sinSummary = cruce.soloSM.slice().sort((a, b) => orden[a.nivel] - orden[b.nivel]);
-    const sinSM = cruce.soloUlysses.slice().sort((a, b) => orden[a.nivel] - orden[b.nivel]);
-    const ok = cruce.items.filter((x) => x.nivel === 'verde');
-    const grupo = (titulo, n, cuerpo, abierto) => (n ? `<details class="cruce-grupo"${abierto ? ' open' : ''}><summary>${titulo} <span class="cuenta">${n}</span></summary><ul class="cruce-lista">${cuerpo}</ul></details>` : '');
-    const hint = [];
-    if (!cruce.fuentes.rooms) hint.push('Sube también el informe de habitaciones de SiteMinder (room_stays) para comparar tipo de habitación, personas y desayuno.');
-    if (!cruce.fuentes.sm) hint.push('Sube también el summary de SiteMinder (reservations_summary_report) para comparar precios y estados.');
-    cont.innerHTML = `
-      <div class="panel-cabecera"><h2 id="cruce-titulo">Cruce con SiteMinder</h2>
-        <div class="progreso">Extra para encontrar lo que no coincide · el resto de la pestaña no cambia</div></div>
-      <div class="cruce-resumen">
-        <span class="chip chip-ok">✓ Coinciden ${R.coinciden}</span>
-        <span class="chip ${R.conDiferencias ? 'chip-ambar-cruce' : 'chip-gris'}">Con diferencias ${R.conDiferencias}</span>
-        <span class="chip ${R.soloSM ? 'chip-ambar-cruce' : 'chip-gris'}">En SiteMinder y no en el summary ${R.soloSM}</span>
-        <span class="chip ${R.soloUlysses ? 'chip-ambar-cruce' : 'chip-gris'}">En el summary y no en SiteMinder ${R.soloUlysses}</span>
-      </div>
-      ${hint.map((h) => `<p class="cruce-hint">${esc(h)}</p>`).join('')}
-      ${grupo('Con diferencias', dif.length, dif.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), x.avisos)).join(''), true)}
-      ${grupo('En SiteMinder y no en el summary', sinSummary.length, sinSummary.map((x) => fila(x.e.titular, '', x.ref, x.e.canalSM, `${fechas(x.e.llegada, x.e.salida)}${x.e.total !== null ? ` · ${f.moneda(x.e.total)}` : ''}`, [{ nivel: x.nivel, texto: x.texto }])).join(''), true)}
-      ${grupo('En el summary y no en SiteMinder', sinSM.length, sinSM.map((x) => fila(x.g.huesped, x.g.locBase, '', '', `${fechas(x.g.llegada, x.g.salida)} · ${x.g.canal.etiqueta}`, [{ nivel: x.nivel, texto: x.texto }])).join(''), sinSM.some((x) => x.nivel !== 'gris'))}
-      ${grupo('Coinciden', ok.length, ok.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), null)).join(''), false)}`;
-  }
-
   function htmlRevisada(r) {
     const id = `rev-${r.loc.replace(/[^\w-]/g, '_')}`;
     return `<label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-accion="revisada" data-loc="${esc(r.loc)}"${estado.revisadas.has(r.loc) ? ' checked' : ''}><span class="revisada-texto">Revisada</span></label>`;
@@ -288,7 +229,6 @@
       ['Pensión', esc(r.pension || '—')],
       ['Tarifa', esc(r.periodoTarifa || '—')],
       ['Booker', esc(r.booker || '—')],
-      ['Ref. del canal (SiteMinder)', itemCruce(r) ? esc(`${itemCruce(r).e.canalSM} · ${itemCruce(r).ref}`) : '—'],
       ['Titular (PMS)', esc(r.titularOriginal || '—')],
       ['Archivo', esc(r.archivo)],
     ];
@@ -342,13 +282,13 @@
     const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
       <td class="c-rev">${htmlRevisada(r)}</td>
-      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}${htmlRefSM(r)}</span></td>
+      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}</span></td>
       <td class="c-fechas">${htmlFechas(r)}</td>
       <td class="c-hab">${htmlHabitacion(r)}</td>
       <td class="c-pers">${htmlPersonas(r)}</td>
       <td class="c-pago">${htmlPago(r)}</td>
       <td class="c-canal">${chipCanal(r)}${chipsExtra(r)}</td>
-      <td class="c-alertas">${htmlAlertas(r)}${htmlCruce(r)}</td>
+      <td class="c-alertas">${htmlAlertas(r)}</td>
       <td class="c-det">${botonDetalle(r)}</td>
     </tr>`;
     if (abierto) h += `<tr class="fila-detalle ${clasesFila(r)}"><td></td><td colspan="8">${htmlDetalle(r)}</td></tr>`;
@@ -362,14 +302,14 @@
         <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
         <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
       </header>
-      ${htmlAlertas(r)}${htmlCruce(r)}
+      ${htmlAlertas(r)}
       <div class="t-fechas">${htmlFechas(r)}</div>
       <div class="t-grid">
         <div><span class="t-label">Habitación</span>${htmlHabitacion(r)}</div>
         <div><span class="t-label">Personas</span>${htmlPersonas(r)}</div>
         <div class="t-pago"><span class="t-label">Pago</span>${htmlPago(r)}</div>
       </div>
-      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${htmlRefSM(r)}${botonDetalle(r)}</footer>
+      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${botonDetalle(r)}</footer>
       ${abierto ? htmlDetalle(r) : ''}
     </article>`;
   }
@@ -511,7 +451,6 @@
     document.body.dataset.vista = estado.vista;
     renderArchivos();
     renderPanel();
-    renderCruce();
     renderMeses();
     const lista = renderLista();
     renderContadores(lista);
@@ -560,13 +499,12 @@
       return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
     };
     const cab = ['Localizador', 'Llegada', 'Salida', 'Noches', 'Titular', 'Canal', 'Booker', 'Tipo habitación', 'Habitación', 'Nº habitaciones',
-      'Adultos', 'Niños', 'Pensión', 'Total', 'Pagado', 'Balance', 'Pago', 'Estado', 'Alertas', 'Revisada', 'Ref. canal', 'Cruce SiteMinder'];
+      'Adultos', 'Niños', 'Pensión', 'Total', 'Pagado', 'Balance', 'Pago', 'Estado', 'Alertas', 'Revisada'];
     const filas = lista.map((r) => {
       const pago = rules.etiquetaPago(r);
       return [r.loc, f.fechaCorta(r.llegada), f.fechaCorta(r.salida), r.noches, r.titular, r.canal.etiqueta, r.booker, r.tipoHab, r.habitacion,
         r.estancia, r.adultos, r.ninos, r.pension, num(r.total), num(r.pagado), num(r.balance), pago ? pago.texto : '', r.estado,
-        alertasDe(r).map((a) => a.texto).join(' | '), estado.revisadas.has(r.loc) ? 'Sí' : 'No',
-        itemCruce(r) ? itemCruce(r).ref : '', itemCruce(r) ? (itemCruce(r).avisos.map((a) => a.texto).join(' | ') || 'Coincide') : ''];
+        alertasDe(r).map((a) => a.texto).join(' | '), estado.revisadas.has(r.loc) ? 'Sí' : 'No'];
     });
     const csv = '﻿' + [cab].concat(filas).map((fila) => fila.map(campo).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -650,7 +588,6 @@
       const loc = b.dataset.loc;
       switch (b.dataset.accion) {
         case 'copiar': copiar(loc); break;
-        case 'copiar-ref': copiar(b.dataset.ref); break;
         case 'detalle':
           { const set = estado.verTodo ? estado.cerrados : estado.abiertos; if (set.has(loc)) set.delete(loc); else set.add(loc); }
           renderConFoco();
@@ -758,7 +695,6 @@
     htmlFicha,
     pendientes,
     marcarRevisada,
-    setCruce: (c) => { cruce = c; render(); },
     reservas: () => estado.reservas,
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));

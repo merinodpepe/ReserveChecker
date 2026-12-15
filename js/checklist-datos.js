@@ -11,6 +11,8 @@
   'use strict';
   const GUIA = [
     { id: 'g-reservas', seccion: '§3', titulo: 'Reservas que han entrado: apuntarlas y revisarlas', pestana: 'reservas', informes: ['summary'] },
+    { id: 'g-cruce', seccion: '§3–6', titulo: 'Cruzar las reservas con SiteMinder (extra): lo que no coincide', pestana: 'cruce', informes: ['summary', 'siteminder'],
+      nota: 'Opcional. Con el informe de habitaciones de SiteMinder compara también tipo, personas y desayuno.' },
     { id: 'g-salidas', seccion: '§4', titulo: 'Salidas: imprimir copia pintada y copia para cocina', pestana: 'salidas', informes: ['salidas'],
       nota: 'Antes del cierre la fecha es tomorrow; después, today.' },
     { id: 'g-roomrack', seccion: '§5', titulo: 'Room rack: forma de pago en cada welcome', pestana: 'roomrack', informes: ['inhouse'] },

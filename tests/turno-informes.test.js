@@ -121,3 +121,15 @@ test('summary con cabecera «Cliente» se reconoce como summary', () => {
   assert.equal(r.id, 'summary');
   assert.equal(r.filas.length, 1);
 });
+
+test('summary con título encima de la cabecera y «Cliente» se reconoce', () => {
+  const cab = ['Localizador PMS', 'Llegada', 'Salida', 'Estancia', 'Noches', 'Cliente', 'Booker', 'Alojamiento', 'Pensión', 'Alojamiento', 'Ocupación', 'Total', 'Fecha de creación', 'Período de tarifa', 'Tipo', 'Estado'];
+  const fila = ['WIL/00121054/125250', '19/12/2026', '20/12/2026', 1, 1, 'Gelabert moll , Dioni', 'BOOKING.COM', 'Twin', 'Sólo Alojamiento', '308', '2 / 0', 188.1, '15/12/2026 09:37', '', '', 'Reservada'];
+  const r = R.leerMatriz([['Export reservas'], cab, fila], 'summary.xlsx');
+  assert.equal(r.id, 'summary');
+  assert.equal(r.filas.length, 1);
+});
+
+test('el error de informe no reconocido muestra las cabeceras vistas', () => {
+  assert.throws(() => R.leerMatriz([['Foo', 'Bar'], ['1', '2']], 'x.csv'), /primera fila: Foo \| Bar/);
+});

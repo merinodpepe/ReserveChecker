@@ -165,7 +165,9 @@
    */
   function parseMatriz(matriz, archivo) {
     const filas = (matriz || []).map((fila) => (fila || []).map((c) => (typeof c === 'string' ? c.replace(/^﻿/, '') : c)));
-    const iCab = filas.findIndex((fila) => fila.some((c) => !celdaVacia(c)));
+    const conDatos = (fila) => fila.some((c) => !celdaVacia(c));
+    const iLoc = filas.slice(0, 5).findIndex((fila) => fila.some((c) => f.clave(c) === f.clave('Localizador PMS')));
+    const iCab = iLoc !== -1 ? iLoc : filas.findIndex(conDatos);
     if (iCab === -1) throw new ErrorImportacion(`El archivo "${archivo}" está vacío.`);
     const indices = mapearCabecera(filas[iCab]);
     const reservas = [];

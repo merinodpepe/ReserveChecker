@@ -24,13 +24,21 @@
   const f = deps.format;
   const I = deps.informes;
 
-  /** Summary de reservas (ReserveChecker): cabecera con «Localizador PMS» y «Titular» (o «Cliente» en las versiones nuevas del PMS). */
+  /**
+   * Summary de reservas (ReserveChecker): cabecera con «Localizador PMS» + «Llegada» + «Salida» y,
+   * como mínimo, «Titular» o «Cliente» (el nombre cambia según la versión del PMS).
+   * Se buscan en las primeras filas por si el export lleva un título encima de la cabecera.
+   */
   const summary = {
     ID: 'summary',
     NOMBRE: 'Summary de reservas',
     detectar(matriz) {
-      const i = (matriz || []).findIndex((r) => r && r.some((v) => String(v).trim() !== ''));
-      return i !== -1 && matriz[i].some((v) => f.clave(v) === f.clave('Localizador PMS')) && matriz[i].some((v) => ['titular', 'cliente'].includes(f.clave(v)));
+      const filas = (matriz || []).filter((r) => r && r.some((v) => String(v).trim() !== '')).slice(0, 5);
+      return filas.some((fila) => {
+        const claves = fila.map((v) => f.clave(v));
+        return claves.includes(f.clave('Localizador PMS')) && claves.includes('llegada') && claves.includes('salida')
+          && (claves.includes('titular') || claves.includes('cliente') || claves.includes('booker'));
+      });
     },
     leer(matriz, archivo) {
       const lote = parser.parseMatriz(matriz, archivo);
@@ -69,7 +77,8 @@
     if (!filasConDatos.length) throw new InformeNoReconocido(`"${archivo}" está vacío.`);
     const id = detectar(matriz, archivo);
     if (!id) {
-      throw new InformeNoReconocido(`"${archivo}": informe no reconocido. Pásale un ejemplo a la sesión de desarrollo para que lo añada.`);
+      const cab = filasConDatos[0].map((v) => String(v).trim()).filter(Boolean).slice(0, 8).join(' | ');
+      throw new InformeNoReconocido(`"${archivo}": informe no reconocido (primera fila: ${cab || 'vacía'}). Pásale un ejemplo a la sesión de desarrollo para que lo añada.`);
     }
     const inf = POR_ID[id];
     const r = inf.leer(matriz, archivo);

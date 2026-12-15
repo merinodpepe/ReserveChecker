@@ -9,7 +9,7 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'reservas', 'salidas', 'roomrack', 'llegadas', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
@@ -80,7 +80,6 @@
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
-    if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
     recalcularNota();
   }
 
@@ -116,7 +115,9 @@
   }
   function renderBadges() {
     const c = T.calc;
-    badge('reservas', (RC.reservasTab ? RC.reservasTab.contarRojos() : 0) + (c.cruce && c.cruce.hay ? c.cruce.resumen.rojos : 0), 'rojo');
+    badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
+    const cr = c.cruce && c.cruce.hay ? c.cruce.resumen : null;
+    badge('cruce', cr ? (cr.rojos || cr.ambar) : 0, cr && cr.rojos ? 'rojo' : 'ambar');
     const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo')).length;
     const salA = (c.salidas || []).filter((a) => a.alertas.length).length;
     badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
@@ -157,7 +158,7 @@
     } else falta('siteminder', 'llegadas');
     if (T.informes.smrooms.length) {
       const n = habitacionesCombinado().length;
-      chip('smrooms', 'reservas', `SiteMinder habitaciones · ${n}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
+      chip('smrooms', 'cruce', `SiteMinder habitaciones · ${n}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
     }
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;

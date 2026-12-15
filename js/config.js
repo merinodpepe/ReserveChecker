@@ -48,7 +48,8 @@
    */
   const PAGO_POR_CANAL = {
     directo: (r) =>
-      r.balance > 0.004
+      r.balance === null ? null // sin columna Balance no se puede saber si está pagado
+      : r.balance > 0.004
         ? { texto: 'P.D', nivel: 'ambar', titulo: 'Pago pendiente (directo)' }
         : { texto: 'DINERS', nivel: 'verde', titulo: 'Pagado (directo)' },
   };

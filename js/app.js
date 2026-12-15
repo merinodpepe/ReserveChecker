@@ -188,10 +188,10 @@
   function htmlPago(r) {
     const e = rules.etiquetaPago(r);
     if (!e) {
-      return `<span class="pago-neutro"><span>Total ${f.moneda(r.total)}</span><span>Pagado ${f.moneda(r.pagado)}</span></span>`;
+      return `<span class="pago-neutro"><span>Total ${f.moneda(r.total)}</span><span>Pagado ${r.pagado === null ? '—' : f.moneda(r.pagado)}</span></span>`;
     }
     if (e.texto === 'P.D') {
-      return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">P.D</span> <span class="importe">${f.moneda(r.balance)}</span><span class="importe-sub">pendiente de ${f.moneda(r.total)}</span>`;
+      return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">P.D</span> <span class="importe">${r.balance === null ? '—' : f.moneda(r.balance)}</span><span class="importe-sub">pendiente de ${f.moneda(r.total)}</span>`;
     }
     return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">${esc(e.texto)}</span> <span class="importe">${f.moneda(r.total)}</span>`;
   }
@@ -225,7 +225,7 @@
       ['Llegada → salida', `${f.fechaCorta(r.llegada)} → ${f.fechaCorta(r.salida) || '—'}`],
       ['Noches (PMS)', `${r.nochesHab} noches-habitación`],
       ['Precio noche/hab.', r.precioNoche !== null ? f.moneda(r.precioNoche) : '—'],
-      ['Total · Pagado · Balance', `${f.moneda(r.total)} · ${f.moneda(r.pagado)} · ${f.moneda(r.balance)}`],
+      ['Total · Pagado · Balance', `${f.moneda(r.total)} · ${r.pagado === null ? '—' : f.moneda(r.pagado)} · ${r.balance === null ? '—' : f.moneda(r.balance)}`],
       ['Pensión', esc(r.pension || '—')],
       ['Tarifa', esc(r.periodoTarifa || '—')],
       ['Booker', esc(r.booker || '—')],

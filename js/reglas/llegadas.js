@@ -172,7 +172,7 @@
       const s = balance.get(r0.locBase);
       const r = Object.assign({}, r0, { pendiente: s && porBase.get(r0.locBase) === 1 ? s.balance : null });
       // Con varias habitaciones el balance del summary es de toda la reserva: solo cuenta si es 0.
-      if (s && porBase.get(r0.locBase) > 1 && Math.abs(s.balance) <= 0.004) r.pendiente = 0;
+      if (s && s.balance !== null && porBase.get(r0.locBase) > 1 && Math.abs(s.balance) <= 0.004) r.pendiente = 0;
       if (s && porBase.get(r0.locBase) > 1 && s.balance > 0.004) r.pendiente = s.balance;
       const pago = P.formaPago(r, cfg);
       const noRef = P.noRef(r);

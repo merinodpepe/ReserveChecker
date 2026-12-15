@@ -22,15 +22,15 @@
     { campo: 'salida', cabecera: 'Salida' },
     { campo: 'estancia', cabecera: 'Estancia' },
     { campo: 'nochesHab', cabecera: 'Noches' },
-    { campo: 'titular', cabecera: 'Titular' },
+    { campo: 'titular', cabecera: 'Titular', alias: ['Cliente'] },
     { campo: 'booker', cabecera: 'Booker' },
     { campo: 'tipoHab', cabecera: 'Alojamiento', ocurrencia: 0 },
     { campo: 'pension', cabecera: 'Pensión' },
     { campo: 'habitacion', cabecera: 'Alojamiento', ocurrencia: 1 },
     { campo: 'ocupacion', cabecera: 'Ocupación' },
     { campo: 'total', cabecera: 'Total' },
-    { campo: 'pagado', cabecera: 'Total pagado' },
-    { campo: 'balance', cabecera: 'Balance' },
+    { campo: 'pagado', cabecera: 'Total pagado', opcional: true },
+    { campo: 'balance', cabecera: 'Balance', opcional: true },
     { campo: 'creacion', cabecera: 'Fecha de creación' },
     { campo: 'periodoTarifa', cabecera: 'Período de tarifa', opcional: true },
     { campo: 'tipo', cabecera: 'Tipo', opcional: true },
@@ -88,9 +88,10 @@
     const indices = {};
     const faltan = [];
     for (const col of COLUMNAS) {
-      const buscada = f.clave(col.cabecera);
+      // Un mismo campo puede llamarse distinto según la versión del PMS (p. ej. «Titular» o «Cliente»).
+      const buscadas = [col.cabecera, ...(col.alias || [])].map((n) => f.clave(n));
       const posiciones = [];
-      claves.forEach((c, i) => { if (c === buscada) posiciones.push(i); });
+      claves.forEach((c, i) => { if (buscadas.includes(c)) posiciones.push(i); });
       const idx = posiciones[col.ocurrencia || 0];
       if (idx === undefined) {
         if (!col.opcional) {
@@ -143,8 +144,8 @@
       ninos: ocup.ninos,
       personas: ocup.adultos + ocup.ninos,
       total,
-      pagado: f.parseImporte(get('pagado')),
-      balance: f.parseImporte(get('balance')),
+      pagado: get('pagado') === undefined ? null : f.parseImporte(get('pagado')),
+      balance: get('balance') === undefined ? null : f.parseImporte(get('balance')),
       creacion: creacion ? creacion.iso : null,
       creacionHora: creacion ? creacion.hora : '',
       periodoTarifa: texto(get('periodoTarifa')),
@@ -172,7 +173,8 @@
     for (let i = iCab + 1; i < filas.length; i++) {
       const fila = filas[i];
       if (!fila.some((c) => !celdaVacia(c))) continue; // fila vacía
-      const get = (campo) => (indices[campo] === undefined ? '' : fila[indices[campo]]);
+      // Columna opcional ausente → undefined (distinto de celda vacía), para no inventar importes.
+      const get = (campo) => (indices[campo] === undefined ? undefined : fila[indices[campo]]);
       const r = crearReserva(get, archivo, i + 1);
       if (!r.loc) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); continue; }
       if (!r.llegada) { avisos.push(`Fila ${i + 1} (${r.loc}): fecha de llegada no válida, se ignora.`); continue; }

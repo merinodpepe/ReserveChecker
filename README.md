@@ -18,9 +18,27 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 | Listado de Llegadas (`.csv`) | Ulysses · listados | Llegadas de mañana |
 | Listado de Salidas (`.csv`) | Ulysses · listados (tomorrow antes del cierre, today después) | Salidas |
 | Listado de Huéspedes Alojados / In House (`.csv`) | Ulysses · listados | Room rack |
-| reservations_summary_report (`.csv`) | SiteMinder, de mañana a mañana | Llegadas de mañana |
+| reservations_summary_report (`.csv`) | SiteMinder, de mañana a mañana | Llegadas de mañana + cruce en Reservas del día |
+| reservations_room_stays_report (`.csv`, opcional) | SiteMinder | Cruce en Reservas del día |
 
 Los CSV de Ulysses no llevan cabecera: se reconocen por la forma de las columnas. Si uno no se reconoce, la web lo dice.
+
+### Cruce con SiteMinder (pestaña Reservas del día)
+
+Extra que no cambia las alertas de Reservas del día. Con el summary de Ulysses cargado, suelta uno o los dos informes de SiteMinder:
+
+| Informe de SiteMinder | Qué aporta al cruce |
+|---|---|
+| `reservations_summary_report` | precio, estado (reservada / modificada / cancelada), canal, nombres |
+| `reservations_room_stays_report` | una fila por habitación: tipo de habitación y tarifa, adultos/niños, desayuno, no reembolsable, hora de reserva y de modificación |
+
+Qué busca: reservas que están en un sitio y no en el otro, precio, fechas, canal, nombre, nº de habitaciones, tipo de habitación, personas, desayuno y cancelaciones/modificaciones. Rojo = casi seguro un fallo; ámbar = mirar; gris = normal (p. ej. directas, que no pasan por SiteMinder).
+
+- Cada reserva casada muestra el botón con la **referencia del canal** (Booking, Expedia, Hotelbeds…) para copiarla y buscarla en el email, y las etiquetas **No ref** y **Des+** que salen de la tarifa de SiteMinder (§11 de la guía).
+- «Reservada después de la última reserva del summary» = el summary se exportó antes; no es un error.
+- Los avisos también salen en la Guía (paso de reservas) y en el CSV exportado.
+- Ajustable en `js/config.js`: `HABITACIONES_SM` (texto de SiteMinder → tipo de Ulysses), `SM_TARIFA` (desayuno / no reembolsable), `TOLERANCIA_PRECIO`. La lógica está en `js/reglas/cruce.js`; el lector del segundo informe en `js/informes/siteminder-habitaciones.js`.
+- El desayuno solo se compara en Booking y Expedia: el nombre de la tarifa de Hotelbeds y GNA no lo dice.
 
 ### Pestaña Mossos
 

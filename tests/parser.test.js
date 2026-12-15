@@ -125,12 +125,12 @@ test('orden: llegada, titular (es, sin tildes), localizador; cientos de filas', 
 
 test('acepta la cabecera «Cliente» y no exige Total pagado ni Balance', () => {
   const cab = ['Localizador PMS', 'Llegada', 'Salida', 'Estancia', 'Noches', 'Cliente', 'Booker', 'Alojamiento', 'Pensión', 'Alojamiento', 'Ocupación', 'Total', 'Fecha de creación', 'Período de tarifa', 'Tipo', 'Estado'];
-  const fila = ['WIL/00121054/125250', '2026-12-18T23:00:00.000Z', '2026-12-20T23:00:00.000Z', 1, 2, 'Gelabert moll , Dioni', 'BOOKING.COM', 'Twin', 'Sólo Alojamiento', '308', '2 / 0', 188.1, '2026-12-15T09:37:37.354Z', null, null, 'Reservada'];
+  const fila = ['WIL/00121054/125250', '2026-12-18T23:00:00.000Z', '2026-12-20T23:00:00.000Z', 1, 2, 'Vigo zozo , Tepa', 'BOOKING.COM', 'Twin', 'Sólo Alojamiento', '308', '2 / 0', 188.1, '2026-12-15T09:37:37.354Z', null, null, 'Reservada'];
   const matriz = [cab, fila];
   const { reservas, avisos } = p.parseMatriz(matriz, 'summary.xlsx');
   assert.equal(avisos.length, 0);
   assert.equal(reservas.length, 1);
-  assert.equal(reservas[0].titularOriginal, 'Gelabert moll , Dioni');
+  assert.equal(reservas[0].titularOriginal, 'Vigo zozo , Tepa');
   assert.equal(reservas[0].pagado, null);
   assert.equal(reservas[0].balance, null);
   assert.equal(reservas[0].total, 188.1);

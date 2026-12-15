@@ -26,6 +26,11 @@
       case 'g-reservas': {
         const rt = window.RC.reservasTab;
         if (rt) { const pr = rt.progreso(); progreso = `Revisadas ${pr.revisadas}/${pr.total}`; }
+        if (c.cruce && c.cruce.hay) {
+          for (const x of c.cruce.items) if (x.nivel !== 'verde') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.g.huesped} (${x.ref}): ${x.avisos[0].texto}`));
+          for (const x of c.cruce.soloSM) if (x.nivel !== 'gris') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.e.titular} (${x.ref}): ${x.texto}`));
+          for (const x of c.cruce.soloUlysses) if (x.nivel !== 'gris') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.g.huesped} (${x.g.locBase}): ${x.texto}`));
+        }
         break;
       }
       case 'g-salidas':

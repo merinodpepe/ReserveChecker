@@ -16,7 +16,7 @@
 
   // ---------------------------------------------------------------- estado (solo memoria)
   const T = {
-    informes: { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], summary: [] },
+    informes: { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [] },
     marcas: null,
     dia: null,
     diaManual: false,
@@ -57,6 +57,17 @@
     return Array.from(mapa.values());
   }
 
+  /** Habitaciones de SiteMinder: si una referencia sale en varios archivos, vale el último subido. */
+  function habitacionesCombinado() {
+    const porRef = new Map();
+    for (const lote of T.informes.smrooms) {
+      const delLote = new Map();
+      for (const r of lote.filas) { if (!delLote.has(r.ref)) delLote.set(r.ref, []); delLote.get(r.ref).push(r); }
+      for (const [ref, filas] of delLote) porRef.set(ref, filas);
+    }
+    return Array.from(porRef.values()).flat();
+  }
+
   function recalcular() {
     T.dia = deducirDia();
     const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
@@ -68,6 +79,8 @@
     T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.dia });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
+    T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
+    if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
     recalcularNota();
   }
 
@@ -90,6 +103,7 @@
     if (id === 'summary') return T.reservas().length > 0;
     if (id === 'llegadas') return T.informes.llegadas.size > 0;
     if (id === 'siteminder') return T.informes.siteminder.length > 0;
+    if (id === 'smrooms') return T.informes.smrooms.length > 0;
     return !!T.informes[id];
   }
 
@@ -102,7 +116,7 @@
   }
   function renderBadges() {
     const c = T.calc;
-    badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
+    badge('reservas', (RC.reservasTab ? RC.reservasTab.contarRojos() : 0) + (c.cruce && c.cruce.hay ? c.cruce.resumen.rojos : 0), 'rojo');
     const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo')).length;
     const salA = (c.salidas || []).filter((a) => a.alertas.length).length;
     badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
@@ -141,6 +155,10 @@
       const fechas = Array.from(new Set(sm.map((r) => r.llegada))).sort().map((x) => f.fechaCorta(x).slice(0, 5));
       chip('siteminder', 'llegadas', `SiteMinder ${fechas.join(' y ')} · ${sm.length}`, T.informes.siteminder.map((l) => l.archivo).join(', '), 'siteminder');
     } else falta('siteminder', 'llegadas');
+    if (T.informes.smrooms.length) {
+      const n = habitacionesCombinado().length;
+      chip('smrooms', 'reservas', `SiteMinder habitaciones · ${n}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
+    }
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
     $('#dia-turno').value = T.dia || '';
@@ -214,6 +232,7 @@
       case 'salidas': T.informes.salidas = Object.assign({ orden }, inf); break;
       case 'inhouse': T.informes.inhouse = Object.assign({ orden }, inf); break;
       case 'siteminder': T.informes.siteminder.push(Object.assign({ orden }, inf)); break;
+      case 'smrooms': T.informes.smrooms.push(Object.assign({ orden }, inf)); break;
       default:
     }
     return `${inf.nombre} → ${ui.plural(inf.filas.length, 'fila', 'filas')}`;
@@ -280,13 +299,14 @@
     if (id === 'summary') { T.informes.summary = []; RC.reservasTab.borrar(); }
     else if (id === 'llegadas') T.informes.llegadas.delete(fecha);
     else if (id === 'siteminder') T.informes.siteminder = [];
+    else if (id === 'smrooms') T.informes.smrooms = [];
     else T.informes[id] = null;
     recalcular();
     renderTodo();
   }
 
   function borrarTodo() {
-    T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], summary: [] };
+    T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [] };
     T.marcas = marcasVacias();
     T.diaManual = false;
     RC.reservasTab.borrar();

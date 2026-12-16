@@ -88,3 +88,11 @@ test('enlace de pago y códigos de Ulysses', () => {
   assert.deepEqual(cfg.codigosUlysses('WIL/00121066/125263'), { wil: '00121066', linea: '125263' });
   assert.equal(cfg.codigosUlysses('x'), null);
 });
+
+test('enlace de Factura Créditos', () => {
+  const cfg = require('../js/config.js');
+  const u = cfg.enlaceFacturaCreditos('WIL/00119685/123790');
+  assert.ok(u.includes('/folio/billing/119685123790?Billing_1='));
+  assert.ok(u.includes('reservationId%22:119685,%22reservationRoomStayId%22:123790'));
+  assert.equal(cfg.enlaceFacturaCreditos('x'), null);
+});

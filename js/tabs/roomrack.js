@@ -19,6 +19,7 @@
     // Referencia del canal (la que se busca en el email): la de SiteMinder o, si no, la del Listado de Salidas.
     const sal = T.informes.salidas ? T.informes.salidas.filas.find((x) => x.locBase === r.locBase && x.otaRef) : null;
     const refCanal = cr ? { ref: cr.ref, canal: cr.e.canalSM } : sal ? { ref: sal.otaRef, canal: r.canal && r.canal.nombre } : null;
+    const urlCreditos = a.girar ? window.RC.config.enlaceFacturaCreditos(r.loc) : null;
     const esPD = a.pago.texto.includes('P.D');
     const rev = T.marcas.welcome.has(r.loc);
     const id = `wel-${ui.idSeguro(r.loc)}`;
@@ -51,6 +52,7 @@
         <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar el localizador completo">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
       ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}
       ${urlPago ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de facturación de Ulysses"><span>Enlace facturación</span> <span aria-hidden="true">⧉</span></button>` : ''}
+      ${urlCreditos ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlCreditos)}" title="Copiar el enlace de Factura Créditos de Ulysses"><span>Factura Créditos</span> <span aria-hidden="true">⧉</span></button>` : ''}
       ${refCanal ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(refCanal.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(refCanal.canal || 'Canal')}</span><span>${esc(refCanal.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
     </article>`;
   }

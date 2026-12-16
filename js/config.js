@@ -140,6 +140,19 @@
     return `${ULYSSES.base}${m[1]}${m[2] ? `?ReservationState_1=%7B%22roomStay%22:${m[2]}%7D` : ''}${seccion === 'billing' ? '&GridStateFolioFolioSummaryPage_1=%7B%22sort%22:%7B%22sort%22:%22code%22,%22sortMode%22:%22asc%22%7D%7D' : ''}#${seccion || 'overview'}`;
   }
 
+  /**
+   * Enlace a «Factura Créditos» (folio/billing de la habitación). El id de reserva va sin ceros:
+   * WIL/00119685/123790 → /folio/billing/119685123790 con reservationId 119685 y roomStay 123790.
+   * Los folios concretos (firstElement/secondElement) no salen del localizador: Ulysses abre el facturador de la habitación.
+   */
+  function enlaceFacturaCreditos(loc) {
+    const c = codigosUlysses(loc);
+    if (!c || !c.linea) return null;
+    const reserva = String(Number(c.wil));
+    const estado = `%7B%22reservationId%22:${reserva},%22reservationRoomStayId%22:${c.linea}%7D`;
+    return `https://wilsonbcn.ulysescloud.com/pms/property/10/folio/billing/${reserva}${c.linea}?Billing_1=${estado}`;
+  }
+
   /** Partes del localizador: WIL/00121066/125263 → { wil: '00121066', linea: '125263' }. */
   function codigosUlysses(loc) {
     const m = String(loc || '').trim().match(/^[A-Za-z]{2,4}\/(\d{5,})(?:\/(\d+))?$/);
@@ -213,7 +226,7 @@
 
   return {
     PRODUCTOS, PRODUCTOS_SIN_ASIGNACION, PENSIONES, TARIFA, CREDITO, HOTELBEDS, CORTE_INGLES, TASA,
-    HABITACIONES_FIJAS, ULYSSES, enlaceUlysses, codigosUlysses,
+    HABITACIONES_FIJAS, ULYSSES, enlaceUlysses, codigosUlysses, enlaceFacturaCreditos,
     TOLERANCIA_PRECIO, HABITACIONES_SM, SM_TARIFA, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
     CAPACIDADES,
     TIPOS_SIN_ASIGNACION_OBLIGATORIA,

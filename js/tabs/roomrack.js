@@ -67,8 +67,11 @@
     const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
     const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length));
     const llegadas = an.map((a) => a.r.llegada).filter(Boolean).sort();
-    const pideSM = !(T.informes.smrooms && T.informes.smrooms.length) && llegadas.length
-      ? `<p class="mensaje mensaje-aviso">Para ver el <b>No ref</b>, el <b>Des+</b> y la <b>referencia del canal</b> de todas: sube de SiteMinder el informe de habitaciones (<i>room stays</i>) con <b>Check-in desde ${esc(f.fechaCorta(llegadas[0]))}</b> hasta hoy.</p>` : '';
+    // El informe de SiteMinder debe llegar hasta la llegada más antigua del In House; si el que hay empieza después, se pide otro.
+    const smLlegadas = (T.informes.smrooms || []).flatMap((l) => l.filas).map((x) => x.llegada).filter(Boolean).sort();
+    const smCubre = smLlegadas.length && llegadas.length && smLlegadas[0] <= llegadas[0];
+    const pideSM = llegadas.length && !smCubre
+      ? `<p class="mensaje mensaje-aviso">Para ver el <b>No ref</b>, el <b>Des+</b> y la <b>referencia del canal</b> de todas: sube de SiteMinder el informe de habitaciones (<i>room stays</i>) con <b>Check-in desde ${esc(f.fechaCorta(llegadas[0]))}</b> hasta hoy.${smLlegadas.length ? ` El que tienes cargado empieza el ${esc(f.fechaCorta(smLlegadas[0]))}.` : ''}</p>` : '';
     const sinCruce = !T.informes.salidas && !(T.reservas().length);
     cont.innerHTML = `
       <div class="tab-cab">

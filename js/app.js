@@ -212,8 +212,7 @@
   function htmlEnlace(r) {
     const url = window.RC.config.enlaceUlysses(r.loc);
     if (!url) return '';
-    return `<span class="enlace-ulysses"><button type="button" class="loc loc-enlace" data-accion="copiar-enlace" data-url="${esc(url)}" title="Copiar el enlace de esta reserva en Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar enlace de Ulysses)</span></button>` +
-      `<a class="loc loc-abrir" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir la reserva en Ulysses">Abrir ↗</a></span>`;
+    return `<span class="enlace-ulysses"><button type="button" class="loc loc-enlace" data-accion="copiar-enlace" data-url="${esc(url)}" title="Copiar el enlace de esta reserva en Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar enlace de Ulysses)</span></button>` +'</span>';
   }
 
   function htmlLocalizador(r) {

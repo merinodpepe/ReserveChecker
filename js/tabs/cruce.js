@@ -14,7 +14,7 @@
   /** Copiar enlace + abrir en Ulysses (la reserva base; con varias habitaciones abre la primera línea si se conoce). */
   const enlace = (loc) => {
     const url = loc && window.RC.config.enlaceUlysses(loc);
-    return url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span></button><a class="loc loc-abrir" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir en Ulysses">Abrir ↗</a>` : '';
+    return url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span></button>` : '';
   };
   const avisos = (lista) => (lista && lista.length
     ? `<ul class="alertas alertas-cruce">${lista.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : '');

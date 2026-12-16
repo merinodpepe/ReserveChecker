@@ -92,7 +92,7 @@
     const id = r.canal && r.canal.id;
     if (id === 'booking') return 'Booking: BKT si está prepagada, P.D si pone «Cobra a los clientes» (mirar extranet/email)';
     if (id === 'expedia') return 'Expedia: CR si es Expedia Collect, P.D si paga en el hotel';
-    if (id === 'directo') return 'Web: DINERS si está pagada, P.D si queda pendiente (mirar el folio)';
+    if (id === 'directo') return 'Web: pon DINERS si está pagada o pago directo (P.D) si queda pendiente (mirar el folio)';
     return 'Revisar forma de pago';
   }
 
@@ -111,6 +111,11 @@
     const id = r.canal && r.canal.id;
     if (id === 'hotelbeds') avisos.push({ nivel: 'ambar', texto: `Hotelbeds: ${C.HOTELBEDS.aviso}` });
     if (id === 'corteingles') avisos.push({ nivel: 'ambar', texto: `El Corte Inglés: ${C.CORTE_INGLES.aviso}` });
+    // Web sin saldo conocido: DINERS (o P.D) sale solo de la tarifa, no está comprobado en el folio.
+    const sinSaldo = typeof r.pendiente !== 'number';
+    if (id === 'directo' && sinSaldo && distintas.length === 1 && distintas[0] === 'DINERS') {
+      avisos.push({ nivel: 'ambar', id: 'webSinSaldo', texto: 'Web sin saldo conocido: pon DINERS o pago directo (P.D) según el folio' });
+    }
     if (!distintas.length) {
       return { texto: '?', nivel: 'gris', motivos: [], contradictorias: false, alternativas: [], avisos, pista: pista(r) };
     }

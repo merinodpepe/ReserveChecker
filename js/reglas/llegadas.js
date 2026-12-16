@@ -39,11 +39,25 @@
 
   /** Summary de reservas → mismas estructuras (para fechas sin Listado de Llegadas). */
   function gruposDeSummary(reservas, fecha) {
-    return reservas.filter((r) => r.llegada === fecha).map((r) => ({
-      id: r.loc, locBase: r.loc, huesped: r.titular, tokens: c.tokensNombre(r.titularOriginal), llegada: r.llegada, salida: r.salida,
-      canalId: r.canal.id, canal: r.canal, total: c.redondear(r.total), habitaciones: r.estancia, filas: [r],
-      activa: !rules.esCancelada(r), estado: r.estado, fuente: 'summary',
-    }));
+    // Varias habitaciones de una misma reserva (WIL/00121060/125256, …/125257) son filas distintas: se suman.
+    const mapa = new Map();
+    for (const r of reservas.filter((x) => x.llegada === fecha)) {
+      const clave = c.partirLoc(r.loc).locBase;
+      let g = mapa.get(clave);
+      if (!g) {
+        g = {
+          id: clave, locBase: clave, huesped: r.titular, tokens: c.tokensNombre(r.titularOriginal), llegada: r.llegada, salida: r.salida,
+          canalId: r.canal.id, canal: r.canal, total: 0, habitaciones: 0, filas: [],
+          activa: !rules.esCancelada(r), estado: r.estado, fuente: 'summary',
+        };
+        mapa.set(clave, g);
+      }
+      g.total = c.redondear(g.total + r.total);
+      g.habitaciones += r.estancia || 1;
+      g.filas.push(r);
+      if (!rules.esCancelada(r)) g.activa = true;
+    }
+    return Array.from(mapa.values());
   }
 
   // ------------------------------------------------------------------ comparación

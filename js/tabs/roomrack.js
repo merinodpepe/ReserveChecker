@@ -7,8 +7,15 @@
   const esc = ui.esc;
   const filtros = { soloPendientes: false, soloAvisos: false };
 
+  const sm = (a, T) => (T.calc.cruce && T.calc.cruce.hay ? T.calc.cruce.porLoc.get(a.r.locBase) || null : null);
+  const hayNoRef = (a, T) => a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
+  const hayDes = (a, T) => a.desayuno || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'desayuno');
+
   function tarjeta(a, T) {
     const r = a.r;
+    const cr = sm(a, T);
+    const url = window.RC.config.enlaceUlysses(r.loc);
+    const esPD = a.pago.texto.includes('P.D');
     const rev = T.marcas.welcome.has(r.loc);
     const id = `wel-${ui.idSeguro(r.loc)}`;
     const rojo = a.avisos.some((x) => x.nivel === 'rojo');
@@ -27,15 +34,18 @@
       <h3 class="rack-nombre">${esc(r.huesped)}</h3>
       <div class="welcome" aria-label="Para el welcome">
         ${ui.chipPago(a.pago, true)}
-        ${a.noRef ? '<span class="wel wel-noref">No ref</span>' : ''}
-        ${a.desayuno ? '<span class="wel wel-des">Des+</span>' : ''}
+        ${hayNoRef(a, T) ? `<span class="wel wel-noref"${!a.noRef ? ' title="Según la tarifa de SiteMinder"' : ''}>No ref</span>` : ''}
+        ${hayDes(a, T) ? `<span class="wel wel-des"${!a.desayuno ? ' title="Según la tarifa de SiteMinder"' : ''}>Des+</span>` : ''}
         ${a.girar ? '<span class="wel wel-girar" title="Crédito: girar la reserva física">↻ Girar</span>' : ''}
         ${pend}
+        ${esPD && url ? `<a class="btn btn-primario btn-pequeno btn-pd" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir la reserva en Ulysses para ver el balance">Abrir en Ulysses ↗</a>` : ''}
       </div>
       <p class="rack-canal">${ui.chipCanal(r.canal)}${ui.chipCredito(a.credito)} <span class="sub">${f.fechaCorta(r.llegada).slice(0, 5)} → ${f.fechaCorta(r.salida).slice(0, 5)}</span></p>
       ${ui.listaAlertas(a.avisos)}${enlaces}${obs}${pets}
       <footer class="rack-pie"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="welcome" data-loc="${esc(r.loc)}"${rev ? ' checked' : ''}><span class="revisada-texto">Welcome revisado</span></label>
-      <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar localizador">${esc(r.loc)} <span aria-hidden="true">⧉</span></button></footer>
+      <span class="rack-enlaces"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar localizador">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
+      ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button><a class="loc loc-abrir" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : ''}
+      ${cr ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(cr.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(cr.e.canalSM || 'Canal')}</span><span>${esc(cr.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
     </article>`;
   }
 
@@ -62,11 +72,14 @@
       </div>
       <div class="resumen-chips">
         ${['BKT', 'P.D', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
-        <span class="chip chip-noref">No ref <b>${an.filter((a) => a.noRef).length}</b></span>
-        <span class="chip chip-des">Des+ <b>${an.filter((a) => a.desayuno).length}</b></span>
+        <span class="chip chip-noref">No ref <b>${an.filter((a) => hayNoRef(a, T)).length}</b></span>
+        <span class="chip chip-des">Des+ <b>${an.filter((a) => hayDes(a, T)).length}</b></span>
         <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloPendientes"${filtros.soloPendientes ? ' checked' : ''}> <span>Ocultar revisados</span></label>
         <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloAvisos"${filtros.soloAvisos ? ' checked' : ''}> <span>Solo con avisos</span></label>
       </div>
+      <div class="inhouse-dia"><label>Día en que entraste al turno (el «hoy» de este In House)
+        <input type="date" data-act="dia-inhouse" value="${esc(T.diaRoomRack())}"></label>
+        <span class="sub">Hasta que hagas el cierre, el In House es de este día. Solo cambia «Sale hoy / mañana».</span></div>
       ${sinCruce ? '<p class="mensaje mensaje-aviso">Sin Salidas ni summary cargados no se sabe el pendiente de las P.D ni si las web flexibles están pagadas.</p>' : ''}
       <div class="racks">${lista.map((a) => tarjeta(a, T)).join('') || '<p class="sin-resultados">No queda ninguna con estos filtros.</p>'}</div>`;
   }
@@ -78,6 +91,9 @@
       if (c.dataset.act === 'welcome') {
         if (c.checked) T.marcas.welcome.add(c.dataset.loc); else T.marcas.welcome.delete(c.dataset.loc);
         T.cambioMarcas('roomrack', `[data-act="welcome"][data-loc="${CSS.escape(c.dataset.loc)}"]`);
+      } else if (c.dataset.act === 'dia-inhouse') {
+        T.diaInHouse = c.value || null;
+        T.refrescar();
       } else if (c.dataset.act === 'filtro') {
         filtros[c.dataset.filtro] = c.checked;
         render(T);

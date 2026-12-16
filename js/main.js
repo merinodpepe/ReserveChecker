@@ -20,6 +20,7 @@
     marcas: null,
     dia: null,
     diaManual: false,
+    diaInHouse: null, // «hoy» del In House si se cambia a mano; si no, el día en que se entró al turno
     calc: {},
     activa: 'checklist',
   };
@@ -68,6 +69,15 @@
     return Array.from(porRef.values()).flat();
   }
 
+  /** Día en que se entró al turno: de madrugada (antes de las 12) es ayer; el resto, hoy. */
+  const diaEntradaTurno = () => {
+    const ahora = new Date();
+    const hoy = f.isoHoy(ahora);
+    return ahora.getHours() < 12 ? ui.sumarDias(hoy, -1) : hoy;
+  };
+  /** «Hoy» del In House del room rack (se hace antes del cierre): el día de entrada al turno, salvo que se cambie. */
+  T.diaRoomRack = () => T.diaInHouse || diaEntradaTurno();
+
   function recalcular() {
     T.dia = deducirDia();
     const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
@@ -76,7 +86,7 @@
     const summary = T.reservas();
     T.calc.salidas = reglas.salidas.analizar(salidas, { inhouse });
     T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
-    T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.dia });
+    T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.diaRoomRack() });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
@@ -97,6 +107,7 @@
     renderBadges();
   }
   T.recalcularNota = recalcularNota;
+  T.refrescar = () => { recalcular(); renderTodo(); };
 
   T.hayInforme = (id) => hayInforme(id);
   function hayInforme(id) {
@@ -311,6 +322,7 @@
     T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [] };
     T.marcas = marcasVacias();
     T.diaManual = false;
+    T.diaInHouse = null;
     RC.reservasTab.borrar();
     $('#mensajes-globales').innerHTML = '';
     $('#input-archivos').value = '';

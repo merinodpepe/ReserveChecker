@@ -133,3 +133,18 @@ test('summary con título encima de la cabecera y «Cliente» se reconoce', () =
 test('el error de informe no reconocido muestra las cabeceras vistas', () => {
   assert.throws(() => R.leerMatriz([['Foo', 'Bar'], ['1', '2']], 'x.csv'), /primera fila: Foo \| Bar/);
 });
+
+test('Listado de Llegadas: formato ancho (hora vacía, ≈ 40 columnas)', () => {
+  const LL = require('../js/informes/llegadas.js');
+  const fila = ['WIL/00090001/90001', '16/12/2026', '', '17/12/2026', '1', 'Prueba , Ana', 'ESP', '205', '1', 'SUI', '', '2', '0', '0', '0', 'SA', 'BOOKING.COM', '9000001', '', '164.35', 'G', 'PRE-PAID', 'obs interna', 'smoking', '15/06/2026', '15/06/2026', '164.35', 'BARNRSA'];
+  while (fila.length < 40) fila.push('');
+  assert.ok(LL.detectar([fila]));
+  const r = LL.leer([fila], 'x.csv');
+  assert.equal(r.filas.length, 1);
+  assert.equal(r.filas[0].llegada, '2026-12-16');
+  assert.equal(r.filas[0].salida, '2026-12-17');
+  assert.equal(r.filas[0].otaRef, '9000001');
+  assert.equal(r.filas[0].total, 164.35);
+  assert.equal(r.filas[0].tarifa.noRef, true);
+  assert.equal(r.fecha, '2026-12-16');
+});

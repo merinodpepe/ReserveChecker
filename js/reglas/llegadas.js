@@ -200,7 +200,9 @@
       const habitacionesPersona = Math.max(porBase.get(r.locBase) || 1, porNombre.get(r.claveNombre) || 1);
       if (habitacionesPersona > 1) alertas.push({ nivel: 'ambar', id: 'proforma', texto: `${habitacionesPersona} habitaciones de la misma persona: hacer una proforma por habitación` });
       if (pago.texto === '?') alertas.push({ nivel: 'pista', id: 'pagoDesconocido', texto: pago.pista });
-      const deposito = cfg.DEPOSITOS.canales.includes(r.canal.id)
+      // Pago directo (P.D): no se añade depósito previo.
+      const pagoDirecto = String(pago.texto || '').includes('P.D');
+      const deposito = cfg.DEPOSITOS.canales.includes(r.canal.id) && !pagoDirecto
         ? { cuando: noRef ? 'ya' : 'dia-antes', texto: noRef ? 'No ref: depósito ya' : 'Flexible: depósito el día antes' }
         : null;
       return { r, pago, noRef, desayuno: P.desayuno(r), especialSinAsignar, twin1, deposito, alertas, habitacionesPersona };

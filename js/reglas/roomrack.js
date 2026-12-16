@@ -125,12 +125,14 @@
         avisos.unshift({ nivel: 'rojo', id: 'pendiente', texto: `P.D con ${f.moneda(p.valor)} pendiente` });
       }
       if (pago.texto === '?') avisos.push({ nivel: 'ambar', id: 'pagoDesconocido', texto: pago.pista || 'Revisar forma de pago' });
+      const salida = salidaRelativa(r, dia);
       return {
         r, pago, credito,
         noRef: P.noRef(r),
         desayuno: P.desayuno(r),
-        girar: !!credito,
-        salida: salidaRelativa(r, dia),
+        // Solo se gira la reserva física de los créditos (Hotelbeds, Expedia, El Corte Inglés) que salen mañana.
+        girar: !!credito && salida.noches === 1,
+        salida,
         pendiente: p || null,
         peticiones: P.peticiones(r, cfg),
         enlazadas: e.enlazadas,

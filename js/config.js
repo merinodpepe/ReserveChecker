@@ -134,7 +134,7 @@
   function enlaceUlysses(loc, seccion) {
     const m = String(loc || '').trim().match(/^[A-Za-z]{2,4}\/(\d{5,})(?:\/(\d+))?$/);
     if (!m) return null;
-    return `${ULYSSES.base}${m[1]}${m[2] ? `?ReservationState_1=%7B%22roomStay%22:${m[2]}%7D` : ''}#${seccion || 'overview'}`;
+    return `${ULYSSES.base}${m[1]}${m[2] ? `?ReservationState_1=%7B%22roomStay%22:${m[2]}%7D` : ''}${seccion === 'billing' ? '&GridStateFolioFolioSummaryPage_1=%7B%22sort%22:%7B%22sort%22:%22code%22,%22sortMode%22:%22asc%22%7D%7D' : ''}#${seccion || 'overview'}`;
   }
 
   /** Partes del localizador: WIL/00121066/125263 → { wil: '00121066', linea: '125263' }. */

@@ -485,3 +485,6 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .btn-pd { text-decoration: none; display: inline-flex; align-items: center; }
 .rack-enlaces { display: inline-flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; }
 @media print { .inhouse-dia, .btn-pd, .rack-enlaces .loc-enlace, .rack-enlaces .loc-abrir { display: none; } }
+
+.enlaces-copia { display: inline-flex; flex-wrap: wrap; gap: .3rem; margin-left: .3rem; }
+@media print { .enlaces-copia { display: none; } }

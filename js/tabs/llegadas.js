@@ -73,6 +73,13 @@
     }).join('');
   }
 
+  /** Enlace al Overview de Ulysses y referencia del canal, solo para copiar. */
+  function botonesCopia(r, refSM) {
+    const url = window.RC.config.enlaceUlysses(r.loc);
+    const ref = r.otaRef || refSM || '';
+    return `<span class="enlaces-copia">${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses (Overview)"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}${ref ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(ref)}" title="Copiar la referencia del canal para buscarla en el email"><span>${esc(ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span>`;
+  }
+
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
@@ -93,6 +100,11 @@
       <span class="chip chip-noref">No ref <b>${an.filter((a) => a.noRef).length}</b></span>
       <span class="chip chip-des">Des+ <b>${an.filter((a) => a.desayuno).length}</b></span>
     </div>`;
+    // Referencia del canal por reserva: la del listado o, si no, la de SiteMinder (comparación).
+    const refSM = new Map();
+    for (const d of (T.calc.comparacion && T.calc.comparacion.fechas) || []) {
+      for (const i of d.coinciden.concat(d.modificadas)) if (i.g && i.sm && i.sm.ref) refSM.set(i.g.locBase, i.sm.ref);
+    }
     for (const fecha of fechas) {
       const lista = an.filter((a) => a.r.llegada === fecha);
       h += `<section class="bloque impr-arrivals"><h3>Arrivals del ${esc(f.etiquetaDia(fecha))} <span class="cuenta">${ui.plural(lista.length, 'habitación', 'habitaciones')} · orden alfabético</span></h3>
@@ -107,7 +119,7 @@
             : a.especialSinAsignar ? '<span class="sin-hab">SIN ASIGNAR</span>' : '<span class="hab-libre">sin nº</span>';
           return `<tr class="${a.alertas.some((x) => x.nivel === 'rojo') ? 'con-rojo' : ''}${tick ? ' es-revisada' : ''}">
             <td class="c-rev"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="tick" data-loc="${esc(r.loc)}"${tick ? ' checked' : ''}><span class="sr-only">Tick</span></label></td>
-            <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button></span></td>
+            <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>${botonesCopia(r, refSM.get(r.locBase))}</span></td>
             <td><span class="tipo-hab">${esc(r.productoNombre)}</span> ${hab}</td>
             <td>${ui.personas(r)}</td>
             <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')} · ${f.moneda(r.total)}</span></td>

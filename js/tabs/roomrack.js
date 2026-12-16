@@ -40,7 +40,7 @@
         ${hayDes(a, T) ? `<span class="wel wel-des"${!a.desayuno ? ' title="Según la tarifa de SiteMinder"' : ''}>Des+</span>` : ''}
         ${a.girar ? '<span class="wel wel-girar" title="Crédito: girar la reserva física">↻ Girar</span>' : ''}
         ${pend}
-        ${esPD && urlPago ? `<a class="btn btn-primario btn-pequeno btn-pd" href="${esc(urlPago)}" target="_blank" rel="noopener noreferrer" title="Abrir el pago de la reserva en Ulysses para comprobar el balance">Ir a pago ↗</a>` : ''}
+        ${esPD && urlPago ? `<button type="button" class="btn btn-primario btn-pequeno btn-pd" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de pago de Ulysses">Copiar enlace de pago ⧉</button>` : ''}
       </div>
       <p class="rack-canal">${ui.chipCanal(r.canal)}${ui.chipCredito(a.credito)} <span class="sub">${f.fechaCorta(r.llegada).slice(0, 5)} → ${f.fechaCorta(r.salida).slice(0, 5)}</span></p>
       ${ui.listaAlertas(a.avisos)}${enlaces}${obs}${pets}
@@ -48,8 +48,8 @@
       <span class="rack-enlaces">
         <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar el localizador completo">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
       ${cod ? `<button type="button" class="loc loc-cod" data-act="copiar" data-texto="${esc(cod.wil)}" title="Copiar el código Wil">${esc(cod.wil)} <span aria-hidden="true">⧉</span></button>${cod.linea ? `<button type="button" class="loc loc-cod" data-act="copiar" data-texto="${esc(cod.linea)}" title="Copiar el segundo código">${esc(cod.linea)} <span aria-hidden="true">⧉</span></button>` : ''}` : ''}
-      ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button><a class="loc loc-abrir" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Abrir ↗</a>` : ''}
-      ${urlPago ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de pago de Ulysses"><span>Enlace pago</span> <span aria-hidden="true">⧉</span></button><a class="loc loc-abrir" href="${esc(urlPago)}" target="_blank" rel="noopener noreferrer">Pago ↗</a>` : ''}
+      ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}
+      ${urlPago ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de pago de Ulysses"><span>Enlace pago</span> <span aria-hidden="true">⧉</span></button>` : ''}
       ${cr ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(cr.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(cr.e.canalSM || 'Canal')}</span><span>${esc(cr.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
     </article>`;
   }

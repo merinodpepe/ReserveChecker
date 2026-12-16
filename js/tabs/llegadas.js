@@ -88,6 +88,12 @@
     return `<span class="botones-papel"><button type="button" class="btn-papel btn-papel-ok" data-act="papel" data-tipo="ordenado" data-loc="${l}" aria-pressed="${ord}">Ordenado</button><button type="button" class="btn-papel btn-papel-no" data-act="papel" data-tipo="noEncontrado" data-loc="${l}" aria-pressed="${no}">No encontrado</button></span>`;
   }
 
+  /** Enlace a Facturación de Ulysses (para añadir el depósito), solo para copiar. */
+  function botonFacturacion(r) {
+    const url = window.RC.config.enlaceUlysses(r.loc, 'billing');
+    return url ? ` <button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de facturación de Ulysses para añadir el depósito"><span>Enlace facturación</span> <span aria-hidden="true">⧉</span></button>` : '';
+  }
+
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
@@ -144,7 +150,7 @@
         const id = `dep-${ui.idSeguro(a.r.loc)}`;
         const hecho = T.marcas.depositos.has(a.r.loc);
         return `<li class="${hecho ? 'es-revisada' : ''}"><label for="${id}"><input type="checkbox" id="${id}" data-act="deposito" data-loc="${esc(a.r.loc)}"${hecho ? ' checked' : ''}>
-          <b>${esc(a.r.huesped)}</b> ${a.r.habitacion ? `· hab. ${esc(a.r.habitacion)}` : ''} · ${f.moneda(a.r.total)} <span class="chip ${a.deposito.cuando === 'ya' ? 'chip-rojo' : 'chip-ambar'}">${esc(a.deposito.texto)}</span></label></li>`;
+          <b>${esc(a.r.huesped)}</b> ${a.r.habitacion ? `· hab. ${esc(a.r.habitacion)}` : ''} · ${f.moneda(a.r.total)} <span class="chip ${a.deposito.cuando === 'ya' ? 'chip-rojo' : 'chip-ambar'}">${esc(a.deposito.texto)}</span></label>${botonFacturacion(a.r)}</li>`;
       }).join('')}</ul>` : '<p class="todo-ok">✓ Ninguna llegada necesita depósito.</p>'}</section>`;
     return h;
   }

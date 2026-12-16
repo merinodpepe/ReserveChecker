@@ -336,3 +336,14 @@ test('No ref: Booking prepagado sin código de tarifa; «Cobra a los clientes» 
   // con código de tarifa conocido manda el código
   assert.equal(P.noRef(Object.assign({}, base, { nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **', tarifa: { codigo: 'BARSA', conocida: true, noRef: false } })), false);
 });
+
+test('Web: DINERS sin saldo conocido avisa de poner DINERS o P.D', () => {
+  const P = require('../js/reglas/pagos.js');
+  const web = { canal: { id: 'directo' }, tarifa: { codigo: 'BARNRSA', conocida: true, noRef: true }, nota1: '', nota2: '', obs: '', pendiente: null };
+  const sin = P.formaPago(web);
+  assert.equal(sin.texto, 'DINERS');
+  assert.ok(sin.avisos.some((a) => a.id === 'webSinSaldo'));
+  const con = P.formaPago(Object.assign({}, web, { pendiente: 0 }));
+  assert.ok(!con.avisos.some((a) => a.id === 'webSinSaldo'));
+  assert.equal(P.formaPago(Object.assign({}, web, { pendiente: 120 })).texto, 'P.D');
+});

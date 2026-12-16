@@ -326,3 +326,13 @@ test('nota para el jefe: recoge los pendientes de todas las pestañas', () => {
   assert.match(n.texto, /Cashier no cuadra por 2 €/);
   assert.match(N.generar({}).texto, /Sin pendientes/);
 });
+
+test('No ref: Booking prepagado sin código de tarifa; «Cobra a los clientes» es flexible', () => {
+  const P = require('../js/reglas/pagos.js');
+  const base = { canal: { id: 'booking' }, tarifa: null, obs: '' };
+  assert.equal(P.noRef(Object.assign({}, base, { nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **\nBOOKING NOTE : Payment charge is EUR 1' })), true);
+  assert.equal(P.noRef(Object.assign({}, base, { nota1: 'Cobra a los clientes en tu alojamiento.' })), false);
+  assert.equal(P.noRef({ canal: { id: 'expedia' }, tarifa: null, obs: '', nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **' }), false);
+  // con código de tarifa conocido manda el código
+  assert.equal(P.noRef(Object.assign({}, base, { nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **', tarifa: { codigo: 'BARSA', conocida: true, noRef: false } })), false);
+});

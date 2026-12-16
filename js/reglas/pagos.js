@@ -29,9 +29,17 @@
   /** Todas las notas de una fila juntas, en minúsculas y sin tildes. */
   const notas = (r) => f.clave([r.nota1, r.nota2, r.obs].filter(Boolean).join(' \n '));
 
-  /** No reembolsable: texto en notas o NR en el código de tarifa. */
+  /**
+   * No reembolsable: texto en notas, NR en el código de tarifa o, en Booking, reserva prepagada.
+   * Patrón comprobado con las llegadas (13 de 13): en Booking, «THIS RESERVATION HAS BEEN PRE-PAID» = tarifa No ref;
+   * «Cobra a los clientes» = flexible. El In House y las Salidas no traen código de tarifa, así que se deduce de la nota.
+   * Si hay código de tarifa conocido, manda el código.
+   */
   function noRef(r) {
-    return RE.noRef.test(notas(r)) || !!(r.tarifa && r.tarifa.noRef);
+    const t = r.tarifa;
+    if (t && t.codigo && t.conocida) return !!t.noRef || RE.noRef.test(notas(r));
+    if (RE.noRef.test(notas(r)) || (t && t.noRef)) return true;
+    return !!(r.canal && r.canal.id === 'booking' && RE.bookingPrepago.test(notas(r)) && !RE.bookingCobra.test(notas(r)));
   }
 
   /** Desayuno: pensión DES, tarifa que termina en DES o «-AD» en las notas. */

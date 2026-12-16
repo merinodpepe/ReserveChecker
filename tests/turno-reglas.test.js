@@ -148,7 +148,8 @@ test('room rack: formas de pago', () => {
   for (const a of rr) assert.equal(a.girar, !!a.credito && a.salida.noches === 1);
   assert.ok(rrHab('304').avisos.some((a) => /18 %/.test(a.texto)));
   assert.equal(rrHab('508').pago.texto, 'P.D'); // «Pago en el hotel»
-  assert.equal(rrHab('406').pago.texto, '?'); // estancia larga sin señal
+  assert.equal(rrHab('406').pago.texto, 'Fijo'); // huésped fijo: excepción
+  assert.equal(rrHab('406').avisos.length, 0);
 });
 
 test('room rack: Des+ con pensión DES o «-AD»', () => {
@@ -319,7 +320,7 @@ test('nota para el jefe: recoge los pendientes de todas las pestañas', () => {
   assert.ok(titulos.includes('Salidas: folios que no cuadran'));
   assert.ok(titulos.includes('SiteMinder: reservas que faltan en Ulysses'));
   assert.ok(titulos.includes('Depósitos sin marcar'));
-  assert.ok(titulos.includes('Room rack: forma de pago «?»'));
+  assert.ok(!titulos.includes('Room rack: forma de pago «?»')); // la 406 (fija) es una excepción
   assert.ok(titulos.some((t) => /^Guía del turno sin terminar \(1\/3\)/.test(t)));
   assert.match(n.texto, /315,90 €/);
   assert.match(n.texto, /Cashier no cuadra por 2 €/);

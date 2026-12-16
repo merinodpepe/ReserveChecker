@@ -143,7 +143,9 @@ test('room rack: formas de pago', () => {
   assert.ok(rrHab('605').noRef);
   assert.equal(rrHab('206').pago.texto, 'CR'); // Expedia Collect
   assert.equal(rrHab('304').pago.texto, 'CR'); // Hotelbeds
-  assert.ok(rrHab('304').girar);
+  assert.ok(rrHab('304').credito);
+  // Solo se gira el crédito que sale mañana; el resto se deja normal.
+  for (const a of rr) assert.equal(a.girar, !!a.credito && a.salida.noches === 1);
   assert.ok(rrHab('304').avisos.some((a) => /18 %/.test(a.texto)));
   assert.equal(rrHab('508').pago.texto, 'P.D'); // «Pago en el hotel»
   assert.equal(rrHab('406').pago.texto, '?'); // estancia larga sin señal

@@ -26,7 +26,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), depositos: new Set(), facturas: new Map(), observaciones: '',
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), facturas: new Map(), observaciones: '',
     };
   }
   T.marcas = marcasVacias();

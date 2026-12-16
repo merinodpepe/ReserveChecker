@@ -66,7 +66,8 @@
     const pct = an.length ? Math.round((hechos / an.length) * 100) : 0;
     const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
     const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length));
-    const llegadas = an.map((a) => a.r.llegada).filter(Boolean).sort();
+    const fijas = window.RC.config.HABITACIONES_FIJAS || [];
+    const llegadas = an.filter((a) => !fijas.includes(String(a.r.habitacion))).map((a) => a.r.llegada).filter(Boolean).sort();
     // El informe de SiteMinder debe llegar hasta la llegada más antigua del In House; si el que hay empieza después, se pide otro.
     const smLlegadas = (T.informes.smrooms || []).flatMap((l) => l.filas).map((x) => x.llegada).filter(Boolean).sort();
     const smCubre = smLlegadas.length && llegadas.length && smLlegadas[0] <= llegadas[0];

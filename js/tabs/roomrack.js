@@ -66,6 +66,9 @@
     const pct = an.length ? Math.round((hechos / an.length) * 100) : 0;
     const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
     const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length));
+    const llegadas = an.map((a) => a.r.llegada).filter(Boolean).sort();
+    const pideSM = !(T.informes.smrooms && T.informes.smrooms.length) && llegadas.length
+      ? `<p class="mensaje mensaje-aviso">Para ver el <b>No ref</b>, el <b>Des+</b> y la <b>referencia del canal</b> de todas: sube de SiteMinder el informe de habitaciones (<i>room stays</i>) con <b>Check-in desde ${esc(f.fechaCorta(llegadas[0]))}</b> hasta hoy.</p>` : '';
     const sinCruce = !T.informes.salidas && !(T.reservas().length);
     cont.innerHTML = `
       <div class="tab-cab">
@@ -86,6 +89,7 @@
       <div class="inhouse-dia"><label>Día en que entraste al turno (el «hoy» de este In House)
         <input type="date" data-act="dia-inhouse" value="${esc(T.diaRoomRack())}"></label>
         <span class="sub">Hasta que hagas el cierre, el In House es de este día. Solo cambia «Sale hoy / mañana».</span></div>
+      ${pideSM}
       ${sinCruce ? '<p class="mensaje mensaje-aviso">Sin Salidas ni summary cargados no se sabe el pendiente de las P.D ni si las web flexibles están pagadas.</p>' : ''}
       <div class="racks">${lista.map((a) => tarjeta(a, T)).join('') || '<p class="sin-resultados">No queda ninguna con estos filtros.</p>'}</div>`;
   }

@@ -19,7 +19,36 @@
   /** ¿La matriz es un Listado de Llegadas? (forma de la primera fila con datos) */
   function detectar(matriz) {
     const fila = (matriz || []).find((r) => r && r.some((v) => String(v).trim() !== ''));
-    return !!fila && fila.length >= 14 && fila.length <= 20 && c.esLoc(fila[0]) && c.esFecha(fila[2]) && c.esFecha(fila[3]);
+    if (!fila || !c.esLoc(fila[0])) return false;
+    return (fila.length >= 14 && fila.length <= 20 && c.esFecha(fila[2]) && c.esFecha(fila[3])) || esNuevo(fila);
+  }
+
+  /** Formato ancho de Ulysses: loc, llegada, hora (vacía), salida, noches, huésped… (≈ 40 columnas). */
+  function esNuevo(fila) {
+    return !!fila && fila.length >= 25 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[3]);
+  }
+
+  function filaNueva(v, i, archivo) {
+    const r = c.baseFila({
+      loc: v[0], huesped: v[5], llegada: v[1], salida: v[3], habitacion: v[7], cantidad: v[8], producto: v[9],
+      adultos: v[11], juniors: v[12], ninos: v[13], infantes: v[14], booker: v[16], total: v[19],
+    });
+    r.informe = ID;
+    r.horaLlegada = c.linea(v[2]);
+    r.pais = c.linea(v[6]);
+    r.pension = c.linea(v[15]).toUpperCase();
+    r.otaRef = c.linea(v[17]);
+    r.tipoPago = c.linea(v[20]).toUpperCase();
+    r.nota1 = c.txt(v[21]);
+    r.obs = c.txt(v[22]);
+    r.nota2 = c.txt(v[23]);
+    r.tarifa = c.tarifa(v[27]);
+    r.grupo = '';
+    r.oferta = '';
+    r.promo = '';
+    r.archivo = archivo;
+    r.fila = i + 1;
+    return r;
   }
 
   function leer(matriz, archivo) {
@@ -28,6 +57,7 @@
     (matriz || []).forEach((v, i) => {
       if (!v || !v.some((x) => String(x).trim() !== '')) return;
       if (!c.esLoc(v[0])) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); return; }
+      if (esNuevo(v)) { filas.push(filaNueva(v, i, archivo)); return; }
       const r = c.baseFila({
         loc: v[0], huesped: v[1], llegada: v[2], salida: v[3], habitacion: v[5], cantidad: v[6], producto: v[7],
         adultos: v[8], juniors: v[9], ninos: v[10], infantes: 0, booker: v[11], total: v[13],

@@ -16,7 +16,9 @@
     const cr = sm(a, T);
     const url = window.RC.config.enlaceUlysses(r.loc);
     const urlPago = window.RC.config.enlaceUlysses(r.loc, 'billing');
-    const cod = window.RC.config.codigosUlysses(r.loc);
+    // Referencia del canal (la que se busca en el email): la de SiteMinder o, si no, la del Listado de Salidas.
+    const sal = T.informes.salidas ? T.informes.salidas.filas.find((x) => x.locBase === r.locBase && x.otaRef) : null;
+    const refCanal = cr ? { ref: cr.ref, canal: cr.e.canalSM } : sal ? { ref: sal.otaRef, canal: r.canal && r.canal.nombre } : null;
     const esPD = a.pago.texto.includes('P.D');
     const rev = T.marcas.welcome.has(r.loc);
     const id = `wel-${ui.idSeguro(r.loc)}`;
@@ -47,10 +49,9 @@
       <footer class="rack-pie"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="welcome" data-loc="${esc(r.loc)}"${rev ? ' checked' : ''}><span class="revisada-texto">Welcome revisado</span></label>
       <span class="rack-enlaces">
         <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar el localizador completo">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
-      ${cod ? `<button type="button" class="loc loc-cod" data-act="copiar" data-texto="${esc(cod.wil)}" title="Copiar el código Wil">${esc(cod.wil)} <span aria-hidden="true">⧉</span></button>${cod.linea ? `<button type="button" class="loc loc-cod" data-act="copiar" data-texto="${esc(cod.linea)}" title="Copiar el segundo código">${esc(cod.linea)} <span aria-hidden="true">⧉</span></button>` : ''}` : ''}
       ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}
       ${urlPago ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de facturación de Ulysses"><span>Enlace facturación</span> <span aria-hidden="true">⧉</span></button>` : ''}
-      ${cr ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(cr.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(cr.e.canalSM || 'Canal')}</span><span>${esc(cr.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
+      ${refCanal ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(refCanal.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(refCanal.canal || 'Canal')}</span><span>${esc(refCanal.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
     </article>`;
   }
 

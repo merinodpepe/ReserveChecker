@@ -80,6 +80,14 @@
     return `<span class="enlaces-copia">${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses (Overview)"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}${ref ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(ref)}" title="Copiar la referencia del canal para buscarla en el email"><span>${esc(ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span>`;
   }
 
+  /** «Ordenado» / «No encontrado»: qué papeles he colocado y cuáles no he encontrado. */
+  function botonesPapel(T, loc) {
+    const ord = T.marcas.ordenados.has(loc);
+    const no = T.marcas.noEncontrados.has(loc);
+    const l = esc(loc);
+    return `<span class="botones-papel"><button type="button" class="btn-papel btn-papel-ok" data-act="papel" data-tipo="ordenado" data-loc="${l}" aria-pressed="${ord}">Ordenado</button><button type="button" class="btn-papel btn-papel-no" data-act="papel" data-tipo="noEncontrado" data-loc="${l}" aria-pressed="${no}">No encontrado</button></span>`;
+  }
+
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
@@ -109,7 +117,7 @@
       const lista = an.filter((a) => a.r.llegada === fecha);
       h += `<section class="bloque impr-arrivals"><h3>Arrivals del ${esc(f.etiquetaDia(fecha))} <span class="cuenta">${ui.plural(lista.length, 'habitación', 'habitaciones')} · orden alfabético</span></h3>
       <div class="tabla-scroll"><table class="tabla tabla-turno tabla-arrivals">
-        <thead><tr><th class="c-rev">✓</th><th>Titular</th><th>Tipo · hab.</th><th>Personas</th><th>Canal</th><th>Pago</th><th>Hora</th><th>Avisos</th></tr></thead>
+        <thead><tr><th class="c-rev">✓</th><th>Titular</th><th>Tipo · hab.</th><th>Personas</th><th>Canal</th><th>Pago</th><th>Hora</th><th>Avisos</th><th>Papel</th></tr></thead>
         <tbody>${lista.map((a) => {
           const r = a.r;
           const tick = T.marcas.ticks.has(r.loc);
@@ -126,6 +134,7 @@
             <td class="c-fp">${ui.chipPago(a.pago)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>
             <td>${esc(r.horaLlegada || '')}</td>
             <td class="c-alertas">${ui.listaAlertas(a.alertas)}</td>
+            <td class="c-papel">${botonesPapel(T, r.loc)}</td>
           </tr>`;
         }).join('')}</tbody></table></div></section>`;
     }
@@ -161,6 +170,14 @@
   function enlazar(T) {
     const cont = document.getElementById('tab-llegadas');
     cont.addEventListener('click', (e) => {
+      const p = e.target.closest('[data-act="papel"]');
+      if (p) {
+        const loc = p.dataset.loc;
+        const [mio, otro] = p.dataset.tipo === 'ordenado' ? [T.marcas.ordenados, T.marcas.noEncontrados] : [T.marcas.noEncontrados, T.marcas.ordenados];
+        if (mio.has(loc)) mio.delete(loc); else { mio.add(loc); otro.delete(loc); }
+        T.cambioMarcas('llegadas', `[data-act="papel"][data-tipo="${p.dataset.tipo}"][data-loc="${CSS.escape(loc)}"]`);
+        return;
+      }
       const b = e.target.closest('[data-act="modo"]');
       if (!b) return;
       vista.modo = b.dataset.modo;

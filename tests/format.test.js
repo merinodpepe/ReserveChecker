@@ -80,3 +80,10 @@ test('enlace de Ulysses desde el localizador', () => {
   assert.equal(cfg.enlaceUlysses('WIL/00121066'), 'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/00121066#overview');
   assert.equal(cfg.enlaceUlysses('raro'), null);
 });
+
+test('enlace de pago y códigos de Ulysses', () => {
+  const cfg = require('../js/config.js');
+  assert.ok(cfg.enlaceUlysses('WIL/00121066/125263', 'payment').endsWith('%7D#payment'));
+  assert.deepEqual(cfg.codigosUlysses('WIL/00121066/125263'), { wil: '00121066', linea: '125263' });
+  assert.equal(cfg.codigosUlysses('x'), null);
+});

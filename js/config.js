@@ -130,6 +130,9 @@
    * Enlace directo a una reserva en Ulysses. WIL/00121066/125263 → número 00121066, línea (roomStay) 125263.
    * La parte «{"roomStay":N}» va codificada como en el navegador. Sin línea, se abre la reserva sin habitación.
    */
+  /** Habitaciones con un huésped fijo (estancia permanente): no se revisa su forma de pago. */
+  const HABITACIONES_FIJAS = ['406'];
+
   const ULYSSES = { base: 'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/' };
   function enlaceUlysses(loc, seccion) {
     const m = String(loc || '').trim().match(/^[A-Za-z]{2,4}\/(\d{5,})(?:\/(\d+))?$/);
@@ -210,7 +213,7 @@
 
   return {
     PRODUCTOS, PRODUCTOS_SIN_ASIGNACION, PENSIONES, TARIFA, CREDITO, HOTELBEDS, CORTE_INGLES, TASA,
-    ULYSSES, enlaceUlysses, codigosUlysses,
+    HABITACIONES_FIJAS, ULYSSES, enlaceUlysses, codigosUlysses,
     TOLERANCIA_PRECIO, HABITACIONES_SM, SM_TARIFA, SITEMINDER_CANALES, NOMBRES_RELLENO, DEPOSITOS, PETICIONES, AVISO_MODIFICAR_FECHAS, AVISOS_HORA,
     CAPACIDADES,
     TIPOS_SIN_ASIGNACION_OBLIGATORIA,

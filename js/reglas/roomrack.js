@@ -104,7 +104,8 @@
     return filas.slice().sort(c.compararHabitacion).map((r0) => {
       const p = pend.get(r0.loc);
       const r = Object.assign({}, r0, { pendiente: p ? p.valor : null });
-      const pago = P.formaPago(r, cfg);
+      const fija = (cfg.HABITACIONES_FIJAS || []).includes(String(r.habitacion));
+      const pago = fija ? { texto: 'Fijo', nivel: 'gris', motivos: ['Huésped fijo'], contradictorias: false, alternativas: [], avisos: [], pista: '' } : P.formaPago(r, cfg);
       const credito = P.credito(r, cfg);
       const avisos = pago.avisos.slice();
       const e = enlaces.get(r.habitacion);
@@ -121,10 +122,10 @@
       if (cfg.AVISO_MODIFICAR_FECHAS.test(f.clave(r.obs))) {
         avisos.push({ nivel: 'ambar', id: 'fechas', texto: 'Han pedido modificar fechas: comprobar en Ulysses' });
       }
-      if (pago.texto === 'P.D' && p && p.valor > 0.004) {
+      if (!fija && pago.texto === 'P.D' && p && p.valor > 0.004) {
         avisos.unshift({ nivel: 'rojo', id: 'pendiente', texto: `P.D con ${f.moneda(p.valor)} pendiente` });
       }
-      if (pago.texto === '?') avisos.push({ nivel: 'ambar', id: 'pagoDesconocido', texto: pago.pista || 'Revisar forma de pago' });
+      if (!fija && pago.texto === '?') avisos.push({ nivel: 'ambar', id: 'pagoDesconocido', texto: pago.pista || 'Revisar forma de pago' });
       const salida = salidaRelativa(r, dia);
       return {
         r, pago, credito,

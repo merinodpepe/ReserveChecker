@@ -32,7 +32,7 @@ function initUI() {
   const status = (t, bad) => { const s = $('#status'); s.textContent = t || ''; s.classList.toggle('mal', !!bad); };
 
   /* ----- Configuración <-> DOM ----- */
-  const COLNAMES = { doc: 'Documento', indicator: 'Indicador D/P', phone: 'Teléfono', street: 'Calle', province: 'Cód. provincia', ine: 'Cód. municipio INE', city: 'Localidad', country: 'País', postal: 'Código postal' };
+  const COLNAMES = { doc: 'Documento', indicator: 'Indicador D/P', phone: 'Teléfono', support: 'Nº soporte', street: 'Calle', province: 'Cód. provincia', ine: 'Cód. municipio INE', city: 'Localidad', country: 'País', postal: 'Código postal' };
   $('#cols').innerHTML = Object.keys(COLNAMES).map(k => '<div><label for="col_' + k + '">' + COLNAMES[k] + '</label><input type="number" min="1" id="col_' + k + '" class="ancho"></div>').join('');
   $('#defaultCountry').innerHTML = Object.keys(Core.COUNTRIES).map(a => '<option value="' + a + '">' + a + ' · ' + Core.COUNTRIES[a].en + '</option>').join('');
 

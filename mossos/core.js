@@ -11,12 +11,12 @@ const Core = (() => {
     encoding: 'auto',         // auto | utf-8 | windows-1252
     recordType: '2',          // '' = cualquier línea con suficientes campos
     minFields: 32,
-    cols: { doc: 1, indicator: 3, phone: 22, street: 26, province: 27, ine: 28, city: 29, country: 30, postal: 31 }, // base 0
+    cols: { doc: 1, indicator: 3, phone: 22, support: 25, street: 26, province: 27, ine: 28, city: 29, country: 30, postal: 31 }, // base 0
     phoneTemplate: '',
     phonePrefix: '',
     phoneLength: 9,
     defaultCountry: 'ES',
-    rules: { phone: true, indicator: true, postal: true },
+    rules: { phone: true, indicator: true, support: true, postal: true },
     indicatorMode: 'np',      // np (N→P) | force | invalid
     onlineSearch: true,
     suffix: ''
@@ -150,6 +150,27 @@ const Core = (() => {
     return [{ idx, rule: 'indicator', from: fields[idx], to: want }];
   }
 
+  /* ---------- Regla: número de soporte (DNI/NIF y NIE) ---------- */
+  // DNI/NIF: 3 letras + 6 dígitos. NIE: «E» + 8 dígitos (se completa a la izquierda con ceros).
+  // Un DNI incompleto no se inventa: se avisa para revisarlo a mano.
+  function fixSupport(fields, cfg) {
+    const idx = cfg.cols.support;
+    if (idx == null) return [];
+    const doc = String(fields[cfg.cols.doc] == null ? '' : fields[cfg.cols.doc]).trim().toUpperCase().replace(/[\s.\-]/g, '');
+    if (detectDocType(doc) !== 'D') return [];
+    const raw = String(fields[idx] == null ? '' : fields[idx]).trim().toUpperCase().replace(/[\s.\-]/g, '');
+    if (/^[XYZ]\d{7}[A-Z]$/.test(doc)) {
+      if (!raw) return [{ idx, rule: 'support', skipped: 'NIE sin número de soporte' }];
+      const m = raw.match(/^E?(\d{1,8})$/);
+      if (!m) return [{ idx, rule: 'support', skipped: 'Número de soporte NIE no válido: ' + raw }];
+      const to = 'E' + m[1].padStart(8, '0');
+      return to === fields[idx] ? [] : [{ idx, rule: 'support', from: fields[idx], to }];
+    }
+    if (!raw) return [{ idx, rule: 'support', skipped: 'DNI/NIF sin número de soporte' }];
+    if (/^[A-Z]{3}\d{6}$/.test(raw)) return [];
+    return [{ idx, rule: 'support', skipped: 'Número de soporte DNI/NIF incompleto o no válido (' + raw + '): debe tener 3 letras y 6 dígitos' }];
+  }
+
   /* ---------- Regla: código postal (evaluación pura) ---------- */
   function assessPostal(fields, cfg) {
     const raw = String(fields[cfg.cols.country] == null ? '' : fields[cfg.cols.country]).trim();
@@ -243,6 +264,7 @@ const Core = (() => {
       });
       if (cfg.rules.phone) apply(fixPhone(rec.fields, cfg, ctx));
       if (cfg.rules.indicator) apply(fixIndicatorNP(rec.fields, cfg));
+      if (cfg.rules.support !== false) apply(fixSupport(rec.fields, cfg));
       if (cfg.rules.postal) {
         const a = assessPostal(rec.fields, cfg);
         rec.postal = a;
@@ -401,7 +423,7 @@ const Core = (() => {
   }
 
   return { DEFAULT_CONFIG, COUNTRIES, PROV_ES, norm, normCountry, normPostal, validatePostal, spanishProvince,
-    isValidPhone, incrementDigits, generatePhone, fixPhone, detectDocType, fixIndicatorNP, assessPostal, fixPostalCode,
+    isValidPhone, incrementDigits, generatePhone, fixPhone, detectDocType, fixIndicatorNP, fixSupport, assessPostal, fixPostalCode,
     cleanStreet, parseText, detectEol, decodeBytes, encodeText, buildRecords, processSync, isChanged,
     makeNet, resolvePostal, resolveAll, infoFor, searchPostalFree, cacheKeysFor, pickCandidate };
 })();

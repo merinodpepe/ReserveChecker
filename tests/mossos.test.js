@@ -22,6 +22,7 @@ function linea(o = {}) {
   f[c.country] = o.pais ?? 'ESP';
   f[c.postal] = o.cp ?? '08036';
   f[c.province] = o.prov ?? '08';
+  f[c.support] = o.sop ?? 'E12345678';
   return f.join('|');
 }
 const cfg = (over = {}) => Object.assign(JSON.parse(JSON.stringify(Core.DEFAULT_CONFIG)), over);
@@ -52,6 +53,45 @@ test('Mossos: indicador N pasa a P y en modo forzado DNI → D', () => {
   assert.equal(a.fields[Core.DEFAULT_CONFIG.cols.indicator], 'P');
   const [b] = procesar([linea({ ind: 'P', doc: '12345678Z' })], cfg({ indicatorMode: 'force', onlineSearch: false }));
   assert.equal(b.fields[Core.DEFAULT_CONFIG.cols.indicator], 'D');
+});
+
+test('Mossos: DNI/NIF con número de soporte completo (3 letras + 6 dígitos) no cambia ni avisa', () => {
+  const [r] = procesar([linea({ doc: '38801498S', sop: 'BIM568241' })], cfg({ onlineSearch: false }));
+  assert.equal(r.fields[Core.DEFAULT_CONFIG.cols.support], 'BIM568241');
+  assert.equal(r.notes.filter((n) => /soporte/i.test(n)).length, 0);
+});
+
+test('Mossos: DNI/NIF con soporte incompleto (falta el último dígito) no inventa nada y avisa', () => {
+  const [r] = procesar([linea({ doc: '38801498S', sop: 'BIM56824' })], cfg({ onlineSearch: false }));
+  assert.equal(r.fields[Core.DEFAULT_CONFIG.cols.support], 'BIM56824');
+  assert.equal(r.changes.filter((c) => c.rule === 'support').length, 0);
+  assert.match(r.notes.join(' '), /BIM56824.*3 letras y 6 dígitos/);
+});
+
+test('Mossos: DNI/NIF sin número de soporte avisa', () => {
+  const [r] = procesar([linea({ doc: '38801498S', sop: '' })], cfg({ onlineSearch: false }));
+  assert.match(r.notes.join(' '), /DNI\/NIF sin número de soporte/);
+});
+
+test('Mossos: NIE con soporte de menos de 8 dígitos se completa con ceros a la izquierda', () => {
+  const [r] = procesar([linea({ doc: 'X1234567L', sop: 'E1234567' })], cfg({ onlineSearch: false }));
+  assert.equal(r.fields[Core.DEFAULT_CONFIG.cols.support], 'E01234567');
+  assert.equal(r.changes.find((c) => c.rule === 'support').to, 'E01234567');
+});
+
+test('Mossos: NIE con soporte ya correcto o sin «E» (solo dígitos) se trata igual', () => {
+  const [a] = procesar([linea({ doc: 'Y1234567Z', sop: 'E12345678' })], cfg({ onlineSearch: false }));
+  assert.equal(a.changes.filter((c) => c.rule === 'support').length, 0);
+  const [b] = procesar([linea({ doc: 'Y1234567Z', sop: '987654' })], cfg({ onlineSearch: false }));
+  assert.equal(b.fields[Core.DEFAULT_CONFIG.cols.support], 'E00987654');
+});
+
+test('Mossos: la regla de soporte no toca pasaportes ni se aplica si está desactivada', () => {
+  const [p] = procesar([linea({ doc: 'AB123456', ind: 'P', sop: 'x' })], cfg({ onlineSearch: false }));
+  assert.equal(p.changes.filter((c) => c.rule === 'support').length, 0);
+  assert.equal(p.notes.length, 0);
+  const [d] = procesar([linea({ doc: 'X1234567L', sop: 'E1234567' })], cfg({ onlineSearch: false, rules: { phone: true, indicator: true, postal: true, support: false } }));
+  assert.equal(d.fields[Core.DEFAULT_CONFIG.cols.support], 'E1234567');
 });
 
 test('Mossos: CP español válido se respeta y uno de otra provincia se marca', () => {

@@ -32,6 +32,8 @@
     const diferencia = c.redondear(r.folio - esperado);
     const tolerancia = c.redondear(Math.min(T.porPersonaNoche * todas * noches, T.maxDiferencia));
     let aviso = null;
+    // Sin folio, total o personas (columna no reconocida) no se comprueba nada.
+    if (r.folio === null || r.total === null || r.sinPersonas) return { esperado, diferencia, tolerancia, soloTasa, aviso };
     if (Math.abs(r.folio) < 0.005 && r.total > 0) {
       aviso = { nivel: 'ambar', id: 'folio0', texto: `Folio a 0 con una reserva de ${f.moneda(r.total)}` };
     } else if (Math.abs(diferencia) > tolerancia + 0.005) {

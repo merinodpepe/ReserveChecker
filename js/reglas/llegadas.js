@@ -30,7 +30,7 @@
         });
       }
       const g = mapa.get(r.locBase);
-      g.total = c.redondear(g.total + r.total);
+      g.total = g.total === null || r.total === null ? null : c.redondear(g.total + r.total);
       g.habitaciones += r.cantidad || 1;
       g.filas.push(r);
     }
@@ -101,7 +101,7 @@
   function precio(sm, g, cfg) {
     const C = cfg || CONFIG;
     const diferencia = c.redondear(sm.total - g.total);
-    const out = { siteminder: sm.total, ulysses: g.total, diferencia, distinto: Math.abs(diferencia) > C.TOLERANCIA_PRECIO };
+    const out = { siteminder: sm.total, ulysses: g.total, diferencia, distinto: g.total !== null && Math.abs(diferencia) > C.TOLERANCIA_PRECIO };
     if (sm.canalId === 'hotelbeds') {
       out.hotelbeds = { factor: C.HOTELBEDS.factor, conDescuento: c.redondear(sm.total * C.HOTELBEDS.factor), aviso: C.HOTELBEDS.aviso };
     }

@@ -11,7 +11,7 @@
       parser: require('../parser.js'), format: require('../format.js'),
       informes: {
         llegadas: require('./llegadas.js'), salidas: require('./salidas.js'),
-        inhouse: require('./inhouse.js'), siteminder: require('./siteminder.js'), smrooms: require('./siteminder-habitaciones.js'),
+        inhouse: require('./inhouse.js'), columnas: require('./columnas.js'), siteminder: require('./siteminder.js'), smrooms: require('./siteminder-habitaciones.js'),
       },
     }
     : root.RC;
@@ -75,13 +75,32 @@
   function leerMatriz(matriz, archivo) {
     const filasConDatos = (matriz || []).filter((r) => r && r.some((v) => String(v).trim() !== ''));
     if (!filasConDatos.length) throw new InformeNoReconocido(`"${archivo}" está vacío.`);
-    const id = detectar(matriz, archivo);
+    let id = detectar(matriz, archivo);
+    let ajuste = null;
+    // Listados de Ulysses sin cabecera: si las columnas están cambiadas, se reconocen por su contenido.
+    const C = I.columnas;
+    const sinCabecera = ['salidas', 'inhouse', 'llegadas'];
+    const porNombre = C.tipoPorNombre(archivo);
+    const bien = sinCabecera.includes(id) && (!porNombre || porNombre === id) && C.enOrden(id, matriz);
+    if ((!id || sinCabecera.includes(id)) && !bien && C.tieneLocalizador(matriz)) {
+      const tipo = porNombre || id;
+      if (!tipo) throw new InformeNoReconocido(`"${archivo}": las columnas están cambiadas y no sé qué listado es. Súbelo con su nombre original (Llegadas, Salidas o Huéspedes Alojados).`);
+      id = tipo;
+      if (!C.enOrden(tipo, matriz)) {
+        ajuste = C.ajustar(tipo, matriz);
+        if (!ajuste) throw new InformeNoReconocido(`"${archivo}": las columnas están cambiadas y no encuentro con seguridad el localizador, el nombre o las fechas. Vuelve a ponerlas como antes y expórtalo otra vez.`);
+      }
+    }
     if (!id) {
       const cab = filasConDatos[0].map((v) => String(v).trim()).filter(Boolean).slice(0, 8).join(' | ');
       throw new InformeNoReconocido(`"${archivo}": informe no reconocido (primera fila: ${cab || 'vacía'}). Pásale un ejemplo a la sesión de desarrollo para que lo añada.`);
     }
     const inf = POR_ID[id];
-    const r = inf.leer(matriz, archivo);
+    const r = inf.leer(ajuste ? ajuste.matriz : matriz, archivo);
+    if (ajuste) {
+      C.vaciar(r.filas, ajuste.vacios);
+      r.avisos = ajuste.avisos.concat(r.avisos);
+    }
     return Object.assign({ id, nombre: inf.NOMBRE, pestana: PESTANA[id], archivo }, r);
   }
 

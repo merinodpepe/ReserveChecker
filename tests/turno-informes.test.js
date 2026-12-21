@@ -170,3 +170,14 @@ test('Summary nuevo: sin «Estancia», una fila por huésped y «Total» vacío'
   assert.equal(r.filas.length, 1);
   assert.deepEqual([r.filas[0].titular, r.filas[0].total, r.filas[0].estancia], ['Ejemplo, Ana', 100, 1]);
 });
+
+test('Llegadas configurado (21 columnas): tipo, canal, pago y notas', () => {
+  const fila = ['WIL/00900004/900004', '01/02/2027', '03/02/2027', 'EJEMPLO , ANA', '1', '0', '101', '50', '100', 'BARSA',
+    'TWI', 'BOOKING.COM', '0', '0', '15:00', '900001', 'DES', 'G', 'PRE-PAID', 'smoking', 'pago directo'];
+  const texto = fila.map((v) => `"${v}"`).join(',');
+  const r = R.leerTexto(texto, 'llegadas.csv');
+  assert.equal(r.id, 'llegadas');
+  const x = r.filas[0];
+  assert.deepEqual([x.producto, x.canal.id, x.habitacion, x.total, x.horaLlegada, x.otaRef, x.pension, x.tipoPago, x.obs],
+    ['TWI', 'booking', '101', 100, '15:00', '900001', 'DES', 'G', 'pago directo']);
+});

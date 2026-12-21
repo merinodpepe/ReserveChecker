@@ -121,7 +121,7 @@
     }
     const sinTipo = an.filter((a) => !a.r.producto).length;
     if (sinTipo) {
-      h += `<p class="mensaje mensaje-aviso impr-no">${ui.plural(sinTipo, 'llegada', 'llegadas')} sin tipo de habitación: este listado no lo trae${T.hayInforme('summary') ? ' y no salen en el summary' : '; sube el summary de reservas'}. En ellas no se avisa de especiales sin asignar ni de Twin con 1 persona: míralo en el PMS.</p>`;
+      h += `<p class="mensaje mensaje-aviso impr-no">${ui.plural(sinTipo, 'llegada', 'llegadas')} sin tipo de habitación: falta la columna en este listado${T.hayInforme('summary') ? ' y no salen en el summary' : '; sube el summary de reservas'}. En ellas no se avisa de especiales sin asignar ni de Twin con 1 persona: míralo en el PMS.</p>`;
     }
     for (const fecha of fechas) {
       const lista = an.filter((a) => a.r.llegada === fecha);

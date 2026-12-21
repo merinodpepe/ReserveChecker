@@ -22,7 +22,7 @@
   function detectar(matriz) {
     const fila = (matriz || []).find((r) => r && r.some((v) => String(v).trim() !== ''));
     if (!fila || !c.esLoc(fila[0])) return false;
-    return (fila.length >= 14 && fila.length <= 20 && c.esFecha(fila[2]) && c.esFecha(fila[3])) || esNuevo(fila) || esCorto(fila);
+    return (fila.length >= 14 && fila.length <= 20 && c.esFecha(fila[2]) && c.esFecha(fila[3])) || esNuevo(fila) || esCorto(fila) || esConfigurado(fila);
   }
 
   /** Formato ancho de Ulysses: loc, llegada, hora (vacía), salida, noches, huésped… (≈ 40 columnas). */
@@ -36,6 +36,38 @@
    */
   function esCorto(fila) {
     return !!fila && fila.length >= 10 && fila.length <= 13 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[2]);
+  }
+
+  /**
+   * Formato recomendado (21 columnas): las 10 del corto (con «Niño» en la 6ª) y después
+   * ProductAccommodationCode, ProfileBookerName, Juniors, Infantes, Hora de llegada, OTALocator,
+   * BoardCode, PaymentTypeCode, ReservationRemark, RoomStayRemark, RoomStayPrivateRemark.
+   */
+  function esConfigurado(fila) {
+    return !!fila && fila.length === 21 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[2]);
+  }
+
+  function filaConfigurada(v, i, archivo) {
+    const r = c.baseFila({
+      loc: v[0], huesped: v[3], llegada: v[1], salida: v[2], habitacion: v[6], total: v[8],
+      adultos: v[4], ninos: v[5], producto: v[10], booker: v[11], juniors: v[12], infantes: v[13],
+    });
+    r.informe = ID;
+    r.corto = true; // lo que venga vacío se completa con el summary
+    r.horaLlegada = c.linea(v[14]);
+    r.otaRef = c.linea(v[15]);
+    r.pension = c.linea(v[16]).toUpperCase();
+    r.tipoPago = c.linea(v[17]).toUpperCase();
+    r.nota1 = c.txt(v[18]);
+    r.nota2 = c.txt(v[19]);
+    r.obs = c.txt(v[20]);
+    r.tarifa = c.tarifa(v[9]);
+    r.grupo = '';
+    r.oferta = '';
+    r.promo = '';
+    r.archivo = archivo;
+    r.fila = i + 1;
+    return r;
   }
 
   function filaCorta(v, i, archivo) {
@@ -66,8 +98,8 @@
       const linea = porLoc.get(r.loc);
       const reserva = linea || porBase.get(r.locBase);
       if (!reserva) return r;
-      const extra = { booker: reserva.booker, canal: reserva.canal };
-      if (linea && linea.tipoHab) Object.assign(extra, { producto: codigo(linea.tipoHab), productoNombre: linea.tipoHab });
+      const extra = r.booker ? {} : { booker: reserva.booker, canal: reserva.canal };
+      if (!r.producto && linea && linea.tipoHab) Object.assign(extra, { producto: codigo(linea.tipoHab), productoNombre: linea.tipoHab });
       return Object.assign({}, r, extra);
     });
   }
@@ -102,6 +134,7 @@
       if (!v || !v.some((x) => String(x).trim() !== '')) return;
       if (!c.esLoc(v[0])) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); return; }
       if (esNuevo(v)) { filas.push(filaNueva(v, i, archivo)); return; }
+      if (esConfigurado(v)) { filas.push(filaConfigurada(v, i, archivo)); return; }
       if (esCorto(v)) { filas.push(filaCorta(v, i, archivo)); return; }
       const r = c.baseFila({
         loc: v[0], huesped: v[1], llegada: v[2], salida: v[3], habitacion: v[5], cantidad: v[6], producto: v[7],

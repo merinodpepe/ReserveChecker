@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const RC = window.RC;
-  const { format: f, ui, registro, reglas, config } = RC;
+  const { format: f, ui, registro, reglas, config, comun } = RC;
   const $ = ui.$;
   const esc = ui.esc;
 
@@ -50,23 +50,14 @@
 
   // ---------------------------------------------------------------- cálculo
   function todasLlegadas() {
-    return Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
+    const filas = Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
+    return RC.informes.llegadas.completar(filas, T.reservas());
   }
   function siteminderCombinado() {
-    const mapa = new Map();
-    for (const lote of T.informes.siteminder) for (const r of lote.filas) mapa.set(`${r.ref}|${r.llegada}|${r.estado}`, r);
-    return Array.from(mapa.values());
+    return comun.combinarPorRef(T.informes.siteminder);
   }
-
-  /** Habitaciones de SiteMinder: si una referencia sale en varios archivos, vale el último subido. */
   function habitacionesCombinado() {
-    const porRef = new Map();
-    for (const lote of T.informes.smrooms) {
-      const delLote = new Map();
-      for (const r of lote.filas) { if (!delLote.has(r.ref)) delLote.set(r.ref, []); delLote.get(r.ref).push(r); }
-      for (const [ref, filas] of delLote) porRef.set(ref, filas);
-    }
-    return Array.from(porRef.values()).flat();
+    return comun.combinarPorRef(T.informes.smrooms);
   }
 
   /** Día en que se entró al turno: de madrugada (antes de las 12) es ayer; el resto, hoy. */
@@ -178,6 +169,26 @@
     document.body.classList.toggle('sin-informes', n === 0);
   }
 
+  /** Columnas del summary que se ponen solo para exportar: cuáles faltan, o recordar quitarlas. */
+  let columnasQuitadas = false;
+  function renderColumnas() {
+    const el = $('#aviso-columnas');
+    const reservas = T.reservas();
+    const nombres = (lista) => lista.map((c) => `<b>${esc(c.nombre)}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
+    const faltan = config.COLUMNAS_EXTRA.filter((c) => reservas.every((r) => r[c.campo] === null));
+    // Solo cuenta como «añadidas» si vienen las que no salen nunca por defecto.
+    const anadidas = reservas.some((r) => r.segmento !== null || r.facturarA !== null);
+    let html = '';
+    if (reservas.length && faltan.length) {
+      html = `<p>El summary no trae ${nombres(faltan)}. Para revisarlo todo, añádelas en Ulysses, vuelve a exportar y súbelo.</p>`;
+    } else if (reservas.length && anadidas && !columnasQuitadas) {
+      html = `<p>Summary subido. <strong>Ahora quita en Ulysses</strong> las columnas ${nombres(config.COLUMNAS_EXTRA)}.</p>
+        <button type="button" class="btn btn-secundario btn-mini" data-act="columnas-quitadas">Ya las he quitado</button>`;
+    }
+    el.innerHTML = html;
+    el.hidden = !html;
+  }
+
   function renderTab(id) {
     if (id === 'reservas') return; // ReserveChecker se pinta solo
     const mod = RC.tabs[id];
@@ -186,6 +197,7 @@
 
   function renderTodo() {
     renderInformes();
+    renderColumnas();
     for (const id of PESTANAS) renderTab(id);
     renderBadges();
   }
@@ -238,6 +250,7 @@
     switch (inf.id) {
       case 'summary': {
         T.informes.summary.push(inf.archivo);
+        columnasQuitadas = false;
         RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
         break;
       }
@@ -323,6 +336,7 @@
     T.marcas = marcasVacias();
     T.diaManual = false;
     T.diaInHouse = null;
+    columnasQuitadas = false;
     RC.reservasTab.borrar();
     $('#mensajes-globales').innerHTML = '';
     $('#input-archivos').value = '';
@@ -471,6 +485,7 @@
         case 'quitar-informe': quitarInforme(b.dataset.informe); break;
         case 'copiar': ui.copiar(b.dataset.texto); break;
         case 'imprimir': ui.imprimir(b.dataset.variante); break;
+        case 'columnas-quitadas': columnasQuitadas = true; renderColumnas(); break;
         case 'cerrar-aviso': avisosCerrados.add(b.dataset.clave); comprobarAvisos(); break;
         default:
       }

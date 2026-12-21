@@ -122,8 +122,8 @@
       if (!llegadasPorFecha.has(r.llegada)) llegadasPorFecha.set(r.llegada, []);
       llegadasPorFecha.get(r.llegada).push(r);
     }
-    // Localizador OTA → localizador base de Ulysses (del Listado de Salidas, que lo trae).
-    const exactos = new Map((u.salidas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]));
+    // Localizador OTA → localizador base de Ulysses (del Listado de Salidas y del de Llegadas).
+    const exactos = new Map((u.salidas || []).concat(u.llegadas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]));
     const fechas = Array.from(new Set(siteminder.map((s) => s.llegada))).sort();
     return {
       fechas: fechas.map((fecha) => {
@@ -191,7 +191,7 @@
       const pago = P.formaPago(r, cfg);
       const noRef = P.noRef(r);
       const alertas = pago.avisos.slice();
-      const especialSinAsignar = !r.habitacion && !cfg.PRODUCTOS_SIN_ASIGNACION.includes(r.producto);
+      const especialSinAsignar = !!r.producto && !r.habitacion && !cfg.PRODUCTOS_SIN_ASIGNACION.includes(r.producto);
       if (especialSinAsignar) alertas.unshift({ nivel: 'rojo', id: 'especial', texto: `${r.productoNombre} sin asignar: asignar habitación` });
       const twin1 = r.producto === 'TWI' && r.adultos + r.juniors === 1 && r.ninos === 0;
       if (twin1) alertas.unshift({ nivel: 'rojo', id: 'twin1', texto: 'Twin con 1 persona: cambiar a Doble. NO cambiar el precio' });

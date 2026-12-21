@@ -24,6 +24,8 @@
     habRepetida: { id: 'habRepetida', nivel: 'rojo', prioridad: 4, titulo: 'Habitación repetida' },
     fechasImposibles: { id: 'fechasImposibles', nivel: 'rojo', prioridad: 5, titulo: 'Fechas imposibles' },
     pagadoDeMas: { id: 'pagadoDeMas', nivel: 'rojo', prioridad: 6, titulo: 'Pagado de más' },
+    segmento: { id: 'segmento', nivel: 'rojo', prioridad: 6.1, titulo: 'Segmento por revisar' },
+    facturarA: { id: 'facturarA', nivel: 'rojo', prioridad: 6.2, titulo: 'Facturar a no es SELF' },
     sobreocupacion: { id: 'sobreocupacion', nivel: 'ambar', prioridad: 7, titulo: 'Más personas que capacidad' },
     variasHab: { id: 'variasHab', nivel: 'ambar', prioridad: 8, titulo: 'Varias habitaciones' },
     mismoHuesped: { id: 'mismoHuesped', nivel: 'ambar', prioridad: 9, titulo: 'Mismo huésped, varias reservas' },
@@ -97,6 +99,23 @@
       return `Pagado ${f.moneda(r.pagado)} de un total de ${f.moneda(r.total)}`;
     }
     return null;
+  }
+
+  /** Empresa o agencia: no se le exige segmento ni SELF. */
+  const esEmpresa = (r) => !!r.canal && r.canal.id === 'empresa';
+
+  /** Segmento distinto de «Individual Turístico» (solo si el export trae la columna). */
+  function segmentoMal(r, cfg) {
+    const esperado = ((cfg || CONFIG).REVISION || CONFIG.REVISION).segmento;
+    if (typeof r.segmento !== 'string' || esEmpresa(r) || mismoTexto(r.segmento, esperado)) return null;
+    return r.segmento ? `Segmento «${r.segmento}»: debe ser ${esperado}` : `Sin segmento: poner ${esperado}`;
+  }
+
+  /** «Facturar a» distinto de SELF (solo si el export trae la columna). */
+  function facturarAMal(r, cfg) {
+    const esperado = ((cfg || CONFIG).REVISION || CONFIG.REVISION).facturarA;
+    if (typeof r.facturarA !== 'string' || esEmpresa(r) || f.clave(r.facturarA).startsWith(f.clave(esperado))) return null;
+    return r.facturarA ? `Facturar a «${r.facturarA}»: debe ser ${esperado}` : `«Facturar a» vacío: poner ${esperado}`;
   }
 
   /** 7. Más personas que capacidad × nº de habitaciones. */
@@ -250,6 +269,12 @@
     return out;
   }
 
+  /** También para las que ya están en casa (una reserva de esta noche puede haber hecho check-in). */
+  const REGLAS_DE_REVISION = [
+    ['segmento', segmentoMal],
+    ['facturarA', facturarAMal],
+  ];
+
   const REGLAS_DE_LOTE = [
     ['habRepetida', habitacionRepetida],
     ['mismoHuesped', mismoHuesped],
@@ -273,6 +298,12 @@
     };
     for (const r of reservas) {
       resultado.set(r.loc, []);
+      if (ocupa(r)) {
+        for (const [id, regla] of REGLAS_DE_REVISION) {
+          const t = regla(r, cfg);
+          if (t) anadir(r.loc, id, t);
+        }
+      }
       if (!esActiva(r, cfg)) continue;
       for (const [id, regla] of REGLAS_INDIVIDUALES) {
         const t = regla(r, cfg, ctx);
@@ -302,7 +333,7 @@
   return {
     TIPOS, evaluar, etiquetaPago, categoriaEstado, esActiva, esCancelada, mediana,
     twinUnaPersona, sinHabitacion, habitacionesPendientes, fechasImposibles, pagadoDeMas,
-    sobreocupacion, variasHabitaciones, llegadaPasada,
+    sobreocupacion, variasHabitaciones, llegadaPasada, segmentoMal, facturarAMal,
     habitacionRepetida, mismoHuesped, sustituyeCancelada, precioRaro,
   };
 });

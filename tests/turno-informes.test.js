@@ -148,3 +148,36 @@ test('Listado de Llegadas: formato ancho (hora vacía, ≈ 40 columnas)', () => 
   assert.equal(r.filas[0].tarifa.noRef, true);
   assert.equal(r.fecha, '2026-12-16');
 });
+
+test('Llegadas corto (12 columnas): se reconoce y se completa con el summary', () => {
+  const texto = 'WIL/00900001/900001,01/02/2027,03/02/2027,"EJEMPLO , ANA",2,,101,50.000000,100.0,BARNRSA,,\n'
+    + 'WIL/00900002/900002,01/02/2027,02/02/2027,"MUESTRA , LUIS",1,,,60.000000,60.0,BARSA,,\n';
+  const r = R.leerTexto(texto, 'llegadas.csv');
+  assert.equal(r.id, 'llegadas');
+  assert.equal(r.fecha, '2027-02-01');
+  const [a, b] = r.filas;
+  assert.deepEqual([a.habitacion, a.adultos, a.total, a.tarifa.noRef, a.producto], ['101', 2, 100, true, '']);
+  const canal = { id: 'booking', etiqueta: 'Booking' };
+  const [x, y] = require('../js/informes/llegadas.js').completar(r.filas, [{ loc: a.loc, booker: 'BOOKING.COM', canal, tipoHab: 'Twin' }]);
+  assert.deepEqual([x.producto, x.canal.id], ['TWI', 'booking']);
+  assert.equal(y, b);
+});
+
+test('Summary nuevo: sin «Estancia», una fila por huésped y «Total» vacío', () => {
+  const cab = 'Localizador PMS;Llegada;Salida;Noches;Cliente;Booker;Alojamiento;Pensión;Alojamiento;Ocupación;Total;Fecha de creación;Total pagado;Balance;Estado';
+  const fila = (cliente) => `WIL/00900003/900003;01/02/2027;03/02/2027;2;${cliente};BOOKING.COM;Twin;Sólo Alojamiento;;2 / 0;;20/01/2027;40;60;Reservada`;
+  const r = R.leerTexto([cab, fila(' , '), fila('Ejemplo , Ana')].join('\n'), 'summary.csv');
+  assert.equal(r.filas.length, 1);
+  assert.deepEqual([r.filas[0].titular, r.filas[0].total, r.filas[0].estancia], ['Ejemplo, Ana', 100, 1]);
+});
+
+test('Llegadas configurado (21 columnas): tipo, canal, pago y notas', () => {
+  const fila = ['WIL/00900004/900004', '01/02/2027', '03/02/2027', 'EJEMPLO , ANA', '1', '0', '101', '50', '100', 'BARSA',
+    'TWI', 'BOOKING.COM', '0', '0', '15:00', 'DES', 'G', 'PRE-PAID\nnota en dos líneas', '900001', 'smoking', 'pago directo'];
+  const texto = fila.map((v) => `"${v}"`).join(',');
+  const r = R.leerTexto(texto, 'llegadas.csv');
+  assert.equal(r.id, 'llegadas');
+  const x = r.filas[0];
+  assert.deepEqual([x.producto, x.canal.id, x.habitacion, x.total, x.horaLlegada, x.otaRef, x.pension, x.tipoPago, x.obs],
+    ['TWI', 'booking', '101', 100, '15:00', '900001', 'DES', 'G', 'pago directo']);
+});

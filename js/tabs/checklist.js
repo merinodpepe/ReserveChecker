@@ -8,6 +8,8 @@
   const esc = ui.esc;
   const NOMBRE_INFORME = { summary: 'Summary', salidas: 'Salidas', inhouse: 'In House', llegadas: 'Llegadas', siteminder: 'SiteMinder' };
   const MAX = 5;
+  const MAX_MOVIL = 5; // fichas visibles en móvil antes de «Ver todas»
+  let todasLasFichas = false;
 
   const hab = (r) => (r.habitacion ? `${r.habitacion}` : 'sin hab.');
   const aviso = (nivel, texto) => ({ nivel, texto });
@@ -101,7 +103,10 @@
     const desde = T.dia ? ui.sumarDias(T.dia, -1) : '';
     const recientes = desde ? lista.filter((r) => (r.creacion || '') >= desde) : lista;
     const antiguas = desde ? lista.filter((r) => (r.creacion || '') < desde) : [];
-    return `<ul class="fichas">${recientes.map(item).join('')}</ul>
+    const mas = recientes.length > MAX_MOVIL
+      ? `<button type="button" class="btn btn-secundario fichas-mas" data-act="ver-fichas" aria-expanded="${todasLasFichas}">${todasLasFichas ? 'Ver menos' : `Ver las ${recientes.length} (quedan ${recientes.length - MAX_MOVIL} más)`}</button>` : '';
+    return `<ul class="fichas${todasLasFichas ? '' : ' fichas-cortas'}">${recientes.map(item).join('')}</ul>
+      ${mas}
       ${antiguas.length ? `<details class="fichas-antiguas"><summary>${ui.plural(antiguas.length, 'reserva', 'reservas')} creada${antiguas.length === 1 ? '' : 's'} antes del ${esc(f.fechaCorta(desde))}</summary><ul class="fichas">${antiguas.map(item).join('')}</ul></details>` : ''}`;
   }
 
@@ -157,6 +162,11 @@
   }
 
   function enlazar(T) {
+    document.getElementById('checklist').addEventListener('click', (e) => {
+      if (!e.target.closest('[data-act="ver-fichas"]')) return;
+      todasLasFichas = !todasLasFichas;
+      render(T);
+    });
     document.getElementById('checklist').addEventListener('change', (e) => {
       const c = e.target;
       if (c.dataset.act === 'reserva-revisada') { window.RC.reservasTab.marcarRevisada(c.dataset.loc, c.checked); return; }

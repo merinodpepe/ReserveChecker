@@ -68,6 +68,19 @@
     informativos: ['EnCasa', 'CheckedOut'],
   };
 
+  /**
+   * Comprobación de las reservas que no son de empresa (Booker = Directo u OTA conocida).
+   * facturarA: el texto de «Facturar a» tiene que empezar así.
+   */
+  const REVISION = { segmento: 'Individual Turístico', facturarA: 'SELF' };
+  /** Columnas que hay que mostrar en Ulysses antes de exportar el summary y quitar después. */
+  const COLUMNAS_EXTRA = [
+    { campo: 'segmento', nombre: 'Segmento' },
+    { campo: 'facturarA', nombre: 'Facturar a' },
+    { campo: 'pagado', nombre: 'Total pagado' },
+    { campo: 'balance', nombre: 'Balance' },
+  ];
+
   /** Pensión con desayuno incluido. */
   const PENSION_DESAYUNO = 'Alojamiento y Desayuno';
 
@@ -237,5 +250,7 @@
     PRECIO,
     ESTADOS,
     PENSION_DESAYUNO,
+    REVISION,
+    COLUMNAS_EXTRA,
   };
 });

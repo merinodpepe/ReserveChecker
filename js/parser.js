@@ -20,7 +20,7 @@
     { campo: 'loc', cabecera: 'Localizador PMS' },
     { campo: 'llegada', cabecera: 'Llegada' },
     { campo: 'salida', cabecera: 'Salida' },
-    { campo: 'estancia', cabecera: 'Estancia' },
+    { campo: 'estancia', cabecera: 'Estancia', opcional: true }, // el export nuevo ya no la trae
     { campo: 'nochesHab', cabecera: 'Noches' },
     { campo: 'titular', cabecera: 'Titular', alias: ['Cliente'] },
     { campo: 'booker', cabecera: 'Booker' },
@@ -35,6 +35,9 @@
     { campo: 'periodoTarifa', cabecera: 'Período de tarifa', opcional: true },
     { campo: 'tipo', cabecera: 'Tipo', opcional: true },
     { campo: 'estado', cabecera: 'Estado' },
+    // Se añaden en Ulysses solo para exportar (ver «Qué subir»).
+    { campo: 'segmento', cabecera: 'Segmento', opcional: true },
+    { campo: 'facturarA', cabecera: 'Facturar a', opcional: true },
   ];
 
   class ErrorImportacion extends Error {}
@@ -120,8 +123,14 @@
     const ocup = f.parseOcupacion(get('ocupacion'));
     const habitacion = texto(get('habitacion'));
     const habitaciones = habitacion ? habitacion.split(/[\s,;/+]+/).filter(Boolean) : [];
-    const titularOriginal = celdaVacia(get('titular')) ? '' : String(get('titular'));
-    const total = f.parseImporte(get('total'));
+    // El export nuevo deja « , » cuando el acompañante no tiene nombre.
+    const titularOriginal = /[\p{L}\p{N}]/u.test(String(get('titular') || '')) ? String(get('titular')) : '';
+    const pagado = get('pagado') === undefined ? null : f.parseImporte(get('pagado'));
+    const balance = get('balance') === undefined ? null : f.parseImporte(get('balance'));
+    // Si «Total» viene vacío, el total es lo pagado más lo pendiente.
+    const total = celdaVacia(get('total')) && (pagado !== null || balance !== null)
+      ? Math.round(((pagado || 0) + (balance || 0)) * 100) / 100
+      : f.parseImporte(get('total'));
     const nochesHab = f.entero(get('nochesHab'));
     const pension = texto(get('pension'));
     const r = {
@@ -144,13 +153,16 @@
       ninos: ocup.ninos,
       personas: ocup.adultos + ocup.ninos,
       total,
-      pagado: get('pagado') === undefined ? null : f.parseImporte(get('pagado')),
-      balance: get('balance') === undefined ? null : f.parseImporte(get('balance')),
+      pagado,
+      balance,
       creacion: creacion ? creacion.iso : null,
       creacionHora: creacion ? creacion.hora : '',
       periodoTarifa: texto(get('periodoTarifa')),
       tipo: texto(get('tipo')),
       estado: texto(get('estado')),
+      // null = el export no trae la columna (no se comprueba); '' = viene vacía.
+      segmento: get('segmento') === undefined ? null : texto(get('segmento')),
+      facturarA: get('facturarA') === undefined ? null : texto(get('facturarA')),
       archivo,
       fila: numFila,
     };
@@ -172,6 +184,7 @@
     const indices = mapearCabecera(filas[iCab]);
     const reservas = [];
     const avisos = [];
+    const porLoc = new Map(); // el export nuevo repite la fila por cada huésped
     for (let i = iCab + 1; i < filas.length; i++) {
       const fila = filas[i];
       if (!fila.some((c) => !celdaVacia(c))) continue; // fila vacía
@@ -180,7 +193,9 @@
       const r = crearReserva(get, archivo, i + 1);
       if (!r.loc) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); continue; }
       if (!r.llegada) { avisos.push(`Fila ${i + 1} (${r.loc}): fecha de llegada no válida, se ignora.`); continue; }
-      reservas.push(r);
+      const j = porLoc.get(r.loc);
+      if (j === undefined) { porLoc.set(r.loc, reservas.length); reservas.push(r); }
+      else if (!reservas[j].titularOriginal && r.titularOriginal) reservas[j] = r;
     }
     if (!reservas.length && !avisos.length) {
       avisos.push(`"${archivo}" solo tiene la cabecera, sin reservas.`);

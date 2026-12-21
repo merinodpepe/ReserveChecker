@@ -81,6 +81,8 @@ Prueba sin datos reales con **Cargar datos de ejemplo** (4 reservas ficticias).
 
 `Localizador PMS · Llegada · Salida · Estancia · Noches · Titular · Booker · Alojamiento · Pensión · Alojamiento · Ocupación · Total · Total pagado · Balance · Fecha de creación · Período de tarifa · Tipo · Estado`
 
+Antes de exportar, pasa a Visible **Segmento**, **Facturar a**, **Total pagado** y **Balance** (y quítalas después de subirlo). Con ellas la web avisa de las reservas que no son de empresa y no tienen segmento «Individual Turístico» o «Facturar a» SELF. Sin ellas lee el summary igual, pero no lo comprueba.
+
 Si falta alguna, la web dice cuál.
 
 ## Activar GitHub Pages

@@ -126,8 +126,26 @@
   }
   const compararNombre = (a, b) => a.huesped.localeCompare(b.huesped, 'es', { sensitivity: 'base' }) || (a.loc < b.loc ? -1 : 1);
 
+  /**
+   * Junta los archivos subidos de un mismo informe (en orden de subida): si una referencia sale en
+   * varios, valen solo las filas del último. Así un export actualizado sustituye al anterior.
+   */
+  function combinarPorRef(lotes) {
+    const porRef = new Map();
+    for (const lote of lotes) {
+      const delLote = new Map();
+      for (const r of lote.filas) {
+        const clave = r.ref || `sin-ref|${r.titular}|${r.llegada}`;
+        if (!delLote.has(clave)) delLote.set(clave, []);
+        delLote.get(clave).push(r);
+      }
+      for (const [clave, filas] of delLote) porRef.set(clave, filas);
+    }
+    return Array.from(porRef.values()).flat();
+  }
+
   return {
-    LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
+    combinarPorRef, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
     tokensNombre, claveNombre, parecidoNombre, producto, tarifa, baseFila, compararHabitacion, compararNombre,
   };
 });

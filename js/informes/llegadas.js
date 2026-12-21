@@ -40,8 +40,8 @@
 
   /**
    * Formato recomendado (21 columnas): las 10 del corto (con «Niño» en la 6ª) y después
-   * ProductAccommodationCode, ProfileBookerName, Juniors, Infantes, Hora de llegada, OTALocator,
-   * BoardCode, PaymentTypeCode, ReservationRemark, RoomStayRemark, RoomStayPrivateRemark.
+   * ProductAccommodationCode, ProfileBookerName, Juniors, Infantes, Hora de llegada, BoardCode,
+   * PaymentTypeCode, ReservationRemark, OTALocator, RoomStayRemark, RoomStayPrivateRemark.
    */
   function esConfigurado(fila) {
     return !!fila && fila.length === 21 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[2]);
@@ -55,10 +55,10 @@
     r.informe = ID;
     r.corto = true; // lo que venga vacío se completa con el summary
     r.horaLlegada = c.linea(v[14]);
-    r.otaRef = c.linea(v[15]);
-    r.pension = c.linea(v[16]).toUpperCase();
-    r.tipoPago = c.linea(v[17]).toUpperCase();
-    r.nota1 = c.txt(v[18]);
+    r.pension = c.linea(v[15]).toUpperCase();
+    r.tipoPago = c.linea(v[16]).toUpperCase();
+    r.nota1 = c.txt(v[17]);
+    r.otaRef = c.linea(v[18]);
     r.nota2 = c.txt(v[19]);
     r.obs = c.txt(v[20]);
     r.tarifa = c.tarifa(v[9]);

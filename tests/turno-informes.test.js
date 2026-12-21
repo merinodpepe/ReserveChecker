@@ -173,7 +173,7 @@ test('Summary nuevo: sin «Estancia», una fila por huésped y «Total» vacío'
 
 test('Llegadas configurado (21 columnas): tipo, canal, pago y notas', () => {
   const fila = ['WIL/00900004/900004', '01/02/2027', '03/02/2027', 'EJEMPLO , ANA', '1', '0', '101', '50', '100', 'BARSA',
-    'TWI', 'BOOKING.COM', '0', '0', '15:00', '900001', 'DES', 'G', 'PRE-PAID', 'smoking', 'pago directo'];
+    'TWI', 'BOOKING.COM', '0', '0', '15:00', 'DES', 'G', 'PRE-PAID\nnota en dos líneas', '900001', 'smoking', 'pago directo'];
   const texto = fila.map((v) => `"${v}"`).join(',');
   const r = R.leerTexto(texto, 'llegadas.csv');
   assert.equal(r.id, 'llegadas');

@@ -179,6 +179,7 @@
 
   /** Columnas del summary que se ponen solo para exportar: cuáles faltan, o recordar quitarlas. */
   let columnasQuitadas = false;
+  let llegadasRestauradas = false;
   function renderColumnas() {
     const el = $('#aviso-columnas');
     const reservas = T.reservas();
@@ -192,6 +193,10 @@
     } else if (reservas.length && anadidas && !columnasQuitadas) {
       html = `<p>Summary subido. <strong>Ahora quita en Ulysses</strong> las columnas ${nombres(config.COLUMNAS_EXTRA)}.</p>
         <button type="button" class="btn btn-secundario btn-mini" data-act="columnas-quitadas">Ya las he quitado</button>`;
+    }
+    if (T.informes.llegadas.size && !llegadasRestauradas) {
+      html += `<p>Llegadas subidas. <strong>Si estás en Marta</strong>, quita también los cambios hechos en arrivals.</p>
+        <button type="button" class="btn btn-secundario btn-mini" data-act="llegadas-restauradas">Ya está</button>`;
     }
     el.innerHTML = html;
     el.hidden = !html;
@@ -262,7 +267,7 @@
         RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
         break;
       }
-      case 'llegadas': T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf)); break;
+      case 'llegadas': llegadasRestauradas = false; T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf)); break;
       case 'salidas': T.informes.salidas = Object.assign({ orden }, inf); break;
       case 'inhouse': T.informes.inhouse = Object.assign({ orden }, inf); break;
       case 'servicios': T.informes.servicios = Object.assign({ orden }, inf); break;
@@ -347,6 +352,7 @@
     T.diaManual = false;
     T.diaInHouse = null;
     columnasQuitadas = false;
+    llegadasRestauradas = false;
     RC.reservasTab.borrar();
     $('#mensajes-globales').innerHTML = '';
     $('#input-archivos').value = '';
@@ -496,6 +502,7 @@
         case 'copiar': ui.copiar(b.dataset.texto); break;
         case 'imprimir': ui.imprimir(b.dataset.variante); break;
         case 'columnas-quitadas': columnasQuitadas = true; renderColumnas(); break;
+        case 'llegadas-restauradas': llegadasRestauradas = true; renderColumnas(); break;
         case 'cerrar-aviso': avisosCerrados.add(b.dataset.clave); comprobarAvisos(); break;
         default:
       }

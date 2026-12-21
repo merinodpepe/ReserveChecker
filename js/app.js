@@ -95,10 +95,10 @@
     const d = (n) => f.fechaCorta(sumarDias(h, n));
     const cab = parser.COLUMNAS.map((c) => c.cabecera).join('\t');
     const filas = [
-      ['WIL/00900001', d(1), d(2), 1, 1, 'EJEMPLO , ANA', 'SELF (DIRECTOS)', 'Twin', 'Sólo Alojamiento', '102', '1 / 0', '95.00', '95.00', '0.00', `${d(-1)} 22:15`, '', '', 'Reservada'],
-      ['WIL/00900002', d(1), d(4), 1, 3, 'prueba garcía , luis', 'BOOKING.COM', 'Doble con Balcón', 'Alojamiento y Desayuno', '', '2 / 0', '412.50', '0.00', '412.50', `${d(-1)} 23:40`, '', '', 'Reservada'],
-      ['WIL/00900003', d(3), d(5), 1, 2, 'Muestra , Carla', 'SELF (DIRECTOS)', 'Doble', 'Sólo Alojamiento', '', '2 / 1', '1,180.00', '500.00', '680.00', `${d(0)} 00:20`, '', '', 'Reservada'],
-      ['WIL/00900004', d(33), d(36), 2, 6, 'Ficticia SL , Grupo', 'EXPEDIA TRAVEL', 'King', 'Sólo Alojamiento', '301', '4 / 0', '2,073.12', '0.00', '2,073.12', `${d(0)} 01:05`, '', '', 'Reservada'],
+      ['WIL/00900001', d(1), d(2), 1, 1, 'EJEMPLO , ANA', 'SELF (DIRECTOS)', 'Twin', 'Sólo Alojamiento', '102', '1 / 0', '95.00', '95.00', '0.00', `${d(-1)} 22:15`, '', '', 'Reservada', 'Individual Turistico', 'SELF (DIRECTOS)'],
+      ['WIL/00900002', d(1), d(4), 1, 3, 'prueba garcía , luis', 'BOOKING.COM', 'Doble con Balcón', 'Alojamiento y Desayuno', '', '2 / 0', '412.50', '0.00', '412.50', `${d(-1)} 23:40`, '', '', 'Reservada', 'Empresa', 'SELF (DIRECTOS)'],
+      ['WIL/00900003', d(3), d(5), 1, 2, 'Muestra , Carla', 'SELF (DIRECTOS)', 'Doble', 'Sólo Alojamiento', '', '2 / 1', '1,180.00', '500.00', '680.00', `${d(0)} 00:20`, '', '', 'Reservada', 'Individual Turistico', ''],
+      ['WIL/00900004', d(33), d(36), 2, 6, 'Ficticia SL , Grupo', 'EXPEDIA TRAVEL', 'King', 'Sólo Alojamiento', '301', '4 / 0', '2,073.12', '0.00', '2,073.12', `${d(0)} 01:05`, '', '', 'Reservada', 'Individual Turistico', 'SELF (DIRECTOS)'],
     ];
     const tsv = [cab].concat(filas.map((f2) => f2.join('\t'))).join('\n');
     const lote = parser.parseTexto(tsv, 'ejemplo (ficticio).tsv');
@@ -261,6 +261,8 @@
       ['Pensión', esc(r.pension || '—')],
       ['Tarifa', esc(r.periodoTarifa || '—')],
       ['Booker', esc(r.booker || '—')],
+      ...(r.segmento === null ? [] : [['Segmento', esc(r.segmento || '—')]]),
+      ...(r.facturarA === null ? [] : [['Facturar a', esc(r.facturarA || '—')]]),
       ['Ref. del canal (SiteMinder)', itemCruce(r) ? esc(`${itemCruce(r).e.canalSM} · ${itemCruce(r).ref}`) : '—'],
       ['Titular (PMS)', esc(r.titularOriginal || '—')],
       ['Archivo', esc(r.archivo)],

@@ -35,6 +35,9 @@
     { campo: 'periodoTarifa', cabecera: 'Período de tarifa', opcional: true },
     { campo: 'tipo', cabecera: 'Tipo', opcional: true },
     { campo: 'estado', cabecera: 'Estado' },
+    // Se añaden en Ulysses solo para exportar (ver «Qué subir»).
+    { campo: 'segmento', cabecera: 'Segmento', opcional: true },
+    { campo: 'facturarA', cabecera: 'Facturar a', opcional: true },
   ];
 
   class ErrorImportacion extends Error {}
@@ -157,6 +160,9 @@
       periodoTarifa: texto(get('periodoTarifa')),
       tipo: texto(get('tipo')),
       estado: texto(get('estado')),
+      // null = el export no trae la columna (no se comprueba); '' = viene vacía.
+      segmento: get('segmento') === undefined ? null : texto(get('segmento')),
+      facturarA: get('facturarA') === undefined ? null : texto(get('facturarA')),
       archivo,
       fila: numFila,
     };

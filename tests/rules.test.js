@@ -132,3 +132,30 @@ test('todas las alertas tienen id, nivel, prioridad y texto', () => {
     }
   }
 });
+
+// Datos inventados.
+function revisar(filas, extra = ['Segmento', 'Facturar a']) {
+  const cab = ['Localizador PMS', 'Llegada', 'Salida', 'Noches', 'Cliente', 'Booker', 'Alojamiento', 'Pensión', 'Alojamiento',
+    'Ocupación', 'Total', 'Fecha de creación', 'Estado'].concat(extra);
+  const datos = filas.map(([booker, estado, ...col], i) => [`WIL/0090010${i}`, '01/02/2027', '02/02/2027', '1', 'Prueba , Ana', booker,
+    'Doble', '', '101', '1 / 0', '10', '31/01/2027 23:00', estado].concat(col));
+  const r = p.parseTexto([cab].concat(datos).map((x) => x.join('\t')).join('\n'), 'x.tsv').reservas;
+  const al = R.evaluar(r, { hoy: '2027-02-01' });
+  return r.sort((a, b) => a.loc.localeCompare(b.loc))
+    .map((x) => al.get(x.loc).map((a) => a.id).filter((id) => id === 'segmento' || id === 'facturarA'));
+}
+
+test('segmento y SELF: avisa salvo en empresas y canceladas', () => {
+  assert.deepEqual(revisar([
+    ['SELF (DIRECTOS)', 'Reservada', 'Individual Turistico', 'SELF (DIRECTOS)'],
+    ['BOOKING.COM', 'Reservada', '', 'BOOKING.COM'],
+    ['SELF (DIRECTOS)', 'EnCasa', 'Uso Casa', 'SELF (DIRECTOS)'],
+    ['Empresa Inventada SL', 'Reservada', 'Empresa', 'Empresa Inventada SL'],
+    ['SELF (DIRECTOS)', 'Cancelada', '', ''],
+    ['SELF (DIRECTOS)', 'Reservada', 'Individual Turístico', ''],
+  ]), [[], ['segmento', 'facturarA'], ['segmento'], [], [], ['facturarA']]);
+});
+
+test('segmento y SELF: sin las columnas no se comprueba', () => {
+  assert.deepEqual(revisar([['SELF (DIRECTOS)', 'Reservada']], []), [[]]);
+});

@@ -11,36 +11,36 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a73c8'/%3E%3Cpath d='M20.5 7.5a9 9 0 1 0 4 12.6 7 7 0 0 1-4-12.6z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="stylesheet" href="css/turno.css">
-  <script src="vendor/xlsx.full.min.js?v=20261221c" defer></script>
-  <script src="js/config.js?v=20261221c" defer></script>
-  <script src="js/format.js?v=20261221c" defer></script>
-  <script src="js/parser.js?v=20261221c" defer></script>
-  <script src="js/rules.js?v=20261221c" defer></script>
-  <script src="js/informes/comun.js?v=20261221c" defer></script>
-  <script src="js/informes/llegadas.js?v=20261221c" defer></script>
-  <script src="js/informes/salidas.js?v=20261221c" defer></script>
-  <script src="js/informes/inhouse.js?v=20261221c" defer></script>
-  <script src="js/informes/siteminder.js?v=20261221c" defer></script>
-  <script src="js/informes/siteminder-habitaciones.js?v=20261221c" defer></script>
-  <script src="js/informes/registro.js?v=20261221c" defer></script>
-  <script src="js/reglas/pagos.js?v=20261221c" defer></script>
-  <script src="js/reglas/salidas.js?v=20261221c" defer></script>
-  <script src="js/reglas/roomrack.js?v=20261221c" defer></script>
-  <script src="js/reglas/llegadas.js?v=20261221c" defer></script>
-  <script src="js/reglas/cruce.js?v=20261221c" defer></script>
-  <script src="js/reglas/nota.js?v=20261221c" defer></script>
-  <script src="js/checklist-datos.js?v=20261221c" defer></script>
-  <script src="js/ejemplo-datos.js?v=20261221c" defer></script>
-  <script src="js/ui.js?v=20261221c" defer></script>
-  <script src="js/app.js?v=20261221c" defer></script>
-  <script src="js/tabs/checklist.js?v=20261221c" defer></script>
-  <script src="js/tabs/salidas.js?v=20261221c" defer></script>
-  <script src="js/tabs/roomrack.js?v=20261221c" defer></script>
-  <script src="js/tabs/llegadas.js?v=20261221c" defer></script>
-  <script src="js/tabs/mossos.js?v=20261221c" defer></script>
-  <script src="js/tabs/cruce.js?v=20261221c" defer></script>
-  <script src="js/tabs/nota.js?v=20261221c" defer></script>
-  <script src="js/main.js?v=20261221c" defer></script>
+  <script src="vendor/xlsx.full.min.js?v=20261222a" defer></script>
+  <script src="js/config.js?v=20261222a" defer></script>
+  <script src="js/format.js?v=20261222a" defer></script>
+  <script src="js/parser.js?v=20261222a" defer></script>
+  <script src="js/rules.js?v=20261222a" defer></script>
+  <script src="js/informes/comun.js?v=20261222a" defer></script>
+  <script src="js/informes/llegadas.js?v=20261222a" defer></script>
+  <script src="js/informes/salidas.js?v=20261222a" defer></script>
+  <script src="js/informes/inhouse.js?v=20261222a" defer></script>
+  <script src="js/informes/siteminder.js?v=20261222a" defer></script>
+  <script src="js/informes/siteminder-habitaciones.js?v=20261222a" defer></script>
+  <script src="js/informes/registro.js?v=20261222a" defer></script>
+  <script src="js/reglas/pagos.js?v=20261222a" defer></script>
+  <script src="js/reglas/salidas.js?v=20261222a" defer></script>
+  <script src="js/reglas/roomrack.js?v=20261222a" defer></script>
+  <script src="js/reglas/llegadas.js?v=20261222a" defer></script>
+  <script src="js/reglas/cruce.js?v=20261222a" defer></script>
+  <script src="js/reglas/nota.js?v=20261222a" defer></script>
+  <script src="js/checklist-datos.js?v=20261222a" defer></script>
+  <script src="js/ejemplo-datos.js?v=20261222a" defer></script>
+  <script src="js/ui.js?v=20261222a" defer></script>
+  <script src="js/app.js?v=20261222a" defer></script>
+  <script src="js/tabs/checklist.js?v=20261222a" defer></script>
+  <script src="js/tabs/salidas.js?v=20261222a" defer></script>
+  <script src="js/tabs/roomrack.js?v=20261222a" defer></script>
+  <script src="js/tabs/llegadas.js?v=20261222a" defer></script>
+  <script src="js/tabs/mossos.js?v=20261222a" defer></script>
+  <script src="js/tabs/cruce.js?v=20261222a" defer></script>
+  <script src="js/tabs/nota.js?v=20261222a" defer></script>
+  <script src="js/main.js?v=20261222a" defer></script>
 </head>
 <body>
   <a class="saltar" href="#main">Saltar al contenido</a>
@@ -84,6 +84,7 @@
       <button type="button" class="btn btn-secundario btn-pequeno" id="btn-ejemplo-turno">Probar con datos ficticios</button>
     </div>
   </section>
+  <div id="aviso-columnas" class="aviso-columnas" role="status" hidden></div>
   <div id="mensajes-globales" class="mensajes" role="status" aria-live="polite"></div>
 
   <main id="main">
@@ -97,7 +98,9 @@
       <details class="que-subir" open>
         <summary>Qué subir (con un nombre de archivo de ejemplo)</summary>
         <ul>
-          <li><b>Summary de reservas</b> <code>summary_20261221.xlsx</code></li>
+          <li><b>Summary de reservas</b> <code>summary_20261221.xlsx</code><br>
+            <strong>Antes de exportar</strong>, en Ulysses → Configuración de columna, pasa a Visible: <b>Segmento</b>, <b>Facturar a</b>, <b>Total pagado</b> y <b>Balance</b>.
+            <strong>Cuando ya esté subido</strong>, quítalas.</li>
           <li><b>Llegadas</b> <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code></li>
           <li><b>Salidas</b> <code>Listado de Salidas - Wilson Barcelona - 21122026.csv</code></li>
           <li><b>Huéspedes Alojados</b> <code>Listado de Huespedes Alojados - Wilson Barcelona - 21122026.csv</code></li>
@@ -123,7 +126,7 @@
           <p>o pulsa para elegir archivos <strong>.tsv</strong>, <strong>.csv</strong> o <strong>.xlsx</strong> (puedes elegir varios)</p>
         </div>
         <ol class="pasos" id="vacio-pasos">
-          <li>En el PMS: <em>Reservas → Lista</em>, filtra por fecha de creación (ayer → hoy) y exporta (ej. <code>summary_20261221.xlsx</code>).</li>
+          <li>En el PMS: <em>Reservas → Lista</em>, filtra por fecha de creación (ayer → hoy) añade las columnas <b>Segmento</b>, <b>Facturar a</b>, <b>Total pagado</b> y <b>Balance</b> y exporta (ej. <code>summary_20261221.xlsx</code>). Cuando ya esté subido, quítalas.</li>
           <li>Arrastra el archivo aquí. Puedes añadir más archivos después; si un localizador se repite, gana el último.</li>
           <li>Empieza por el panel <em>Acciones pendientes</em> y marca cada reserva como <em>Revisada</em>.</li>
         </ol>

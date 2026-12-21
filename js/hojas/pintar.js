@@ -1,0 +1,185 @@
+/*
+ * Turno de noche · Hojas para imprimir: dibujo «estilo Paint».
+ * Se imita lo que se hacía a mano: una captura pequeña de la tabla de Ulysses (Arial 13 px), estirada sin
+ * suavizar hasta llenar un A4 a 300 ppp, con el título pegado encima. El estirado se calcula según las filas.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const api = factory();
+  if (isNode) module.exports = api;
+  else (root.RC = root.RC || {}).pintar = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  const A4 = { horizontal: { w: 3508, h: 2480 }, vertical: { w: 2480, h: 3508 } };
+
+  // Captura, en píxeles de pantalla.
+  const LETRA = 13;
+  const ALTO_FILA = 22;
+  const ALTO_FILA_MAX = 28; // si sobra hoja, las filas se separan hasta aquí
+  const ALTO_CAB = 28;
+  const ALTO_PIE = 32;
+  const AIRE = 16; // separación mínima entre columnas
+  const MARGEN = 6;
+  const FUENTE = 'Arial, "Liberation Sans", Helvetica, sans-serif';
+  // Britannic Bold viene con Office (es la de las plantillas); si el ordenador no la tiene, Poller One (fonts/).
+  const FUENTE_TITULO = '"Britannic Bold", "Poller One", "Arial Black", sans-serif';
+
+  // Estirado, en píxeles de la hoja por píxel de captura.
+  const DEFORMACION = 1.62; // cuánto más alto que ancho, como máximo
+  const DEFORMACION_MIN = 1.08; // nunca letra aplastada
+  const FILA_MINIMA = 48; // alto de fila en la hoja (≈ 4 mm); por debajo se pasa a otra página
+
+  /** Alto reservado al título: en horizontal encoge un poco cuando hay muchas filas. */
+  function altoTitulo(orientacion, lineas, numFilas) {
+    if (lineas > 1) return 640;
+    if (orientacion === 'vertical') return 400;
+    return numFilas > 15 ? 450 : 540;
+  }
+
+  /**
+   * Reparte filas en páginas y calcula el estirado.
+   * minimos = ancho justo de cada columna según su texto; anchos = los de la captura de Ulysses.
+   */
+  function disposicion({ orientacion, lineasTitulo, numFilas, anchos, minimos }) {
+    const { w, h } = A4[orientacion];
+    const arriba = altoTitulo(orientacion, lineasTitulo, numFilas);
+    const libre = h - arriba - 40;
+    const altoCaptura = (n, fila) => ALTO_CAB + n * fila + ALTO_PIE;
+    const porPagina = Math.floor((libre * ALTO_FILA / FILA_MINIMA - ALTO_CAB - ALTO_PIE) / ALTO_FILA);
+    const paginas = Math.max(1, Math.ceil(numFilas / porPagina));
+    const filasPagina = Math.ceil(numFilas / paginas);
+    const ideal = libre / altoCaptura(filasPagina, ALTO_FILA);
+
+    // Con pocas filas se quita aire entre columnas para que la letra salga más grande; con muchas, se deja.
+    const justo = minimos.reduce((a, b) => a + b, 0) + 2 * MARGEN;
+    const amplios = anchos.map((a, i) => Math.max(a, minimos[i]));
+    const amplio = amplios.reduce((a, b) => a + b, 0) + 2 * MARGEN;
+    const ancho = Math.max(Math.min(amplio, Math.max(justo, w * DEFORMACION / ideal)), w * DEFORMACION_MIN / ideal);
+    const t = amplio > justo ? Math.min(1, (ancho - justo) / (amplio - justo)) : 1;
+    const base = minimos.map((m, i) => m + (amplios[i] - m) * t);
+    const estira = (ancho - 2 * MARGEN) / base.reduce((a, b) => a + b, 0);
+    const columnas = base.map((a) => a * estira);
+    const sx = w / ancho;
+    const sy = Math.min(ideal, sx * DEFORMACION);
+    const fila = Math.min(ALTO_FILA_MAX, Math.max(ALTO_FILA, Math.floor((libre / sy - ALTO_CAB - ALTO_PIE) / filasPagina)));
+    return { w, h, arriba, paginas, filasPagina, columnas, ancho: Math.round(ancho), alto: altoCaptura(filasPagina, fila), fila, sx, sy };
+  }
+
+  // ---------------------------------------------------------------- dibujo (navegador)
+  function lienzo(w, h) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(w);
+    cv.height = Math.ceil(h);
+    const g = cv.getContext('2d', { alpha: false }); // opaco: la letra sale con ClearType, como en una captura
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, cv.width, cv.height);
+    g.fillStyle = '#000';
+    g.textBaseline = 'alphabetic';
+    return { cv, g };
+  }
+  const normal = `${LETRA}px ${FUENTE}`;
+  const negrita = `bold ${LETRA}px ${FUENTE}`;
+
+  function medir(hoja) {
+    const { g } = lienzo(4, 4);
+    const ancho = (texto, fuente) => { g.font = fuente; return g.measureText(String(texto)).width; };
+    return hoja.columnas.map((c, i) => {
+      const datos = Math.max(0, ...hoja.filas.map((r) => ancho(r[c.k], normal)), ancho(hoja.totales[c.k] === undefined ? '' : hoja.totales[c.k], negrita));
+      const cab = ancho(c.cab, negrita);
+      const sangria = i === 0 && hoja.flecha ? 24 : 0;
+      return { datos, cab, minimo: Math.ceil(Math.max(datos + sangria, cab) + AIRE) };
+    });
+  }
+
+  /** La «captura» de Ulysses con las filas de una página. */
+  function captura(hoja, d, medidas, filas, ultima) {
+    const { cv, g } = lienzo(d.ancho, d.alto);
+    const linea = (y, alto, color) => { g.fillStyle = color; g.fillRect(MARGEN - 2, y, d.ancho - MARGEN, alto); g.fillStyle = '#000'; };
+    let x = MARGEN;
+    const xs = d.columnas.map((a) => { const x0 = x; x += a; return { izq: Math.round(x0), der: Math.round(x0 + a - AIRE) }; });
+    // Dos veces en el mismo sitio: los bordes suavizados quedan más oscuros y se lee mejor en papel.
+    const marcar = (texto, px, py) => { g.fillText(String(texto), px, py); g.fillText(String(texto), px, py); };
+    const escribir = (texto, i, y, fuente) => {
+      if (texto === undefined || texto === '') return;
+      g.font = fuente;
+      const c = hoja.columnas[i];
+      const sangria = i === 0 && hoja.flecha ? 24 : 0;
+      marcar(texto, c.der ? Math.round(xs[i].der - g.measureText(String(texto)).width) : xs[i].izq + sangria, y);
+    };
+    hoja.columnas.forEach((c, i) => {
+      g.font = negrita;
+      marcar(c.cab, c.der ? Math.round(xs[i].der - Math.max(medidas[i].datos, medidas[i].cab)) : xs[i].izq + 1, 18);
+    });
+    linea(ALTO_CAB - 2, 2, '#d5dbe0');
+    const medio = Math.floor(d.fila / 2) - 1;
+    filas.forEach((r, n) => {
+      const y = ALTO_CAB + n * d.fila;
+      hoja.columnas.forEach((c, i) => escribir(r[c.k], i, y + medio + 5, normal));
+      if (hoja.flecha) {
+        g.strokeStyle = '#444';
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(MARGEN + 3, y + medio - 3.5); g.lineTo(MARGEN + 7, y + medio + 0.5); g.lineTo(MARGEN + 3, y + medio + 4.5);
+        g.stroke();
+      }
+      if (n < filas.length - 1) linea(y + d.fila - 1, 1, '#dbe1e5');
+    });
+    if (ultima) {
+      const y = ALTO_CAB + filas.length * d.fila + 5;
+      linea(y, 2, '#d5dbe0');
+      hoja.columnas.forEach((c, i) => escribir(hoja.totales[c.k], i, y + 18, negrita));
+    }
+    return cv;
+  }
+
+  /** Título escrito a su tamaño y estirado hasta el ancho de la hoja. */
+  function titulo(g, texto, w, base, altoLetra, anchoMax) {
+    const CUERPO = 130;
+    const t = lienzo(CUERPO * texto.length, CUERPO * 1.7);
+    t.g.font = `${CUERPO}px ${FUENTE_TITULO}`;
+    const m = t.g.measureText(texto);
+    const mayuscula = t.g.measureText('S').actualBoundingBoxAscent;
+    const izq = Math.ceil(m.actualBoundingBoxLeft) + 2;
+    const pie = Math.round(CUERPO * 1.25);
+    t.g.fillText(texto, izq, pie);
+    const ancho = izq + Math.ceil(m.actualBoundingBoxRight) + 2;
+    const ey = altoLetra / mayuscula;
+    const ex = Math.min(anchoMax / ancho, ey * 1.05); // nunca más ancho de lo natural
+    g.imageSmoothingEnabled = true;
+    g.globalCompositeOperation = 'darken'; // pegado con fondo transparente
+    g.drawImage(t.cv, 0, 0, ancho, t.cv.height, Math.round((w - ancho * ex) / 2), Math.round(base - pie * ey), Math.round(ancho * ex), Math.round(t.cv.height * ey));
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  /** Hoja → lista de canvas A4 (uno por página). */
+  function pintar(hoja) {
+    const medidas = medir(hoja);
+    const d = disposicion({
+      orientacion: hoja.orientacion, lineasTitulo: hoja.titulo.length, numFilas: hoja.filas.length,
+      anchos: hoja.columnas.map((c) => c.ancho), minimos: medidas.map((m) => m.minimo),
+    });
+    const paginas = [];
+    for (let p = 0; p < d.paginas; p++) {
+      const { cv, g } = lienzo(d.w, d.h);
+      const filas = hoja.filas.slice(p * d.filasPagina, (p + 1) * d.filasPagina);
+      const cap = captura(hoja, d, medidas, filas, p === d.paginas - 1);
+      g.imageSmoothingEnabled = false; // píxeles gordos, como al estirar en Paint
+      g.drawImage(cap, 0, d.arriba, d.w, Math.round(cap.height * d.sy));
+      const sufijo = d.paginas > 1 ? ` (${p + 1}/${d.paginas})` : '';
+      if (hoja.titulo.length > 1) {
+        titulo(g, hoja.titulo[0], d.w, 235, 170, d.w * 0.56);
+        titulo(g, hoja.titulo[1] + sufijo, d.w, 515, 170, d.w * 0.76);
+      } else if (hoja.orientacion === 'horizontal') titulo(g, hoja.titulo[0] + sufijo, d.w, d.arriba * 0.76, d.arriba * 0.54, d.w * 0.93);
+      else titulo(g, hoja.titulo[0] + sufijo, d.w, 290, 190, d.w * 0.82);
+      paginas.push(cv);
+    }
+    return paginas;
+  }
+
+  /** Espera a la letra del título antes de pintar. */
+  async function cargarFuentes() {
+    try { await document.fonts.load('130px "Poller One"', 'Service áé 0123456789/-'); } catch (e) { /* se usa la siguiente */ }
+  }
+
+  return { A4, FILA_MINIMA, ALTO_FILA, disposicion, pintar, cargarFuentes };
+});

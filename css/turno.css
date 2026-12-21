@@ -376,3 +376,27 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
   .rack-mas[aria-expanded="false"] + .rack-enlaces { display: none; }
   .rack-enlaces { flex-basis: 100%; gap: .6rem 1rem; }
 }
+
+/* ---------------------------------------------------------------- hojas para imprimir */
+@font-face { font-family: "Poller One"; src: url("../fonts/poller-one.woff2") format("woff2"); font-display: block; }
+.hojas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; align-items: start; }
+.hoja { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: .8rem; box-shadow: var(--sombra); }
+.hoja-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .6rem; }
+.hoja-cab h3 { margin: 0; }
+.hoja-cab .cuenta { margin-right: auto; }
+.hoja-falta { color: var(--texto-2); }
+.hoja-paginas { display: grid; gap: .6rem; justify-items: center; }
+.hoja-pagina { display: block; max-width: 100%; height: auto; border: 1px solid var(--borde); background: #fff; }
+.hoja-vertical { width: 70%; }
+.hoja-horizontal { width: 100%; }
+@page hoja-vertical { size: A4 portrait; margin: 5mm; }
+@page hoja-horizontal { size: A4 landscape; margin: 5mm; }
+@media print {
+  #tab-imprimir .tab-cab, .hoja-cab, .hoja .mensaje, .hoja-vacia, .hoja-fuera { display: none !important; }
+  .hojas, .hoja, .hoja-paginas { display: block; border: 0; padding: 0; margin: 0; box-shadow: none; border-radius: 0; background: none; }
+  .hoja-pagina { border: 0; max-width: none; margin: 0 auto; break-inside: avoid; }
+  .hoja-vertical { page: hoja-vertical; width: 199mm; height: 281.5mm; }
+  .hoja-horizontal { page: hoja-horizontal; width: 281.5mm; height: 199mm; }
+  .hoja-pagina + .hoja-pagina { break-before: page; }
+  body[data-imprimir="hojas"] .saltar, body[data-imprimir="hojas"] noscript, body[data-imprimir="hojas"] .aviso-columnas { display: none !important; }
+}

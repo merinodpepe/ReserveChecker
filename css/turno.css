@@ -229,6 +229,10 @@ textarea, select { font: inherit; color: inherit; }
 body:not(.sin-informes) .dropzone-global { padding: .7rem 1rem; }
 body:not(.sin-informes) .dropzone-global .dropzone-icono, body:not(.sin-informes) .dropzone-global p { display: none; }
 body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
+.que-subir { margin: 0 0 1rem; color: var(--texto-2); }
+.que-subir summary { cursor: pointer; font-weight: 600; }
+.que-subir li { margin: .2rem 0; }
+.que-subir code { overflow-wrap: anywhere; }
 .checklist-cab { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; justify-content: space-between; }
 .checklist-cab h2 { margin: 0; }
 .proximo-aviso { color: var(--texto-2); margin: .5rem 0; font-weight: 600; }

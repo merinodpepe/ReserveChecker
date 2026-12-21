@@ -50,7 +50,8 @@
 
   // ---------------------------------------------------------------- cálculo
   function todasLlegadas() {
-    return Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
+    const filas = Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
+    return RC.informes.llegadas.completar(filas, T.reservas());
   }
   function siteminderCombinado() {
     const mapa = new Map();

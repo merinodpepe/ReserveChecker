@@ -5,13 +5,15 @@
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
-  const deps = isNode ? { comun: require('./comun.js') } : root.RC;
+  const deps = isNode ? { comun: require('./comun.js'), format: require('../format.js'), config: require('../config.js') } : root.RC;
   const api = factory(deps);
   if (isNode) module.exports = api;
   else ((root.RC = root.RC || {}).informes = root.RC.informes || {}).llegadas = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
   'use strict';
   const c = deps.comun;
+  const f = deps.format;
+  const config = deps.config;
 
   const ID = 'llegadas';
   const NOMBRE = 'Listado de Llegadas';
@@ -20,12 +22,54 @@
   function detectar(matriz) {
     const fila = (matriz || []).find((r) => r && r.some((v) => String(v).trim() !== ''));
     if (!fila || !c.esLoc(fila[0])) return false;
-    return (fila.length >= 14 && fila.length <= 20 && c.esFecha(fila[2]) && c.esFecha(fila[3])) || esNuevo(fila);
+    return (fila.length >= 14 && fila.length <= 20 && c.esFecha(fila[2]) && c.esFecha(fila[3])) || esNuevo(fila) || esCorto(fila);
   }
 
   /** Formato ancho de Ulysses: loc, llegada, hora (vacía), salida, noches, huésped… (≈ 40 columnas). */
   function esNuevo(fila) {
     return !!fila && fila.length >= 25 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[3]);
+  }
+
+  /**
+   * Formato corto (12 columnas): loc, llegada, salida, huésped, adultos, niños (vacío), habitación,
+   * precio/noche, total, tarifa. No trae tipo de habitación ni canal (ver completar).
+   */
+  function esCorto(fila) {
+    return !!fila && fila.length >= 10 && fila.length <= 13 && c.esLoc(fila[0]) && c.esFecha(fila[1]) && c.esFecha(fila[2]);
+  }
+
+  function filaCorta(v, i, archivo) {
+    const r = c.baseFila({ loc: v[0], huesped: v[3], llegada: v[1], salida: v[2], habitacion: v[6], adultos: v[4], ninos: v[5], total: v[8] });
+    r.informe = ID;
+    r.corto = true;
+    r.horaLlegada = '';
+    r.grupo = '';
+    r.tarifa = c.tarifa(v[9]);
+    r.oferta = '';
+    r.promo = '';
+    r.archivo = archivo;
+    r.fila = i + 1;
+    return r;
+  }
+
+  /** Rellena tipo de habitación y canal del formato corto con el summary de reservas (devuelve copias). */
+  function completar(filas, summary) {
+    const porLoc = new Map();
+    const porBase = new Map();
+    for (const s of summary || []) {
+      porLoc.set(s.loc, s);
+      porBase.set(c.partirLoc(s.loc).locBase, s);
+    }
+    const codigo = (nombre) => Object.keys(config.PRODUCTOS).find((k) => f.clave(config.PRODUCTOS[k]) === f.clave(nombre)) || nombre;
+    return (filas || []).map((r) => {
+      if (!r.corto) return r;
+      const linea = porLoc.get(r.loc);
+      const reserva = linea || porBase.get(r.locBase);
+      if (!reserva) return r;
+      const extra = { booker: reserva.booker, canal: reserva.canal };
+      if (linea && linea.tipoHab) Object.assign(extra, { producto: codigo(linea.tipoHab), productoNombre: linea.tipoHab });
+      return Object.assign({}, r, extra);
+    });
   }
 
   function filaNueva(v, i, archivo) {
@@ -58,6 +102,7 @@
       if (!v || !v.some((x) => String(x).trim() !== '')) return;
       if (!c.esLoc(v[0])) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); return; }
       if (esNuevo(v)) { filas.push(filaNueva(v, i, archivo)); return; }
+      if (esCorto(v)) { filas.push(filaCorta(v, i, archivo)); return; }
       const r = c.baseFila({
         loc: v[0], huesped: v[1], llegada: v[2], salida: v[3], habitacion: v[5], cantidad: v[6], producto: v[7],
         adultos: v[8], juniors: v[9], ninos: v[10], infantes: 0, booker: v[11], total: v[13],
@@ -76,5 +121,5 @@
     return { filas, avisos, fecha };
   }
 
-  return { ID, NOMBRE, detectar, leer };
+  return { ID, NOMBRE, detectar, leer, completar };
 });

@@ -35,7 +35,7 @@
     const cont = document.getElementById('tab-salidas');
     const lote = T.informes.salidas;
     if (!lote) {
-      cont.innerHTML = ui.vacio('Salidas', 'Sube el <b>Listado de Salidas</b> (Ulysses → Informes → favoritos → Salidas → exportar CSV). Antes del cierre la fecha es <b>tomorrow</b>; después, <b>today</b>.');
+      cont.innerHTML = ui.vacio('Salidas', 'Sube el <b>Listado de Salidas</b> (Ulysses → Informes → favoritos → Salidas → exportar CSV; ej. <code>Listado de Salidas - Wilson Barcelona - 21122026.csv</code>). Antes del cierre la fecha es <b>tomorrow</b>; después, <b>today</b>.');
       return;
     }
     const an = T.calc.salidas;

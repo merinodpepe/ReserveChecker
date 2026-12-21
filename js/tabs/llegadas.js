@@ -41,7 +41,7 @@
 
   function renderComparacion(T) {
     if (!T.informes.siteminder.length) {
-      return ui.vacio('Comparación SiteMinder ↔ Ulysses', 'Sube el <b>informe de reservas de SiteMinder</b> (llegada mañana–mañana, exportar CSV) y el <b>Listado de Llegadas</b> de mañana.');
+      return ui.vacio('Comparación SiteMinder ↔ Ulysses', 'Sube el <b>informe de reservas de SiteMinder</b> (llegada mañana–mañana, exportar CSV; ej. <code>reservations_summary_report (16).csv</code>) y el <b>Listado de Llegadas</b> de mañana (ej. <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>).');
     }
     const cmp = T.calc.comparacion;
     return cmp.fechas.map((d) => {
@@ -97,7 +97,7 @@
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
-      return ui.vacio('Arrivals', 'Sube el <b>Listado de Llegadas</b> de mañana (Ulysses → Informes → favoritos → Llegadas → exportar CSV).');
+      return ui.vacio('Arrivals', 'Sube el <b>Listado de Llegadas</b> de mañana (Ulysses → Informes → favoritos → Llegadas → exportar CSV). Ejemplo: <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>');
     }
     const an = T.calc.arrivals;
     const fechas = Array.from(new Set(an.map((a) => a.r.llegada))).sort();
@@ -119,6 +119,10 @@
     for (const d of (T.calc.comparacion && T.calc.comparacion.fechas) || []) {
       for (const i of d.coinciden.concat(d.modificadas)) if (i.g && i.sm && i.sm.ref) refSM.set(i.g.locBase, i.sm.ref);
     }
+    const sinTipo = an.filter((a) => !a.r.producto).length;
+    if (sinTipo) {
+      h += `<p class="mensaje mensaje-aviso impr-no">${ui.plural(sinTipo, 'llegada', 'llegadas')} sin tipo de habitación: este listado no lo trae${T.hayInforme('summary') ? ' y no salen en el summary' : '; sube el summary de reservas'}. En ellas no se avisa de especiales sin asignar ni de Twin con 1 persona: míralo en el PMS.</p>`;
+    }
     for (const fecha of fechas) {
       const lista = an.filter((a) => a.r.llegada === fecha);
       h += `<section class="bloque impr-arrivals"><h3>Arrivals del ${esc(f.etiquetaDia(fecha))} <span class="cuenta">${ui.plural(lista.length, 'habitación', 'habitaciones')} · orden alfabético</span></h3>
@@ -134,7 +138,7 @@
           return `<tr class="${a.alertas.some((x) => x.nivel === 'rojo') ? 'con-rojo' : ''}${tick ? ' es-revisada' : ''}">
             <td class="c-rev"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="tick" data-loc="${esc(r.loc)}"${tick ? ' checked' : ''}><span class="sr-only">Tick</span></label></td>
             <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>${botonesCopia(r, refSM.get(r.locBase))}</span></td>
-            <td><span class="tipo-hab">${esc(r.productoNombre)}</span> ${hab}</td>
+            <td><span class="tipo-hab">${esc(r.productoNombre || '¿tipo?')}</span> ${hab}</td>
             <td>${ui.personas(r)}</td>
             <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')} · ${f.moneda(r.total)}</span></td>
             <td class="c-fp">${ui.chipPago(a.pago)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>

@@ -191,7 +191,7 @@
       const pago = P.formaPago(r, cfg);
       const noRef = P.noRef(r);
       const alertas = pago.avisos.slice();
-      const especialSinAsignar = !r.habitacion && !cfg.PRODUCTOS_SIN_ASIGNACION.includes(r.producto);
+      const especialSinAsignar = !!r.producto && !r.habitacion && !cfg.PRODUCTOS_SIN_ASIGNACION.includes(r.producto);
       if (especialSinAsignar) alertas.unshift({ nivel: 'rojo', id: 'especial', texto: `${r.productoNombre} sin asignar: asignar habitación` });
       const twin1 = r.producto === 'TWI' && r.adultos + r.juniors === 1 && r.ninos === 0;
       if (twin1) alertas.unshift({ nivel: 'rojo', id: 'twin1', texto: 'Twin con 1 persona: cambiar a Doble. NO cambiar el precio' });

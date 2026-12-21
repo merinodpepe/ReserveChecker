@@ -405,7 +405,8 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
   .tabla thead th { position: static; }
   .vista { margin-left: 0; }
   .buscar, .buscar input { width: 100%; flex: 1 1 100%; }
-  .tarjetas { grid-template-columns: 1fr; }
+  .tarjetas { grid-template-columns: minmax(0, 1fr); }
+  .t-pie { flex-wrap: wrap; }
   .t-grid { grid-template-columns: 1fr 1fr; }
   .t-pago { grid-column: 1 / -1; flex-direction: row !important; flex-wrap: wrap; align-items: center !important; }
   .t-pago .t-label { width: 100%; }

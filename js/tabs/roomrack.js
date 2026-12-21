@@ -6,6 +6,7 @@
   const { format: f, ui } = window.RC;
   const esc = ui.esc;
   const filtros = { soloPendientes: false, soloAvisos: false };
+  const conCopias = new Set(); // en móvil, tarjetas con los botones de copiar desplegados
 
   const sm = (a, T) => (T.calc.cruce && T.calc.cruce.hay ? T.calc.cruce.porLoc.get(a.r.locBase) || null : null);
   const hayNoRef = (a, T) => a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
@@ -48,6 +49,7 @@
       <p class="rack-canal">${ui.chipCanal(r.canal)}${ui.chipCredito(a.credito)} <span class="sub">${f.fechaCorta(r.llegada).slice(0, 5)} → ${f.fechaCorta(r.salida).slice(0, 5)}</span></p>
       ${ui.listaAlertas(a.avisos)}${enlaces}${obs}${pets}
       <footer class="rack-pie"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="welcome" data-loc="${esc(r.loc)}"${rev ? ' checked' : ''}><span class="revisada-texto">Welcome revisado</span></label>
+      <button type="button" class="btn-link rack-mas" data-act="ver-copias" data-loc="${esc(r.loc)}" aria-expanded="${conCopias.has(r.loc)}">Copiar…</button>
       <span class="rack-enlaces">
         <button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}" title="Copiar el localizador completo">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>
       ${url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de la reserva en Ulysses"><span>Enlace</span> <span aria-hidden="true">⧉</span></button>` : ''}
@@ -116,6 +118,13 @@
       }
     });
     cont.addEventListener('click', (e) => {
+      const mas = e.target.closest('[data-act="ver-copias"]');
+      if (mas) {
+        const abrir = mas.getAttribute('aria-expanded') !== 'true';
+        mas.setAttribute('aria-expanded', String(abrir));
+        if (abrir) conCopias.add(mas.dataset.loc); else conCopias.delete(mas.dataset.loc);
+        return;
+      }
       const b = e.target.closest('[data-act="ir-hab"]');
       if (!b) return;
       const destino = document.getElementById(`hab-${b.dataset.hab}`);

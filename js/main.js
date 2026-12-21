@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   const RC = window.RC;
-  const { format: f, ui, registro, reglas, config } = RC;
+  const { format: f, ui, registro, reglas, config, comun } = RC;
   const $ = ui.$;
   const esc = ui.esc;
 
@@ -54,20 +54,10 @@
     return RC.informes.llegadas.completar(filas, T.reservas());
   }
   function siteminderCombinado() {
-    const mapa = new Map();
-    for (const lote of T.informes.siteminder) for (const r of lote.filas) mapa.set(`${r.ref}|${r.llegada}|${r.estado}`, r);
-    return Array.from(mapa.values());
+    return comun.combinarPorRef(T.informes.siteminder);
   }
-
-  /** Habitaciones de SiteMinder: si una referencia sale en varios archivos, vale el último subido. */
   function habitacionesCombinado() {
-    const porRef = new Map();
-    for (const lote of T.informes.smrooms) {
-      const delLote = new Map();
-      for (const r of lote.filas) { if (!delLote.has(r.ref)) delLote.set(r.ref, []); delLote.get(r.ref).push(r); }
-      for (const [ref, filas] of delLote) porRef.set(ref, filas);
-    }
-    return Array.from(porRef.values()).flat();
+    return comun.combinarPorRef(T.informes.smrooms);
   }
 
   /** Día en que se entró al turno: de madrugada (antes de las 12) es ayer; el resto, hoy. */

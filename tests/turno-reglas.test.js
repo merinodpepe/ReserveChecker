@@ -9,6 +9,8 @@ const S = require('../js/reglas/salidas.js');
 const RR = require('../js/reglas/roomrack.js');
 const L = require('../js/reglas/llegadas.js');
 const N = require('../js/reglas/nota.js');
+const C = require('../js/informes/comun.js');
+const X = require('../js/reglas/cruce.js');
 const f = require('../js/format.js');
 
 const DIR = path.join(__dirname, 'fixtures', 'turno');
@@ -346,4 +348,17 @@ test('Web: DINERS sin saldo conocido avisa de poner DINERS o P.D', () => {
   const con = P.formaPago(Object.assign({}, web, { pendiente: 0 }));
   assert.ok(!con.avisos.some((a) => a.id === 'webSinSaldo'));
   assert.equal(P.formaPago(Object.assign({}, web, { pendiente: 120 })).texto, 'P.D');
+});
+
+// ---------------------------------------------------------------- SiteMinder subido dos veces
+
+test('SiteMinder: un export actualizado sustituye al anterior por referencia (la cancelación no se pierde)', () => {
+  const viva = siteminder.find((s) => s.estado === 'booked');
+  const otra = siteminder.find((s) => s.ref !== viva.ref);
+  const antes = { filas: [viva, otra] };
+  const despues = { filas: [Object.assign({}, viva, { estado: 'cancelled' })] };
+  const sm = C.combinarPorRef([antes, despues]);
+  assert.deepEqual(sm.filter((s) => s.ref === viva.ref).map((s) => s.estado), ['cancelled']);
+  assert.ok(sm.includes(otra), 'lo que no viene en el archivo nuevo se conserva');
+  assert.equal(X.entradasSM(sm, []).find((e) => e.ref === viva.ref).estado, 'cancelled');
 });

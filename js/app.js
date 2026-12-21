@@ -196,10 +196,16 @@
     return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">${esc(e.texto)}</span> <span class="importe">${f.moneda(r.total)}</span>`;
   }
 
+  /** Avisos menores (segmento, SELF): solo una chapa pequeña, sin colorear la fila. */
+  function htmlMenores(r) {
+    return alertasDe(r).filter((a) => a.menor)
+      .map((a) => `<span class="chip chip-sm chip-ambar" title="${esc(a.texto)}">${a.id === 'facturarA' ? 'Poner SELF' : 'Poner segmento'}</span>`).join(' ');
+  }
+
   function htmlAlertas(r) {
-    const lista = alertasDe(r).filter((a) => a.id !== 'variasHab'); // ya se ve como etiqueta en Habitación
-    if (!lista.length) return '';
-    return `<ul class="alertas">${lista.map((a) => {
+    const lista = alertasDe(r).filter((a) => a.id !== 'variasHab' && !a.menor); // ya se ve como etiqueta en Habitación
+    if (!lista.length) return htmlMenores(r);
+    return `${htmlMenores(r)}<ul class="alertas">${lista.map((a) => {
       const hecho = a.id === 'twin1'
         ? ` <label class="hecho"><input type="checkbox" data-accion="hecho" data-loc="${esc(r.loc)}"${estado.hechos.has(r.loc) ? ' checked' : ''}> Hecho</label>`
         : '';
@@ -279,7 +285,7 @@
 
   function clasesFila(r) {
     const c = [`estado-${rules.categoriaEstado(r)}`];
-    const al = alertasDe(r);
+    const al = alertasDe(r).filter((a) => !a.menor);
     if (al.some((a) => a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc)))) c.push('con-rojo');
     else if (al.some((a) => a.nivel === 'ambar' || a.nivel === 'rojo')) c.push('con-ambar');
     if (al.some((a) => a.id === 'twin1') && !estado.hechos.has(r.loc)) c.push('destacar-twin');
@@ -685,7 +691,7 @@
 
   /** Ficha con todo lo de la reserva, para apuntarla en la hoja sin abrir nada (la usa la Guía). */
   function htmlFicha(r) {
-    const al = alertasDe(r).filter((a) => a.id !== 'variasHab' && !(a.id === 'twin1' && estado.hechos.has(r.loc)));
+    const al = alertasDe(r).filter((a) => a.id !== 'variasHab' && !a.menor && !(a.id === 'twin1' && estado.hechos.has(r.loc)));
     const dato = (k, v) => `<span class="fi-dato"><span class="fi-k">${k}</span> ${v}</span>`;
     return `<div class="ficha">
       <div class="fi-cab"><b class="titular">${esc(r.titular || '(sin titular)')}</b>${chipEstado(r)}
@@ -702,6 +708,7 @@
         ${dato('Total · Pagado · Balance', `${f.moneda(r.total)} · ${f.moneda(r.pagado)} · ${f.moneda(r.balance)}`)}
         ${r.booker && r.canal.id === 'empresa' ? dato('Booker', esc(r.booker)) : ''}
       </div>
+      ${htmlMenores(r)}
       ${al.length ? `<ul class="alertas">${al.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : ''}
     </div>`;
   }

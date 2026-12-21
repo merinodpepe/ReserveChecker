@@ -70,7 +70,7 @@
   }
 
   function personas(r) {
-    const partes = [`<b>${r.adultos}</b> ad.`];
+    const partes = [r.sinPersonas ? '<b>¿?</b> ad.' : `<b>${r.adultos}</b> ad.`];
     if (r.juniors) partes.push(`<b>${r.juniors}</b> jun.`);
     if (r.ninos) partes.push(`<b>${r.ninos}</b> niñ.`);
     if (r.infantes) partes.push(`<b>${r.infantes}</b> inf.`);

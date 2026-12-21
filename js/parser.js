@@ -182,6 +182,13 @@
     const iCab = iLoc !== -1 ? iLoc : filas.findIndex(conDatos);
     if (iCab === -1) throw new ErrorImportacion(`El archivo "${archivo}" está vacío.`);
     const indices = mapearCabecera(filas[iCab]);
+    // Hay dos «Alojamiento» (tipo y nº de habitación): si han cambiado de orden, se distinguen por lo que traen.
+    const soloNumeros = (i) => {
+      const v = filas.slice(iCab + 1).map((fila) => fila[i]).filter((x) => !celdaVacia(x));
+      return v.length > 0 && v.every((x) => /^[\d\s,;/+]+$/.test(String(x)));
+    };
+    const { tipoHab, habitacion } = indices;
+    if (soloNumeros(tipoHab) && !soloNumeros(habitacion)) Object.assign(indices, { tipoHab: habitacion, habitacion: tipoHab });
     const reservas = [];
     const avisos = [];
     const porLoc = new Map(); // el export nuevo repite la fila por cada huésped

@@ -181,3 +181,19 @@ test('Llegadas configurado (21 columnas): tipo, canal, pago y notas', () => {
   assert.deepEqual([x.producto, x.canal.id, x.habitacion, x.total, x.horaLlegada, x.otaRef, x.pension, x.tipoPago, x.obs],
     ['TWI', 'booking', '101', 100, '15:00', '900001', 'DES', 'G', 'pago directo']);
 });
+
+test('columnas cambiadas o quitadas: se reconocen por contenido y lo dudoso se avisa', () => {
+  for (const id of ['llegadas', 'salidas', 'inhouse']) {
+    const m = R.matrizDeTexto(fs.readFileSync(path.join(DIR, ARCH[id]), 'utf8'));
+    const base = R.leerMatriz(m, ARCH[id]);
+    assert.equal(base.avisos.length, 0, id);
+    const r = R.leerMatriz(m.map((fila) => fila.slice().reverse()), ARCH[id]);
+    assert.equal(r.id, id);
+    assert.match(r.avisos[0], /no están en el orden/);
+    r.filas.forEach((x, i) => {
+      const b = base.filas[i];
+      assert.deepEqual([x.loc, x.llegada, x.salida, x.huespedOriginal], [b.loc, b.llegada, b.salida, b.huespedOriginal]);
+      for (const k of ['habitacion', 'producto', 'total', 'folio', 'pendiente']) assert.ok(x[k] === b[k] || x[k] === null || x[k] === '', `${id} ${k}: ${x[k]} / ${b[k]}`);
+    });
+  }
+});

@@ -130,6 +130,7 @@
 
   /** Número → '1.234,50 €' (es-ES, con separador de miles siempre). */
   function moneda(n) {
+    if (n === null) return '¿?'; // dato que no se ha podido leer
     const v = Number(n) || 0;
     const neg = v < 0;
     const [ent, dec] = Math.abs(v).toFixed(2).split('.');

@@ -41,6 +41,7 @@
         halladas: Array.from(new Map([].concat(ar.halladas || [], r.halladas))),
         separadas: unir(r.separadas, ar.separadas),
         hechos: unir(r.hechos, ar.hechos),
+        ordenadas: unir(ar.ordenadas, r.ordenadas),
         arriba: r.arriba || ar.arriba || null,
       },
       grapadas: unir(pantalla.grapadas, archivo.grapadas),
@@ -56,7 +57,7 @@
     const r = foto.reservas;
     return unir([].concat(t.cerradas || [], t.welcome, t.ticks, t.ordenados, t.noEncontrados, t.depositos,
       t.facturas.map((x) => x[0]), t.alertas.map((id) => id.split('|').pop())),
-    [].concat(r.revisadas, r.halladas.map((x) => x[0]), r.separadas, r.hechos, foto.grapadas));
+    [].concat(r.revisadas, r.halladas.map((x) => x[0]), r.separadas, r.hechos, r.ordenadas || [], foto.grapadas));
   }
 
   function hash(texto) {

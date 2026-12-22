@@ -222,8 +222,13 @@
       `<span class="inf inf-ok"><button type="button" class="inf-ir" data-act="ir" data-tab="${tab}" title="${esc(detalle)}"><span aria-hidden="true">✓</span> ${esc(texto)}</button>` +
       `<button type="button" class="inf-quitar" data-act="quitar-informe" data-informe="${quitar}" aria-label="Quitar ${esc(texto)}">×</button></span>`);
     const falta = (id, tab) => chips.push(`<span class="inf inf-falta"><button type="button" class="inf-ir" data-act="abrir-carga" title="Falta: ${esc(NOMBRES_INFORME[id])}">${esc(NOMBRES_INFORME[id])}: falta</button></span>`);
-    if (hayInforme('summary')) chip('summary', 'reservas', `Summary · ${T.reservas().length}`, T.informes.summary.join(', ') || 'summary', 'summary');
-    else falta('summary', 'reservas');
+    const lotes = RC.reservasTab ? RC.reservasTab.lotes() : [];
+    for (const [porEstancia, id, nombre] of [[false, 'summary', 'Summary'], [true, 'estancia', 'Summary estancia']]) {
+      const suyos = lotes.filter((l) => l.porEstancia === porEstancia);
+      if (suyos.length) chip(id, 'reservas', `${nombre} · ${suyos.reduce((s, l) => s + l.n, 0)}`, suyos.map((l) => l.archivo).join(', '), id);
+      else if (!porEstancia) falta('summary', 'reservas');
+      else chips.push('<span class="inf inf-falta"><button type="button" class="inf-ir" data-act="abrir-carga" title="Opcional: para cruzar cancelaciones y modificaciones">Summary estancia: opcional</button></span>');
+    }
     if (T.informes.llegadas.size) {
       for (const [fecha, l] of Array.from(T.informes.llegadas.entries()).sort()) {
         chip('llegadas', 'llegadas', `Llegadas ${f.fechaCorta(fecha).slice(0, 5)} · ${l.filas.length}`, l.archivo, `llegadas|${fecha}`);
@@ -257,9 +262,11 @@
     const el = $('#aviso-columnas');
     const reservas = T.reservas();
     const nombres = (lista) => lista.map((c) => `<b>${esc(c.nombre)}</b>`).join(', ').replace(/, (?=[^,]*$)/, ' y ');
-    const faltan = config.COLUMNAS_EXTRA.filter((c) => reservas.every((r) => r[c.campo] === null));
+    // Al summary por estancia no se le piden: solo sirve para cruzar.
+    const porHuesped = reservas.filter((r) => !r.porEstancia);
+    const faltan = porHuesped.length ? config.COLUMNAS_EXTRA.filter((c) => porHuesped.every((r) => r[c.campo] === null)) : [];
     // Solo cuenta como «añadidas» si vienen las que no salen nunca por defecto.
-    const anadidas = reservas.some((r) => r.segmento !== null || r.facturarA !== null);
+    const anadidas = porHuesped.some((r) => r.segmento !== null || r.facturarA !== null);
     let html = '';
     if (reservas.length && faltan.length) {
       html = `<p>El summary no trae ${nombres(faltan)}. Para revisarlo todo, añádelas en Ulysses, vuelve a exportar y súbelo.</p>`;
@@ -342,7 +349,8 @@
     switch (inf.id) {
       case 'summary': {
         T.informes.summary.push(inf.archivo);
-        columnasQuitadas = false;
+        if (inf.filas[0] && inf.filas[0].porEstancia) inf.nombre = 'Summary por estancia';
+        else columnasQuitadas = false;
         RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
         break;
       }
@@ -416,7 +424,7 @@
 
   function quitarInforme(clave) {
     const [id, fecha] = clave.split('|');
-    if (id === 'summary') { T.informes.summary = []; RC.reservasTab.borrar(); }
+    if (id === 'summary' || id === 'estancia') RC.reservasTab.quitarTipo(id === 'estancia');
     else if (id === 'llegadas') T.informes.llegadas.delete(fecha);
     else if (id === 'siteminder') T.informes.siteminder = [];
     else if (id === 'smrooms') T.informes.smrooms = [];

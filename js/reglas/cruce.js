@@ -218,7 +218,7 @@
     if (!entradas.length || !(summary || []).length) return vacio;
 
     const grupos = gruposDeSummary(summary);
-    const exactos = new Map((op.salidas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]));
+    const exactos = new Map((op.salidas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]).concat(c.refsDeSummary(summary)));
     const par = emparejar(entradas, grupos, cfg, exactos);
     const usados = new Set(par.values());
 

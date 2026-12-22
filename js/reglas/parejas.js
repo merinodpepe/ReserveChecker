@@ -70,7 +70,7 @@
   function emparejarHojas(summary, o) {
     const entradas = X.entradasSM(o.sm, o.rooms);
     const grupos = X.gruposDeSummary(summary || []);
-    const exactos = new Map((o.salidas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]));
+    const exactos = new Map((o.salidas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]).concat(c.refsDeSummary(summary)));
     const par = emparejar(entradas, grupos, exactos);
     const [y, m, d] = o.dia.split('-').map(Number);
     const desde = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
@@ -85,7 +85,7 @@
       };
     };
     const deGrupo = (g) => ({
-      ref: g.locBase, locBase: g.locBase, canal: g.canal.etiqueta, canalId: g.canalId, fuente: 'Ulysses',
+      ref: g.filas.map((r) => r.refOta || r.refCm).find(Boolean) || g.locBase, locBase: g.locBase, canal: g.canal.etiqueta, canalId: g.canalId, fuente: 'Ulysses',
       nombres: [g.huesped], llegada: g.llegada, salida: g.salida, total: g.total,
       entrada: creada(g), estado: g.activa ? 'booked' : 'cancelled', canceladaEn: '', modificadaEn: '',
     });

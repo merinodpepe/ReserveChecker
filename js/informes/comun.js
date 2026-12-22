@@ -33,6 +33,9 @@
   const entero = (v) => f.entero(v);
   const redondear = (n) => Math.round((Number(n) || 0) * 100) / 100;
 
+  /** Referencia del canal → localizador base, de las columnas «Localizador OTA» / «Localizador CM» del summary. */
+  const refsDeSummary = (summary) => (summary || []).flatMap((r) => [r.refOta, r.refCm].filter(Boolean).map((ref) => [ref, partirLoc(r.loc).locBase]));
+
   /** Fecha DDMMYYYY en el nombre de archivo (…_07122026.csv) → ISO, o null. */
   function fechaDeNombre(nombre) {
     const m = String(nombre || '').match(/(?:^|[^\d])(\d{2})(\d{2})(20\d{2})(?:[^\d]|$)/);
@@ -145,7 +148,7 @@
   }
 
   return {
-    combinarPorRef, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
+    combinarPorRef, refsDeSummary, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
     tokensNombre, claveNombre, parecidoNombre, producto, tarifa, baseFila, compararHabitacion, compararNombre,
   };
 });

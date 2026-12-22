@@ -39,6 +39,9 @@
     { campo: 'segmento', cabecera: 'Segmento', opcional: true },
     { campo: 'facturarA', cabecera: 'Facturar a', opcional: true },
     { campo: 'codigoTarifa', cabecera: 'Tarifa', opcional: true },
+    // Referencias del canal: si vienen, el cruce con SiteMinder va por referencia y no por nombre.
+    { campo: 'refOta', cabecera: 'Localizador OTA', opcional: true },
+    { campo: 'refCm', cabecera: 'Localizador CM', opcional: true },
   ];
 
   class ErrorImportacion extends Error {}
@@ -165,6 +168,8 @@
       segmento: get('segmento') === undefined ? null : texto(get('segmento')),
       facturarA: get('facturarA') === undefined ? null : texto(get('facturarA')),
       codigoTarifa: get('codigoTarifa') === undefined ? null : texto(get('codigoTarifa')),
+      refOta: texto(get('refOta')),
+      refCm: texto(get('refCm')),
       archivo,
       fila: numFila,
     };
@@ -191,6 +196,8 @@
     };
     const { tipoHab, habitacion } = indices;
     if (soloNumeros(tipoHab) && !soloNumeros(habitacion)) Object.assign(indices, { tipoHab: habitacion, habitacion: tipoHab });
+    // Dos summary distintos: por estancia («Estancia» + «Titular», una fila por reserva) y por huésped («Cliente»).
+    const porEstancia = indices.estancia !== undefined && f.clave(filas[iCab][indices.titular]) === f.clave('Titular');
     const reservas = [];
     const avisos = [];
     const porLoc = new Map(); // el export nuevo repite la fila por cada huésped
@@ -200,6 +207,7 @@
       // Columna opcional ausente → undefined (distinto de celda vacía), para no inventar importes.
       const get = (campo) => (indices[campo] === undefined ? undefined : fila[indices[campo]]);
       const r = crearReserva(get, archivo, i + 1);
+      r.porEstancia = porEstancia;
       if (!r.loc) { avisos.push(`Fila ${i + 1}: sin localizador, se ignora.`); continue; }
       if (!r.llegada) { avisos.push(`Fila ${i + 1} (${r.loc}): fecha de llegada no válida, se ignora.`); continue; }
       const j = porLoc.get(r.loc);
@@ -246,26 +254,49 @@
   /** «WIL/00100001/125256» → «WIL/00100001» (el summary por huésped trae la línea; el de estancia, no). */
   const sinLinea = (loc) => String(loc).replace(/^([A-Z]{2,4}\/\d{5,})\/\d+$/, '$1');
 
+  /** Del mismo tipo de summary: si un localizador se repite, gana el último archivo. */
+  function ultimoGana(lotes, porEstancia) {
+    const mapa = new Map();
+    lotes.forEach((lote, orden) => {
+      for (const r of lote.reservas) {
+        if (!!r.porEstancia !== porEstancia) continue;
+        mapa.delete(r.loc);
+        mapa.set(r.loc, { r, orden });
+      }
+    });
+    return mapa;
+  }
+
   /**
-   * Combina lotes (en orden de subida). Si un localizador se repite, gana el último,
-   * también si un archivo lo trae con número de línea y el otro sin él.
-   * Devuelve un array nuevo de reservas.
+   * Combina lotes (en orden de subida) y devuelve un array nuevo de reservas.
+   * El summary por huésped y el de estancia no se sustituyen: se juntan por reserva. Mandan las líneas del de huésped
+   * (segmento, Facturar a, tarifa…); el de estancia añade el total y el número de habitaciones.
    */
   function combinar(lotes) {
-    const mapa = new Map();
-    for (const lote of lotes) {
-      const bases = new Set(lote.reservas.map((r) => sinLinea(r.loc)));
-      for (const [loc, r] of mapa) {
-        // Solo si cambia la forma de escribirlo: entre archivos iguales cada línea se sustituye por sí misma.
-        const base = sinLinea(loc);
-        if (bases.has(base) && lote.reservas.some((n) => sinLinea(n.loc) === base && (n.loc === base) !== (r.loc === base))) mapa.delete(loc);
-      }
-      for (const r of lote.reservas) {
-        mapa.delete(r.loc);
-        mapa.set(r.loc, r);
+    const huesped = ultimoGana(lotes, false);
+    const estancia = ultimoGana(lotes, true);
+    const porBase = new Map();
+    for (const x of huesped.values()) {
+      const base = sinLinea(x.r.loc);
+      if (!porBase.has(base)) porBase.set(base, []);
+      porBase.get(base).push(x);
+    }
+    const salida = new Map(Array.from(huesped.values(), (x) => [x.r.loc, x.r]));
+    for (const { r: e, orden } of estancia.values()) {
+      const lineas = porBase.get(sinLinea(e.loc));
+      if (!lineas) { salida.set(e.loc, e); continue; }
+      for (const x of lineas) {
+        const r = Object.assign({}, x.r, { refOta: x.r.refOta || e.refOta, refCm: x.r.refCm || e.refCm });
+        if (orden > x.orden) Object.assign(r, { estado: e.estado, tipo: e.tipo }); // el estado, del export más reciente
+        if (lineas.length === 1) {
+          Object.assign(r, { estancia: e.estancia, nochesHab: e.nochesHab });
+          if (e.total > 0) r.total = e.total;
+          r.precioNoche = r.nochesHab > 0 ? r.total / r.nochesHab : null;
+        } else if (e.estancia > 1) r.habitacionesReserva = e.estancia; // cada línea es una habitación
+        salida.set(r.loc, r);
       }
     }
-    return Array.from(mapa.values());
+    return Array.from(salida.values());
   }
 
   /** Orden fijo: llegada ↑ → titular (es, sin tildes/mayúsculas) → localizador. */

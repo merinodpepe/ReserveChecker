@@ -123,7 +123,7 @@
       llegadasPorFecha.get(r.llegada).push(r);
     }
     // Localizador OTA → localizador base de Ulysses (del Listado de Salidas y del de Llegadas).
-    const exactos = new Map((u.salidas || []).concat(u.llegadas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]));
+    const exactos = new Map((u.salidas || []).concat(u.llegadas || []).filter((s) => s.otaRef).map((s) => [s.otaRef, s.locBase]).concat(c.refsDeSummary(u.summary)));
     const fechas = Array.from(new Set(siteminder.map((s) => s.llegada))).sort();
     return {
       fechas: fechas.map((fecha) => {

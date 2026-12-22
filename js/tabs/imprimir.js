@@ -12,19 +12,15 @@
     { id: 'salidas', nombre: 'Salidas', informe: 'salidas', listado: 'Listado de Salidas', crear: hojas.salidas },
     { id: 'arrivals', nombre: 'Arrivals', informe: 'llegadas', listado: 'Listado de Llegadas', crear: hojas.arrivals },
   ];
-  let turno = 0;
 
   function lote(T, def) {
     return def.informe === 'llegadas' ? T.llegadasDelTurno() : T.informes[def.informe];
   }
 
-  async function render(T) {
+  function render(T) {
     const cont = document.getElementById('tab-imprimir');
     // Las hojas son imágenes grandes: solo se pintan con la pestaña abierta.
     if (T.pestanaActiva() !== 'imprimir') { cont.innerHTML = ''; return; }
-    const mio = ++turno;
-    await pintar.cargarFuentes();
-    if (mio !== turno) return;
 
     const listas = HOJAS.map((def) => {
       const l = lote(T, def);

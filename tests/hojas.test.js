@@ -77,3 +77,14 @@ test('disposición: siempre cabe en el A4, sin letra aplastada y con filas legib
     }
   }
 });
+
+test('letra de los títulos: están todas las que hacen falta, cualquier día', () => {
+  const letra = require('../js/hojas/letra.js');
+  const lote = (fecha) => ({ filas: [], fecha });
+  for (let d = 1; d <= 31; d++) {
+    const iso = `2027-08-${String(d).padStart(2, '0')}`;
+    for (const h of [hojas.service(lote(iso)), hojas.salidas(lote(iso)), hojas.arrivals(lote(iso))]) assert.ok(letra.tiene(`${h.titulo[0]} (1/2)`), h.titulo[0]);
+  }
+  assert.ok(letra.tiene('Service By date') && letra.tiene('0123456789/-'));
+  for (const [ch, [, avance, trazo]] of Object.entries(letra.GLIFOS)) assert.ok(avance > 0 && /^M[\d MLCZ,-]+Z$/.test(trazo), ch);
+});

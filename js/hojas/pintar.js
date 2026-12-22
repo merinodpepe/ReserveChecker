@@ -5,11 +5,13 @@
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
-  const api = factory();
+  const deps = isNode ? { letra: require('./letra.js') } : root.RC;
+  const api = factory(deps);
   if (isNode) module.exports = api;
   else (root.RC = root.RC || {}).pintar = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
   'use strict';
+  const letra = deps.letra;
   const A4 = { horizontal: { w: 3508, h: 2480 }, vertical: { w: 2480, h: 3508 } };
 
   // Captura, en píxeles de pantalla.
@@ -21,8 +23,6 @@
   const AIRE = 16; // separación mínima entre columnas
   const MARGEN = 6;
   const FUENTE = 'Arial, "Liberation Sans", Helvetica, sans-serif';
-  // Britannic Bold viene con Office (es la de las plantillas); si el ordenador no la tiene, Poller One (fonts/).
-  const FUENTE_TITULO = '"Britannic Bold", "Poller One", "Arial Black", sans-serif';
 
   // Estirado, en píxeles de la hoja por píxel de captura.
   const DEFORMACION = 1.62; // cuánto más alto que ancho, como máximo
@@ -132,22 +132,38 @@
     return cv;
   }
 
+  /** ¿Está Britannic Bold en este ordenador? (viene con Office) */
+  function hayBritannic() {
+    const { g } = lienzo(4, 4);
+    const mide = (fuente) => { g.font = `100px ${fuente}`; return g.measureText('Service 17/12').width; };
+    return mide('"Britannic Bold", monospace') !== mide('monospace') && mide('"Britannic Bold", serif') !== mide('serif');
+  }
+
   /** Título escrito a su tamaño y estirado hasta el ancho de la hoja. */
   function titulo(g, texto, w, base, altoLetra, anchoMax) {
-    const CUERPO = 130;
-    const t = lienzo(CUERPO * texto.length, CUERPO * 1.7);
-    t.g.font = `${CUERPO}px ${FUENTE_TITULO}`;
-    const m = t.g.measureText(texto);
-    const mayuscula = t.g.measureText('S').actualBoundingBoxAscent;
-    const izq = Math.ceil(m.actualBoundingBoxLeft) + 2;
-    const pie = Math.round(CUERPO * 1.25);
-    t.g.fillText(texto, izq, pie);
-    const ancho = izq + Math.ceil(m.actualBoundingBoxRight) + 2;
-    const ey = altoLetra / mayuscula;
+    const MAYUSCULA = 100;
+    const pie = Math.round(MAYUSCULA * 1.25);
+    const alto = Math.round(MAYUSCULA * 1.6);
+    let t;
+    let ancho;
+    if (hayBritannic() || !letra.tiene(texto)) {
+      const fuente = '"Britannic Bold", "Arial Black", sans-serif';
+      t = lienzo(MAYUSCULA * (texto.length + 2) * 1.2, alto);
+      t.g.font = `100px ${fuente}`;
+      const cuerpo = 100 * MAYUSCULA / t.g.measureText('J').actualBoundingBoxAscent;
+      t.g.font = `${cuerpo}px ${fuente}`;
+      ancho = Math.ceil(t.g.measureText(texto).width) + 8;
+      t.g.fillText(texto, 4, pie);
+    } else {
+      ancho = Math.ceil(letra.ancho(texto) * MAYUSCULA / letra.MAYUSCULA) + 8;
+      t = lienzo(ancho, alto);
+      letra.escribir(t.g, texto, 4, pie, MAYUSCULA);
+    }
+    const ey = altoLetra / MAYUSCULA;
     const ex = Math.min(anchoMax / ancho, ey * 1.05); // nunca más ancho de lo natural
     g.imageSmoothingEnabled = true;
     g.globalCompositeOperation = 'darken'; // pegado con fondo transparente
-    g.drawImage(t.cv, 0, 0, ancho, t.cv.height, Math.round((w - ancho * ex) / 2), Math.round(base - pie * ey), Math.round(ancho * ex), Math.round(t.cv.height * ey));
+    g.drawImage(t.cv, 0, 0, ancho, alto, Math.round((w - ancho * ex) / 2), Math.round(base - pie * ey), Math.round(ancho * ex), Math.round(alto * ey));
     g.globalCompositeOperation = 'source-over';
   }
 
@@ -169,17 +185,12 @@
       if (hoja.titulo.length > 1) {
         titulo(g, hoja.titulo[0], d.w, 235, 170, d.w * 0.56);
         titulo(g, hoja.titulo[1] + sufijo, d.w, 515, 170, d.w * 0.76);
-      } else if (hoja.orientacion === 'horizontal') titulo(g, hoja.titulo[0] + sufijo, d.w, d.arriba * 0.76, d.arriba * 0.54, d.w * 0.93);
+      } else if (hoja.orientacion === 'horizontal') titulo(g, hoja.titulo[0] + sufijo, d.w, d.arriba * 0.76, d.arriba * (hoja.id === 'arrivals' ? 0.42 : 0.54), d.w * 0.93);
       else titulo(g, hoja.titulo[0] + sufijo, d.w, 290, 190, d.w * 0.82);
       paginas.push(cv);
     }
     return paginas;
   }
 
-  /** Espera a la letra del título antes de pintar. */
-  async function cargarFuentes() {
-    try { await document.fonts.load('130px "Poller One"', 'Service áé 0123456789/-'); } catch (e) { /* se usa la siguiente */ }
-  }
-
-  return { A4, FILA_MINIMA, ALTO_FILA, disposicion, pintar, cargarFuentes };
+  return { A4, FILA_MINIMA, ALTO_FILA, disposicion, pintar };
 });

@@ -378,7 +378,6 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 }
 
 /* ---------------------------------------------------------------- hojas para imprimir */
-@font-face { font-family: "Poller One"; src: url("../fonts/poller-one.woff2") format("woff2"); font-display: block; }
 .hojas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 1rem; align-items: start; }
 .hoja { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: .8rem; box-shadow: var(--sombra); }
 .hoja-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .6rem; }

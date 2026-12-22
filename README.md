@@ -55,7 +55,7 @@ Sustituye los recortes en Paint. Con los CSV de Ulysses monta cuatro hojas A4 co
 
 - Se ajustan solas al número de filas; si la letra quedara demasiado pequeña, pasan a una segunda página (1/2, 2/2).
 - **Imprimir** (una o todas) o **Guardar imagen** (PNG a 300 ppp).
-- El título usa Britannic Bold si está instalada en el ordenador (viene con Office) y, si no, Poller One (`fonts/`, licencia OFL).
+- El título usa Britannic Bold si está instalada en el ordenador (viene con Office) y, si no, una letra propia dibujada a su imagen (`js/hojas/letra.js`, solo con las letras de los títulos).
 - Qué columnas salen: `js/hojas/datos.js`. Cómo se dibuja: `js/hojas/pintar.js`.
 
 ### Pestaña Mossos

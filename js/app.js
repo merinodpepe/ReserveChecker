@@ -22,6 +22,8 @@
     hechos: new Set(),
     abiertos: new Set(),
     cerrados: new Set(),
+    inhouseAbierto: false,
+    arriba: null, // localizador de la hoja que ahora está arriba del pilón (si se ha barajado)
     verTodo: true,
     orden: 'llegada', // 'llegada' | 'antiguas' | 'nuevas' (las dos últimas, por hora de entrada)
     filtros: Object.assign({}, FILTROS_INICIALES),
@@ -74,6 +76,7 @@
     for (const s of [estado.revisadas, estado.halladas, estado.hechos, estado.abiertos]) {
       for (const loc of s.keys()) if (!locs.has(loc)) s.delete(loc);
     }
+    if (!locs.has(estado.arriba)) estado.arriba = null;
     const meses = new Set(estado.reservas.map((r) => r.llegada.slice(0, 7)));
     if (estado.filtros.mes !== 'todos' && !meses.has(estado.filtros.mes)) estado.filtros.mes = 'todos';
   }
@@ -87,6 +90,8 @@
     estado.hechos.clear();
     estado.abiertos.clear();
     estado.orden = 'llegada';
+    estado.inhouseAbierto = false;
+    estado.arriba = null;
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
     sincronizarControles();
     limpiarMensajes();
@@ -292,6 +297,27 @@
     return partes.length ? `<span class="entrada"><span aria-hidden="true">🕒</span> ${partes.join(' · ')}</span>` : '';
   }
 
+  // Puesto de cada reserva en el pilón de papel: todas las del summary (In house incluidas) por hora de entrada.
+  // La nº 1 es la más antigua, salvo que se ordene con las nuevas arriba.
+  let pilon = new Map();
+  function calcularPilon() {
+    const sentido = estado.orden === 'nuevas' ? -1 : 1;
+    const orden = estado.reservas.map((r) => ({ loc: r.loc, m: entrada(r).momento })).filter((x) => x.m)
+      .sort((a, b) => a.m.localeCompare(b.m) * sentido);
+    // Barajando: la marcada pasa a ser la 1 y las que iban antes se van al final, en el mismo orden.
+    const i = orden.findIndex((x) => x.loc === estado.arriba);
+    if (i > 0) orden.push(...orden.splice(0, i));
+    pilon = new Map(orden.map((x, i) => [x.loc, { n: i + 1, total: orden.length }]));
+  }
+
+  function htmlPuesto(r) {
+    const p = pilon.get(r.loc);
+    if (!p) return '';
+    const zona = ['principio', 'centro', 'final'][Math.floor(((p.n - 1) * 3) / p.total)];
+    return `<div class="puesto" title="Puesto aproximado en el pilón de la bandeja"><span class="puesto-n"><b>${p.n}</b> de ${p.total}</span><span class="puesto-zona">${zona}</span>`
+      + `<button type="button" class="puesto-arriba" data-accion="arriba" data-loc="${esc(r.loc)}" aria-pressed="${estado.arriba === r.loc}" title="Marcar que ahora tienes esta hoja arriba del todo">${estado.arriba === r.loc ? '⤒ Arriba' : '⤒ La tengo arriba'}</button></div>`;
+  }
+
   function htmlDetalle(r) {
     const filas = [
       ['Localizador', esc(r.loc)],
@@ -333,9 +359,8 @@
   // ---------------------------------------------------------------- render: lista
   /** Ordenadas por hora de entrada y agrupadas por el día en que entraron; las que no tienen hora, al final. */
   function agruparPorEntrada(lista) {
-    const sentido = estado.orden === 'nuevas' ? -1 : 1;
-    const conHora = lista.map((r) => ({ r, m: entrada(r).momento }))
-      .sort((a, b) => (!a.m || !b.m ? (a.m ? -1 : b.m ? 1 : 0) : a.m.localeCompare(b.m) * sentido));
+    const puesto = (r) => (pilon.has(r.loc) ? pilon.get(r.loc).n : Infinity);
+    const conHora = lista.slice().sort((a, b) => puesto(a) - puesto(b) || 0).map((r) => ({ r, m: entrada(r).momento }));
     const dias = [];
     for (const { r, m } of conHora) {
       const fecha = m.slice(0, 10);
@@ -379,7 +404,7 @@
     const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
       <td class="c-rev"><div class="marcas">${htmlRevisada(r)}${htmlHallada(r)}</div></td>
-      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}${htmlEntrada(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
+      <td class="c-titular">${htmlPuesto(r)}<span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}${htmlEntrada(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
       <td class="c-fechas">${htmlFechas(r)}</td>
       <td class="c-hab">${htmlHabitacion(r)}</td>
       <td class="c-pers">${htmlPersonas(r)}</td>
@@ -400,7 +425,7 @@
           <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
           <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
         </header>
-        ${htmlHallada(r)}
+        <div class="t-lado">${htmlPuesto(r)}${htmlHallada(r)}</div>
       </div>
       ${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}
       <div class="t-fechas">${htmlFechas(r)}</div>
@@ -415,13 +440,10 @@
     </article>`;
   }
 
-  function renderLista() {
-    const lista = visibles();
-    const cont = $('#lista');
-    if (!lista.length) {
-      cont.innerHTML = `<div class="sin-resultados"><p>No hay reservas con estos filtros.</p><button type="button" class="btn btn-secundario" data-accion="quitar-filtros">Quitar filtros</button></div>`;
-      return lista;
-    }
+  const enCasa = (r) => f.clave(r.estado) === f.clave('EnCasa');
+
+  /** Tabla o tarjetas de un conjunto de reservas. */
+  function htmlGrupos(lista) {
     const porEntrada = estado.orden !== 'llegada';
     const grupos = porEntrada ? [{ clave: null, dias: agruparPorEntrada(lista) }] : agrupar(lista);
     const cabecera = porEntrada ? cabeceraEntrada : cabeceraDia;
@@ -456,6 +478,25 @@
         h += '</section>';
       }
     }
+    return h;
+  }
+
+  function renderLista() {
+    const lista = visibles();
+    const cont = $('#lista');
+    if (!lista.length) {
+      cont.innerHTML = `<div class="sin-resultados"><p>No hay reservas con estos filtros.</p><button type="button" class="btn btn-secundario" data-accion="quitar-filtros">Quitar filtros</button></div>`;
+      return lista;
+    }
+    const dentro = lista.filter(enCasa);
+    const fuera = lista.filter((r) => !enCasa(r));
+    let h = '';
+    if (dentro.length) {
+      // Plegadas en una sola tarjeta; al buscar o filtrar por una alerta se abre para que no se escondan.
+      const abierta = estado.inhouseAbierto || !!estado.filtros.buscar || !!estado.filtros.alerta;
+      h += `<details class="inhouse"${abierta ? ' open' : ''}><summary><b>In house</b> <span class="cuenta">${plural(dentro.length, 'reserva', 'reservas')}</span></summary>${htmlGrupos(dentro)}</details>`;
+    }
+    if (fuera.length) h += htmlGrupos(fuera);
     cont.innerHTML = h;
     return lista;
   }
@@ -520,6 +561,11 @@
     $('#meses').innerHTML = h;
   }
 
+  function htmlArriba() {
+    const r = estado.reservas.find((x) => x.loc === estado.arriba);
+    return r ? ` · Arriba del pilón: <b>${esc(r.titular || r.loc)}</b> <button type="button" class="btn-link" data-accion="quitar-arriba">volver al orden inicial</button>` : '';
+  }
+
   function renderContadores(lista) {
     const conAlertas = lista.filter((r) => alertasDe(r).length).length;
     const rev = lista.filter((r) => estado.revisadas.has(r.loc)).length;
@@ -529,7 +575,7 @@
       const t = F.alerta === 'desayuno' ? { titulo: 'Con desayuno' } : rules.TIPOS[F.alerta];
       filtro = ` · Filtrando: <b>${esc(t.titulo)}</b> <button type="button" class="btn-link" data-accion="quitar-alerta">quitar</button>`;
     }
-    $('#contadores').innerHTML = `Mostradas <b>${lista.length}</b> · Con alertas <b>${conAlertas}</b> · Revisadas <b>${rev}</b>${filtro}`;
+    $('#contadores').innerHTML = `Mostradas <b>${lista.length}</b> · Con alertas <b>${conAlertas}</b> · Revisadas <b>${rev}</b>${filtro}${htmlArriba()}`;
   }
 
   function renderArchivos() {
@@ -555,6 +601,7 @@
     $('#vista-tarjetas').setAttribute('aria-pressed', String(estado.vista === 'tarjetas'));
     document.body.dataset.vista = estado.vista;
     $('#orden').value = estado.orden;
+    calcularPilon();
     renderArchivos();
     renderPanel();
     renderMeses();
@@ -705,6 +752,14 @@
           { const set = estado.verTodo ? estado.cerrados : estado.abiertos; if (set.has(loc)) set.delete(loc); else set.add(loc); }
           renderConFoco();
           break;
+        case 'arriba':
+          estado.arriba = estado.arriba === loc ? null : loc;
+          renderConFoco();
+          break;
+        case 'quitar-arriba':
+          estado.arriba = null;
+          render();
+          break;
         case 'hallada':
           alternarHallada(loc, b.dataset.valor);
           renderConFoco();
@@ -728,6 +783,12 @@
         default:
       }
     });
+    // Recordar si las In house están abiertas. Imprimir incluye siempre las In house.
+    $('#lista').addEventListener('click', (e) => {
+      const s = e.target.closest('.inhouse > summary');
+      if (s) estado.inhouseAbierto = !s.parentElement.open;
+    });
+    window.addEventListener('beforeprint', () => { const d = $('#lista .inhouse'); if (d) d.open = true; });
     $('#lista').addEventListener('change', (e) => {
       const c = e.target;
       if (!c.dataset || !c.dataset.loc) return;

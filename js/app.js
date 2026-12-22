@@ -254,7 +254,9 @@
     const p = pagoApuntar(r);
     let pago = '';
     if (p) pago = `<b class="apuntar apuntar-${p.clase}" title="${esc(p.titulo)}">${esc(p.texto)}</b>`;
-    else if (!esCancelada(r)) {
+    else if (fueraDelListado(r)) {
+      pago = '<b class="apuntar apuntar-falta" title="Llega después de la última fecha del listado de Llegadas">Fuera del listado: a mano</b>';
+    } else if (!esCancelada(r)) {
       const pista = 'Ningún informe subido lo dice: míralo en la extranet o el email';
       pago = `<b class="apuntar apuntar-falta" title="${pista}">Pago ?</b>`;
     }
@@ -265,6 +267,8 @@
   let llegadas = new Map();
   // In House y Salidas de Ulysses también traen las notas y el tipo de pago.
   let otras = new Map();
+  let hasta = null; // última fecha de un listado de Llegadas de varios días
+  const fueraDelListado = (r) => !!hasta && r.llegada > hasta && !filaConNotas(r) && !esCancelada(r);
   const filaConNotas = (r) => llegadas.get(baseLoc(r.loc)) || otras.get(baseLoc(r.loc));
   function reembolsoDe(r) {
     const it = itemCruce(r);
@@ -813,6 +817,8 @@
     if (plegadas) h += ` (${plegadas} dentro de «In house»)`;
     if (canceladas.length) h += ` · ${plural(canceladas.length, 'cancelada oculta', 'canceladas ocultas')}`;
     h += '</p>';
+    const aMano = estado.reservas.filter(fueraDelListado).length;
+    if (aMano) h += `<p>${aMano === 1 ? '1 llega' : `${aMano} llegan`} después del ${f.fechaCorta(hasta)}, fuera del listado de Llegadas: revisar a mano.</p>`;
     if (faltan.length) h += `<p class="recuento-ojo">⚠ No se ven ${faltan.length} por los filtros: ${faltan.map(quien).join(' · ')} <button type="button" class="btn-link" data-accion="quitar-filtros">Quitar filtros</button></p>`;
     if (sinLeer.length) h += `<p class="recuento-ojo">⚠ ${plural(sinLeer.length, 'fila del informe no se ha podido leer', 'filas del informe no se han podido leer')}: ${sinLeer.map(esc).join(' · ')}</p>`;
     $('#recuento').innerHTML = h;
@@ -1194,6 +1200,7 @@
     setCruce: (c) => { cruce = c; render(); },
     setDia: (d) => { estado.dia = d; },
     setLlegadas: (filas) => { llegadas = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
+    setHasta: (d) => { hasta = d; },
     setOtras: (filas) => { otras = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
     reservas: () => estado.reservas,
     /** Dónde está la hoja de una reserva (localizador base) en el pilón: puesto, separada o In house. */

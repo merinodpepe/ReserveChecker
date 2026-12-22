@@ -42,7 +42,8 @@
   }
   function deducirDia() {
     if (T.diaManual && T.dia) return T.dia;
-    const lle = Array.from(T.informes.llegadas.values()).sort((a, b) => b.orden - a.orden)[0];
+    // Un listado de varios días no dice qué día se está preparando.
+    const lle = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango).sort((a, b) => b.orden - a.orden)[0];
     if (lle && lle.fecha) return lle.fecha;
     if (T.informes.salidas && T.informes.salidas.fecha) return T.informes.salidas.fecha;
     if (T.informes.inhouse) return T.informes.inhouse.fecha || reglas.roomrack.diaReferencia(T.informes.inhouse.filas);
@@ -54,9 +55,17 @@
     const filas = Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
     return RC.informes.llegadas.completar(filas, T.reservas());
   }
-  /** Llegadas del día del turno (o el último listado subido), completadas con el summary. */
+  /**
+   * Las de las pestañas que trabajan un día (comparar, Arrivals, depósitos, alertas): los listados de un día enteros
+   * y, de un listado de varios días, solo el Día del turno.
+   */
+  function llegadasDeUnDia() {
+    const filas = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango || l.fecha === T.dia).flatMap((l) => l.filas);
+    return RC.informes.llegadas.completar(filas, T.reservas());
+  }
+  /** Llegadas del día del turno (o el último listado de un día subido), completadas con el summary. */
   T.llegadasDelTurno = () => {
-    const lotes = Array.from(T.informes.llegadas.values());
+    const lotes = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango);
     const l = T.informes.llegadas.get(T.dia) || lotes.sort((a, b) => b.orden - a.orden)[0];
     return l ? Object.assign({}, l, { filas: RC.informes.llegadas.completar(l.filas, T.reservas()) }) : null;
   };
@@ -85,7 +94,7 @@
     T.dia = deducirDia();
     const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
     const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
-    const llegadas = todasLlegadas();
+    const llegadas = llegadasDeUnDia();
     const summary = T.reservas();
     T.calc.salidas = reglas.salidas.analizar(salidas, { inhouse });
     T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
@@ -97,7 +106,10 @@
     T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.dia });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
-    if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(llegadas);
+    if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(todasLlegadas());
+    if (RC.reservasTab && RC.reservasTab.setHasta) {
+      RC.reservasTab.setHasta(Array.from(T.informes.llegadas.values()).filter((l) => l.rango).map((l) => l.rango.hasta).sort().pop() || null);
+    }
     if (RC.reservasTab && RC.reservasTab.setOtras) RC.reservasTab.setOtras([].concat((T.informes.salidas && T.informes.salidas.filas) || [], (T.informes.inhouse && T.informes.inhouse.filas) || []));
     if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
     calcularAlertas(llegadas, { salidas, inhouse, summary });
@@ -300,8 +312,13 @@
       else chips.push('<span class="inf inf-falta"><button type="button" class="inf-ir" data-act="abrir-carga" title="Opcional: para cruzar cancelaciones y modificaciones">Summary estancia: opcional</button></span>');
     }
     if (T.informes.llegadas.size) {
+      const varios = Array.from(T.informes.llegadas.values()).filter((l) => l.rango);
+      if (varios.length) {
+        const fechas = varios.map((l) => l.fecha).sort();
+        chip('llegadas', 'llegadas', `Llegadas ${f.fechaCorta(fechas[0]).slice(0, 5)}–${f.fechaCorta(fechas[fechas.length - 1]).slice(0, 5)} · ${varios.reduce((s, l) => s + l.filas.length, 0)}`, varios[0].archivo, 'llegadas|rango');
+      }
       for (const [fecha, l] of Array.from(T.informes.llegadas.entries()).sort()) {
-        chip('llegadas', 'llegadas', `Llegadas ${f.fechaCorta(fecha).slice(0, 5)} · ${l.filas.length}`, l.archivo, `llegadas|${fecha}`);
+        if (!l.rango) chip('llegadas', 'llegadas', `Llegadas ${f.fechaCorta(fecha).slice(0, 5)} · ${l.filas.length}`, l.archivo, `llegadas|${fecha}`);
       }
     } else falta('llegadas', 'llegadas');
     if (T.informes.salidas) chip('salidas', 'salidas', `Salidas ${T.informes.salidas.fecha ? f.fechaCorta(T.informes.salidas.fecha).slice(0, 5) : ''} · ${T.informes.salidas.filas.length}`, T.informes.salidas.archivo, 'salidas');
@@ -322,6 +339,11 @@
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
     $('#dia-turno').value = T.dia || '';
+    const rango = T.rangoLlegadas();
+    for (const el of document.querySelectorAll('[data-rango]')) {
+      el.textContent = rango[el.dataset.rango];
+      el.dataset.texto = rango[el.dataset.rango];
+    }
     document.body.classList.toggle('sin-informes', n === 0 && !T.informes.servicios && !T.informes.serviciosfecha);
   }
 
@@ -425,7 +447,7 @@
         RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
         break;
       }
-      case 'llegadas': llegadasRestauradas = false; T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf)); break;
+      case 'llegadas': llegadasRestauradas = false; guardarLlegadas(inf); break;
       case 'salidas': T.informes.salidas = Object.assign({ orden }, inf); break;
       case 'inhouse': T.informes.inhouse = Object.assign({ orden }, inf); break;
       case 'servicios': T.informes.servicios = Object.assign({ orden }, inf); break;
@@ -436,6 +458,32 @@
     }
     return `${inf.nombre} → ${ui.plural(inf.filas.length, 'fila', 'filas')}`;
   }
+
+  /** Un listado de varios días se reparte en uno por día, para que nada de un día se mezcle con otro. */
+  function guardarLlegadas(inf) {
+    const dias = Array.from(new Set(inf.filas.map((r) => r.llegada).filter(Boolean))).sort();
+    if (dias.length <= 1) {
+      T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf));
+      return;
+    }
+    const rango = { desde: dias[0], hasta: dias[dias.length - 1] };
+    for (const [clave, l] of T.informes.llegadas) if (l.rango) T.informes.llegadas.delete(clave);
+    for (const dia of dias) T.informes.llegadas.set(dia, Object.assign({ orden }, inf, { filas: inf.filas.filter((r) => r.llegada === dia), fecha: dia, rango }));
+    const sinFecha = inf.filas.filter((r) => !r.llegada).length;
+    const corta = (d) => f.fechaCorta(d).slice(0, 5);
+    const avisos = [`trae varios días (${corta(rango.desde)} a ${corta(rango.hasta)}). Las pestañas de un día usan solo el del Día del turno.`];
+    if (sinFecha) avisos.push(`${ui.plural(sinFecha, 'fila', 'filas')} sin fecha de llegada válida: no se usan.`);
+    inf.avisos = avisos.concat(inf.avisos);
+  }
+
+  /** Fechas para exportar las Llegadas: desde el Día del turno hasta dos meses después. */
+  T.rangoLlegadas = () => {
+    const desde = T.dia || diaPorDefecto();
+    const [y, m, d] = desde.split('-').map(Number);
+    const ultimo = new Date(Date.UTC(y, m + 2, 0)).getUTCDate();
+    const hasta = new Date(Date.UTC(y, m + 1, Math.min(d, ultimo))).toISOString().slice(0, 10);
+    return { desde: f.fechaCorta(desde), hasta: f.fechaCorta(hasta) };
+  };
 
   function mensajes(lista, tipo) {
     if (!lista.length) return;
@@ -499,7 +547,9 @@
   function quitarInforme(clave) {
     const [id, fecha] = clave.split('|');
     if (id === 'summary' || id === 'estancia') RC.reservasTab.quitarTipo(id === 'estancia');
-    else if (id === 'llegadas') T.informes.llegadas.delete(fecha);
+    else if (id === 'llegadas' && fecha === 'rango') {
+      for (const [clave, l] of T.informes.llegadas) if (l.rango) T.informes.llegadas.delete(clave);
+    } else if (id === 'llegadas') T.informes.llegadas.delete(fecha);
     else if (id === 'siteminder') T.informes.siteminder = [];
     else if (id === 'smrooms') T.informes.smrooms = [];
     else T.informes[id] = null;

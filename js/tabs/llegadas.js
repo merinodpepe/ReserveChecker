@@ -133,9 +133,13 @@
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
-      return ui.vacio('Arrivals', 'Sube el <b>Listado de Llegadas</b> de mañana (Ulysses → Informes → favoritos → Llegadas → exportar CSV). Ejemplo: <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>');
+      const rango = T.rangoLlegadas();
+      return ui.vacio('Arrivals', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta} (Informes → favoritos → Llegadas → exportar CSV). Ejemplo: <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>`);
     }
     const an = T.calc.arrivals;
+    if (!an.length) {
+      return ui.vacio('Arrivals', `El listado de Llegadas subido no trae ninguna del <b>${ui.esc(f.fechaCorta(T.dia))}</b>. Cambia el Día del turno o súbelo desde ese día.`);
+    }
     const fechas = Array.from(new Set(an.map((a) => a.r.llegada))).sort();
     const ticks = an.filter((a) => T.marcas.ticks.has(a.r.loc)).length;
     const deps = an.filter((a) => a.deposito);
@@ -391,7 +395,8 @@
   function renderOrdenar(T) {
     const lista = T.calc.orden;
     if (!lista.length) {
-      return ui.vacio('Ordenar las hojas', 'Sube el <b>Listado de Llegadas</b> de mañana (Ulysses). Con las <b>habitaciones de SiteMinder</b> (por check-in de mañana) y el <b>summary</b> salen además las fechas de entrada.');
+      const rango = T.rangoLlegadas();
+      return ui.vacio('Ordenar las hojas', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta}. Con las <b>habitaciones de SiteMinder</b> (por check-in de mañana) y el <b>summary</b> salen además las fechas de entrada.`);
     }
     const ajustes = T.marcas.orden;
     const fuera = fueraDe(T);

@@ -618,3 +618,5 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 .orden-n small { display: block; font-size: .7rem; font-weight: 400; color: var(--texto-3); }
 .orden-sig .orden-sub { margin: 0; color: var(--texto-3); font-size: .9rem; }
 .orden-sub b { font-size: 1.15rem; color: var(--texto); }
+.canc-nombre { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+.canc-nombre .loc-copia { margin: 0; min-height: 44px; max-width: 100%; font-size: inherit; font-weight: 700; text-align: left; white-space: normal; overflow-wrap: anywhere; color: var(--texto); }

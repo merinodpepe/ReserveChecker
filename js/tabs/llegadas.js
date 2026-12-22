@@ -42,7 +42,9 @@
       e && e.reservadaEn ? `Reservada el ${momento(e.reservadaEn)}` : '',
       e && e.canceladaEn ? `Cancelada el ${momento(e.canceladaEn)}` : '',
     ].filter(Boolean);
-    return `<div class="lado lado-sm lado-canc"><span class="lado-titulo">SiteMinder</span>
+    // El nombre, grande arriba («Apellidos, Nombre») para localizar la tarjeta de un vistazo; también se copia.
+    const titulo = copias.pop();
+    return `<div class="lado lado-sm lado-canc">${titulo ? `<h4 class="canc-nombre">${boton(titulo, 'el nombre')}</h4>` : ''}<span class="lado-titulo">SiteMinder</span>
       <div class="copias">${sm.ref ? boton(sm.ref, 'la referencia') : ''}${copias.map((n) => boton(n, 'el nombre')).join('')}</div>
       <span class="sub">${datos.map(esc).join(' · ')}</span>
       <span class="importe">${f.moneda(sm.total)}</span></div>`;

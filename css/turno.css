@@ -620,3 +620,7 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 .orden-sub b { font-size: 1.15rem; color: var(--texto); }
 .canc-nombre { margin: 0; font-size: 1.5rem; line-height: 1.2; }
 .canc-nombre .loc-copia { margin: 0; min-height: 44px; max-width: 100%; font-size: inherit; font-weight: 700; text-align: left; white-space: normal; overflow-wrap: anywhere; color: var(--texto); }
+.otros-nombres { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .6rem; margin: .1rem 0 .3rem; font-size: .8rem; color: var(--texto-3); }
+.otros-nombres .loc-nombre { margin: 0; font-size: .82rem; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.orden-hoja > .otros-nombres { padding: 0 .5rem; }
+@media print { .otros-nombres { display: none; } }

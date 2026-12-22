@@ -255,11 +255,19 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 
 .canal { border-color: transparent; color: #fff; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .canal-directo { background: #1b6e34; }
-.directo-pago { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
-.directo-txt { font-size: .78rem; color: var(--texto-2); }
-.directo-pago b { font-size: 1.05rem; line-height: 1.35; padding: 0 .55rem; border-radius: 6px; color: #fff; letter-spacing: .02em; }
-.directo-pd b { background: #a34a00; }
-.directo-diners b { background: #14652d; }
+.canal-pago { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .45rem; max-width: 100%; }
+.canal-txt { font-size: .8rem; font-weight: 700; color: var(--texto-2); overflow-wrap: anywhere; }
+.canal-punto { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .3rem; }
+.apuntar { font-size: 1.1rem; line-height: 1.4; padding: 0 .55rem; border-radius: 6px; border: 2px solid transparent; color: #fff; white-space: nowrap; letter-spacing: .02em; }
+.apuntar-pd { background: #a34a00; }
+.apuntar-diners { background: #14652d; }
+.apuntar-bkt { background: #003b95; }
+.apuntar-cr { background: #5b2c83; }
+.apuntar.cr-expedia { background: #ffdd1f; border-color: #e0b400; color: #2b2100; }
+.apuntar.cr-hotelbeds { background: #c79ae8; border-color: #9c5cc9; color: #24083a; }
+.apuntar.cr-corteingles { background: #a6e8bd; border-color: #4fbd7c; color: #04331b; }
+.apuntar-duda { background: #ffe2a8; border-color: #b26a00; color: #3d2500; }
+.apuntar-falta { background: none; border: 2px dashed var(--rojo); color: var(--rojo); }
 .canal-booking { background: #003580; }
 .canal-expedia { background: #f5c518; color: #1d2733; }
 .canal-hotelbeds { background: #6a1b9a; }

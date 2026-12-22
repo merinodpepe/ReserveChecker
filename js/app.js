@@ -207,16 +207,34 @@
   const visibles = () => estado.reservas.filter((r) => pasaFiltros(r));
 
   // ---------------------------------------------------------------- render: piezas
+  /**
+   * La forma de pago que se apunta: { texto, clase, titulo } o null si no se sabe.
+   * En las directas, la de la columna del precio; en el resto, la que se deduce de Llegadas y del canal, como en Room rack.
+   */
+  function pagoApuntar(r) {
+    const directa = r.canal.id === 'directo' ? rules.etiquetaPago(r) : null;
+    if (directa) return { texto: directa.texto, clase: directa.texto === 'P.D' ? 'pd' : 'diners', titulo: directa.titulo };
+    const l = llegadas.get(baseLoc(r.loc));
+    const p = window.RC.pagos.formaPago(Object.assign({}, l, { canal: r.canal, pendiente: r.balance }));
+    if (p.texto === '?') return null;
+    const clases = { 'P.D': 'pd', BKT: 'bkt', DINERS: 'diners', CR: `cr${window.RC.ui.claseCR(r.canal)}` };
+    return { texto: p.texto, clase: p.contradictorias ? 'duda' : clases[p.texto], titulo: p.motivos.join(' · ') };
+  }
+
+  /** Canal, discreto, y al lado la forma de pago en grande. Si no se sabe, se dice que falta: no se supone. */
   function chipCanal(r) {
     const c = r.canal;
     const titulo = c.nombre ? ` title="${esc(c.nombre)}"` : '';
-    // En las directas lo que se apunta es la forma de pago: va junto al nombre y destacada. Sin saberla, solo «Directo».
-    const pago = c.id === 'directo' ? rules.etiquetaPago(r) : null;
-    if (pago && (pago.texto === 'P.D' || pago.texto === 'DINERS')) {
-      return `<span class="directo-pago directo-${pago.texto === 'P.D' ? 'pd' : 'diners'}" title="${esc(pago.titulo)}"><span class="directo-txt">${esc(c.etiqueta)} ·</span> <b>${pago.texto}</b></span>`;
-    }
     const texto = c.id === 'empresa' ? `<span class="canal-tipo">Empresa/Agencia</span> ${esc(c.etiqueta)}` : esc(c.etiqueta);
-    return `<span class="chip canal canal-${esc(c.clase)}"${titulo}>${texto}</span>`;
+    const canal = `<span class="canal canal-txt"${titulo}><i class="canal-punto canal-${esc(c.clase)}" aria-hidden="true"></i>${texto}</span>`;
+    const p = pagoApuntar(r);
+    let pago = '';
+    if (p) pago = `<b class="apuntar apuntar-${p.clase}" title="${esc(p.titulo)}">${esc(p.texto)}</b>`;
+    else if (!esCancelada(r)) {
+      const pista = llegadas.has(baseLoc(r.loc)) ? 'Las Llegadas de Ulysses no lo dicen: míralo en la extranet o el email' : 'Sube el listado de Llegadas de Ulysses de su día';
+      pago = `<b class="apuntar apuntar-falta" title="${pista}">Pago ?</b>`;
+    }
+    return `<span class="canal-pago">${canal} ${pago}</span>`;
   }
 
   // Filas del listado de Llegadas por localizador base (las da main.js): traen el código de tarifa.

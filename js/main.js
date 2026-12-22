@@ -88,6 +88,7 @@
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
+    if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(llegadas);
     if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
     recalcularNota();
   }

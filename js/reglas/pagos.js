@@ -42,6 +42,40 @@
     return !!(r.canal && r.canal.id === 'booking' && RE.bookingPrepago.test(notas(r)) && !RE.bookingCobra.test(notas(r)));
   }
 
+  /**
+   * ¿Es no reembolsable una reserva del summary? true / false / null (no se sabe: nunca se da por reembolsable sin dato).
+   * Por orden: columna «Tarifa» del summary, fila de Llegadas (código o notas) y nombre de la habitación en SiteMinder,
+   * que solo en Booking permite decir que sí se puede reembolsar (las directas no lo indican).
+   * Las de pago directo (P.D) pagan en persona y son reembolsables; si aun así un dato dice que no, se avisa (choca).
+   * @param {{pd?: boolean, tarifa?: string|null, llegada?: object, canalId?: string, sm?: {noReembolsable?: boolean}}} d
+   * @returns {{noRef: boolean|null, fuente: string, choca?: boolean}}
+   */
+  function reembolso(d) {
+    const dato = segunDatos(d);
+    if (!d.pd) return dato;
+    return dato.noRef ? Object.assign(dato, { choca: true }) : { noRef: false, fuente: 'ser pago directo (P.D)' };
+  }
+
+  function segunDatos(d) {
+    const texto = f.clave(d.tarifa || '');
+    if (texto) {
+      const codigo = texto.toUpperCase();
+      const esCodigo = !/\s/.test(codigo) && (CONFIG.TARIFA.desayuno.test(codigo) || CONFIG.TARIFA.soloAlojamiento.test(codigo));
+      if (RE.noRef.test(texto) || (esCodigo && CONFIG.TARIFA.noRef.test(codigo))) return { noRef: true, fuente: 'Tarifa del summary' };
+      if (esCodigo || /flexible|reembolsable|refundable/.test(texto)) return { noRef: false, fuente: 'Tarifa del summary' };
+    }
+    const l = d.llegada;
+    if (l) {
+      if (noRef(l)) return { noRef: true, fuente: 'Llegadas de Ulysses' };
+      if ((l.tarifa && l.tarifa.conocida) || RE.bookingCobra.test(notas(l))) return { noRef: false, fuente: 'Llegadas de Ulysses' };
+    }
+    if (d.sm && d.sm.noReembolsable !== undefined) {
+      if (d.sm.noReembolsable) return { noRef: true, fuente: 'SiteMinder' };
+      if (d.canalId === 'booking') return { noRef: false, fuente: 'SiteMinder' };
+    }
+    return { noRef: null, fuente: '' };
+  }
+
   /** Desayuno: pensión DES, tarifa que termina en DES o «-AD» en las notas. */
   function desayuno(r) {
     return String(r.pension || '').toUpperCase() === 'DES' || !!(r.tarifa && r.tarifa.desayuno) || RE.desayunoAD.test(notas(r));
@@ -134,5 +168,5 @@
     return out;
   }
 
-  return { RE, notas, noRef, desayuno, credito, senales, formaPago, peticiones };
+  return { RE, notas, noRef, reembolso, desayuno, credito, senales, formaPago, peticiones };
 });

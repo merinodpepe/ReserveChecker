@@ -176,8 +176,22 @@
     return `<span class="chip canal canal-${esc(c.clase)}"${titulo}>${texto}</span>`;
   }
 
+  // Filas del listado de Llegadas por localizador base (las da main.js): traen el código de tarifa.
+  let llegadas = new Map();
+  function reembolsoDe(r) {
+    const it = itemCruce(r);
+    const pago = rules.etiquetaPago(r);
+    return window.RC.pagos.reembolso({ pd: !!pago && pago.texto === 'P.D', tarifa: r.codigoTarifa, llegada: llegadas.get(baseLoc(r.loc)), canalId: r.canal.id, sm: it && it.e });
+  }
+  function chipReembolso(r) {
+    const { noRef, fuente, choca } = reembolsoDe(r);
+    if (noRef === null) return '<span class="chip chip-gris" title="Con los informes subidos no se puede saber">Reembolso: no se sabe</span>';
+    return `<span class="chip ${noRef ? 'chip-noref' : 'chip-gris'}" title="Según ${esc(fuente)}">${noRef ? 'No reembolsable' : 'Reembolsable'}</span>`
+      + (choca ? ' <span class="chip chip-ambar" title="Las de pago directo deberían ser reembolsables: compruébalo">Ojo: sale P.D</span>' : '');
+  }
+
   function chipsExtra(r) {
-    let h = '';
+    let h = chipReembolso(r);
     if (r.desayuno) h += `<span class="chip chip-desayuno" title="Desayuno incluido para ${r.personas} personas"><span aria-hidden="true">🍳</span> ${r.personas}<span class="sr-only"> con desayuno</span></span>`;
     if (f.clave(r.periodoTarifa) === 'dia') h += '<span class="chip chip-gris">Tarifa Dia</span>';
     return h;
@@ -279,7 +293,7 @@
   function htmlCruce(r) {
     const it = itemCruce(r);
     if (!it) return '';
-    const chips = it.chips.map((c) => `<span class="chip chip-sm chip-${c.clase}" title="Según la tarifa de SiteMinder">${esc(c.texto)}</span>`).join('');
+    const chips = it.chips.filter((c) => c.clase !== 'noref').map((c) => `<span class="chip chip-sm chip-${c.clase}" title="Según la tarifa de SiteMinder">${esc(c.texto)}</span>`).join('');
     const ok = it.avisos.length ? '' : '<span class="chip chip-sm chip-ok" title="Coincide con SiteMinder">✓ SiteMinder</span>';
     return `<div class="cruce-reserva">${ok}${chips}${it.avisos.length ? htmlAvisosCruce(it.avisos.map((a) => ({ nivel: a.nivel, texto: `SiteMinder: ${a.texto}` }))) : ''}</div>`;
   }
@@ -1021,6 +1035,7 @@
     marcarHallada,
     setCruce: (c) => { cruce = c; render(); },
     setDia: (d) => { estado.dia = d; },
+    setLlegadas: (filas) => { llegadas = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
     reservas: () => estado.reservas,
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));

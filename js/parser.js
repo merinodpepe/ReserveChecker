@@ -38,6 +38,7 @@
     // Se añaden en Ulysses solo para exportar (ver «Qué subir»).
     { campo: 'segmento', cabecera: 'Segmento', opcional: true },
     { campo: 'facturarA', cabecera: 'Facturar a', opcional: true },
+    { campo: 'codigoTarifa', cabecera: 'Tarifa', opcional: true },
   ];
 
   class ErrorImportacion extends Error {}
@@ -163,6 +164,7 @@
       // null = el export no trae la columna (no se comprueba); '' = viene vacía.
       segmento: get('segmento') === undefined ? null : texto(get('segmento')),
       facturarA: get('facturarA') === undefined ? null : texto(get('facturarA')),
+      codigoTarifa: get('codigoTarifa') === undefined ? null : texto(get('codigoTarifa')),
       archivo,
       fila: numFila,
     };

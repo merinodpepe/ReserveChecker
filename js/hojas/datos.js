@@ -102,7 +102,7 @@
     return {
       id: 'arrivals', titulo: [`Arrivals ${diaYFecha(lote.fecha)}`], orientacion: 'horizontal',
       columnas: [col('loc', 'Localizador Rsva', 159), col('llegada', 'Llegada', 116, true), col('salida', 'Salida', 113, true),
-        col('noches', 'Hab.Noches', 98, true), col('huesped', 'Huesped ↑', 200), col('habitacion', 'Habita', 46), col('cantidad', 'C.', 38, true),
+        col('noches', 'Hab.Noches', 98, true), Object.assign(col('huesped', 'Huesped', 200), { orden: true }), col('habitacion', 'Habita', 46), col('cantidad', 'C.', 38, true),
         col('producto', 'Produ', 46), col('pension', 'Pensio', 48)],
       filas, totales: totales(filas, ['noches', 'cantidad']), avisos,
     };

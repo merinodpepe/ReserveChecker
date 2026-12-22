@@ -1,6 +1,6 @@
 /*
  * Turno de noche · Hojas para imprimir: dibujo «estilo Paint».
- * Se imita lo que se hacía a mano: una captura pequeña de la tabla de Ulysses (Arial 13 px), estirada sin
+ * Se imita lo que se hacía a mano: una captura pequeña de la tabla de Ulysses (Arial 12,5 px), estirada sin
  * suavizar hasta llenar un A4 a 300 ppp, con el título pegado encima. El estirado se calcula según las filas.
  */
 (function (root, factory) {
@@ -15,7 +15,7 @@
   const A4 = { horizontal: { w: 3508, h: 2480 }, vertical: { w: 2480, h: 3508 } };
 
   // Captura, en píxeles de pantalla.
-  const LETRA = 13;
+  const LETRA = 12.5; // la medida de sus capturas: con Arial en Windows salen los mismos píxeles
   const ALTO_FILA = 22;
   const ALTO_FILA_MAX = 28; // si sobra hoja, las filas se separan hasta aquí
   const ALTO_CAB = 28;
@@ -91,26 +91,36 @@
     });
   }
 
+  /** La flechita ↑ que Ulysses pone junto a la columna por la que ordena. */
+  function flechaOrden(g, x, y) {
+    g.strokeStyle = '#222';
+    g.lineWidth = 1.3;
+    g.beginPath();
+    g.moveTo(x + 4, y - 2); g.lineTo(x + 4, y - 8.5);
+    g.moveTo(x + 0.7, y - 5.4); g.lineTo(x + 4, y - 8.7); g.lineTo(x + 7.3, y - 5.4);
+    g.stroke();
+  }
+
   /** La «captura» de Ulysses con las filas de una página. */
   function captura(hoja, d, medidas, filas, ultima) {
     const { cv, g } = lienzo(d.ancho, d.alto);
     const linea = (y, alto, color) => { g.fillStyle = color; g.fillRect(MARGEN - 2, y, d.ancho - MARGEN, alto); g.fillStyle = '#000'; };
     let x = MARGEN;
     const xs = d.columnas.map((a) => { const x0 = x; x += a; return { izq: Math.round(x0), der: Math.round(x0 + a - AIRE) }; });
-    // Dos veces en el mismo sitio: los bordes suavizados quedan más oscuros y se lee mejor en papel.
-    const marcar = (texto, px, py) => { g.fillText(String(texto), px, py); g.fillText(String(texto), px, py); };
     const escribir = (texto, i, y, fuente) => {
       if (texto === undefined || texto === '') return;
       g.font = fuente;
       const c = hoja.columnas[i];
       const sangria = i === 0 && hoja.flecha ? 24 : 0;
-      marcar(texto, c.der ? Math.round(xs[i].der - g.measureText(String(texto)).width) : xs[i].izq + sangria, y);
+      g.fillText(String(texto), c.der ? Math.round(xs[i].der - g.measureText(String(texto)).width) : xs[i].izq + sangria, y);
     };
     hoja.columnas.forEach((c, i) => {
       g.font = negrita;
-      marcar(c.cab, c.der ? Math.round(xs[i].der - Math.max(medidas[i].datos, medidas[i].cab)) : xs[i].izq + 1, 18);
+      const cx = c.der ? Math.round(xs[i].der - Math.max(medidas[i].datos, medidas[i].cab)) : xs[i].izq + 1;
+      g.fillText(c.cab, cx, 18);
+      if (c.orden) flechaOrden(g, cx + Math.round(g.measureText(c.cab).width) + 5, 18);
     });
-    linea(ALTO_CAB - 2, 2, '#d5dbe0');
+    linea(ALTO_CAB - 2, 2, '#dde3e6');
     const medio = Math.floor(d.fila / 2) - 1;
     filas.forEach((r, n) => {
       const y = ALTO_CAB + n * d.fila;
@@ -126,7 +136,7 @@
     });
     if (ultima) {
       const y = ALTO_CAB + filas.length * d.fila + 5;
-      linea(y, 2, '#d5dbe0');
+      linea(y, 2, '#dde3e6');
       hoja.columnas.forEach((c, i) => escribir(hoja.totales[c.k], i, y + 18, negrita));
     }
     return cv;

@@ -25,7 +25,8 @@
     inhouseAbierto: false,
     arriba: null, // localizador de la hoja que ahora está arriba del pilón (si se ha barajado)
     verTodo: true,
-    orden: 'llegada', // 'llegada' | 'antiguas' | 'nuevas' (las dos últimas, por hora de entrada)
+    orden: 'nuevas', // 'nuevas' | 'antiguas' (por hora de entrada) | 'llegada'
+    sentido: 'nuevas', // cómo está la bandeja de Pepe; el pilón lo sigue aunque la lista vaya por llegada
     filtros: Object.assign({}, FILTROS_INICIALES),
     vista: window.matchMedia('(min-width: 900px)').matches ? 'tabla' : 'tarjetas',
     tema: 'auto',
@@ -89,7 +90,8 @@
     estado.halladas.clear();
     estado.hechos.clear();
     estado.abiertos.clear();
-    estado.orden = 'llegada';
+    estado.orden = 'nuevas';
+    estado.sentido = 'nuevas';
     estado.inhouseAbierto = false;
     estado.arriba = null;
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
@@ -298,10 +300,10 @@
   }
 
   // Puesto de cada reserva en el pilón de papel: todas las del summary (In house incluidas) por hora de entrada.
-  // La nº 1 es la más antigua, salvo que se ordene con las nuevas arriba.
+  // La nº 1 es la más reciente, salvo que se ordene con las antiguas arriba.
   let pilon = new Map();
   function calcularPilon() {
-    const sentido = estado.orden === 'nuevas' ? -1 : 1;
+    const sentido = estado.sentido === 'nuevas' ? -1 : 1;
     const orden = estado.reservas.map((r) => ({ loc: r.loc, m: entrada(r).momento })).filter((x) => x.m)
       .sort((a, b) => a.m.localeCompare(b.m) * sentido);
     // Barajando: la marcada pasa a ser la 1 y las que iban antes se van al final, en el mismo orden.
@@ -717,7 +719,11 @@
       sincronizarControles();
       render();
     });
-    $('#orden').addEventListener('change', (e) => { estado.orden = e.target.value; render(); });
+    $('#orden').addEventListener('change', (e) => {
+      estado.orden = e.target.value;
+      if (estado.orden !== 'llegada') estado.sentido = estado.orden;
+      render();
+    });
     $('#vista-tabla').addEventListener('click', () => { estado.vista = 'tabla'; render(); });
     $('#vista-tarjetas').addEventListener('click', () => { estado.vista = 'tarjetas'; render(); });
 

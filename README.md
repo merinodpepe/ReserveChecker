@@ -4,7 +4,7 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 
 **Privacidad:** todo se procesa en tu navegador. La página principal no puede conectarse a nada (CSP `connect-src 'none'`). En `localStorage` solo se guardan preferencias de vista (tema, diseño, orientación de las hojas). Al recargar, los informes desaparecen y hay que volver a subirlos; **Borrar datos** los quita al momento.
 
-**Marcas:** lo que marcas a mano (revisadas, encontradas, separadas, pasos de la guía, welcomes, ticks, depósitos, facturas y observaciones) se guarda en `sessionStorage` por localizador, sin nombres de huéspedes (salvo lo que escribas tú en observaciones). Aguanta recargas y **Borrar datos**; se borra con **Borrar marcas** o al cerrar la pestaña. La única excepción es la pestaña **Mossos** (ver abajo), aislada en su propio marco.
+**Marcas:** lo que marcas a mano (revisadas, encontradas, separadas, pasos de la guía, welcomes, grapadas, ticks, depósitos, facturas y observaciones) se guarda en `sessionStorage` por localizador, sin nombres de huéspedes (salvo lo que escribas tú en observaciones). Aguanta recargas y **Borrar datos**; se borra con **Borrar marcas** o al cerrar la pestaña. La única excepción es la pestaña **Mossos** (ver abajo), aislada en su propio marco.
 
 ## Turno de noche: uso rápido
 

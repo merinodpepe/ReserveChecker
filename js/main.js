@@ -10,7 +10,7 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'listados', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'listados', 'reservas', 'parejas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
@@ -87,6 +87,7 @@
     T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.diaRoomRack() });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
+    T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.dia });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(llegadas);
@@ -129,10 +130,10 @@
     for (const k of CONJUNTOS) turno[k] = Array.from(T.marcas[k]);
     turno.facturas = Array.from(T.marcas.facturas);
     turno.observaciones = T.marcas.observaciones;
-    return { turno, reservas: RC.reservasTab.marcas(), dia: T.diaManual ? T.dia : null, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
+    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
   }
   /** ¿Hay algo marcado a mano? (las fechas y los avisos cerrados no cuentan). */
-  const hayMarcas = (foto) => Object.values(foto.turno).concat(Object.values(foto.reservas)).some((v) => v && v.length);
+  const hayMarcas = (foto) => Object.values(foto.turno).concat(Object.values(foto.reservas), [foto.grapadas]).some((v) => v && v.length);
 
   function guardarMarcas() {
     const foto = fotoMarcas();
@@ -152,6 +153,7 @@
       T.marcas.facturas = new Map(foto.turno.facturas);
       T.marcas.observaciones = foto.turno.observaciones || '';
       RC.reservasTab.restaurarMarcas(foto.reservas);
+      RC.tabs.parejas.restaurarMarcas(foto.grapadas);
       if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }
       T.diaInHouse = foto.diaInHouse || null;
       for (const a of foto.avisos) avisosCerrados.add(a);
@@ -162,6 +164,7 @@
   function borrarMarcas() {
     T.marcas = marcasVacias();
     RC.reservasTab.borrarMarcas();
+    RC.tabs.parejas.restaurarMarcas([]);
     recalcular();
     renderTodo();
     guardarMarcas();
@@ -179,6 +182,7 @@
     const c = T.calc;
     badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
     const cr = c.cruce && c.cruce.hay ? c.cruce.resumen : null;
+    badge('parejas', c.parejas ? c.parejas.items.length : 0, 'ambar');
     badge('cruce', cr ? (cr.rojos || cr.ambar) : 0, cr && cr.rojos ? 'rojo' : 'ambar');
     const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo')).length;
     const salA = (c.salidas || []).filter((a) => a.alertas.length).length;
@@ -290,7 +294,7 @@
     }
     if (opciones && opciones.modo && RC.tabs.llegadas) RC.tabs.llegadas.modo(opciones.modo);
     if (id === 'mossos') RC.tabs.mossos.mostrar();
-    if (id === 'nota' || id === 'imprimir' || (opciones && opciones.modo)) renderTab(id);
+    if (id === 'nota' || id === 'imprimir' || id === 'parejas' || (opciones && opciones.modo)) renderTab(id);
     if (history.replaceState) history.replaceState(null, '', `#${id}`);
     if (opciones && opciones.ancla) {
       const el = document.getElementById(opciones.ancla);
@@ -412,6 +416,7 @@
     columnasQuitadas = false;
     llegadasRestauradas = false;
     RC.reservasTab.borrar();
+    RC.tabs.parejas.borrar();
     $('#mensajes-globales').innerHTML = '';
     $('#input-archivos').value = '';
     recalcular();

@@ -1041,6 +1041,15 @@
     setDia: (d) => { estado.dia = d; },
     setLlegadas: (filas) => { llegadas = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
     reservas: () => estado.reservas,
+    /** Dónde está la hoja de una reserva (localizador base) en el pilón: puesto, separada o In house. */
+    sitio: (locBase) => {
+      const suyas = estado.reservas.filter((r) => baseLoc(r.loc) === locBase);
+      const r = suyas.find((x) => pilon.has(x.loc));
+      if (r) return Object.assign({ zona: zonaDe(pilon.get(r.loc)) }, pilon.get(r.loc));
+      if (suyas.some((x) => estado.separadas.has(x.loc))) return { separada: true };
+      if (estado.sinInhouse && suyas.some(enCasa)) return { enCasa: true };
+      return null;
+    },
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));
       return { revisadas: base.filter((r) => estado.revisadas.has(r.loc)).length, total: base.length };

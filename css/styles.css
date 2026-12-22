@@ -615,11 +615,9 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .inhouse-momento { border: 1px solid var(--borde); border-radius: 8px; padding: .4rem .7rem; margin: .5rem 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; align-items: center; }
 .inhouse-momento legend { font-weight: 700; padding: 0 .3rem; }
 @media print { .inhouse-momento { display: none; } }
-.inhouse-dia { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .9rem; margin: .5rem 0; padding: .4rem .7rem; border: 1px solid var(--borde); border-radius: 8px; }
-.inhouse-dia label { font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .btn-pd { text-decoration: none; display: inline-flex; align-items: center; }
 .rack-enlaces { display: inline-flex; flex-wrap: wrap; gap: .3rem .5rem; align-items: center; }
-@media print { .inhouse-dia, .btn-pd, .rack-enlaces .loc-enlace, .rack-enlaces .loc-abrir { display: none; } }
+@media print { .btn-pd, .rack-enlaces .loc-enlace, .rack-enlaces .loc-abrir { display: none; } }
 
 .enlaces-copia { display: inline-flex; flex-wrap: wrap; gap: .3rem; margin-left: .3rem; }
 @media print { .enlaces-copia { display: none; } }

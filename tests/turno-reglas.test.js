@@ -378,3 +378,11 @@ test('No reembolsable en Reservas del día: sin dato no se da por reembolsable',
   assert.equal(de({ tarifa: 'Tarifa BAR Desayuno incluído' }), false);
   assert.equal(P.reembolso({ pd: true, tarifa: 'BARNRSA' }).choca, true);
 });
+
+test('room rack: el brillo baja con las noches y desaparece a partir de la cuarta', () => {
+  const { recencia } = require('../js/reglas/roomrack.js');
+  const nivel = (llegada) => recencia({ llegada }, '2026-12-21').nivel;
+  assert.deepStrictEqual(['2026-12-21', '2026-12-20', '2026-12-19', '2026-12-18', '2026-12-17'].map(nivel), [0, 1, 2, 3, null]);
+  assert.strictEqual(recencia({ llegada: '2026-12-21' }, '2026-12-21').entroHoy, true);
+  assert.strictEqual(recencia({ llegada: '' }, '2026-12-21').nivel, null);
+});

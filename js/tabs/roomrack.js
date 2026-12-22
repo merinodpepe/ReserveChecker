@@ -5,12 +5,43 @@
   'use strict';
   const { format: f, ui } = window.RC;
   const esc = ui.esc;
-  const filtros = { soloPendientes: false, soloAvisos: false };
+  const filtros = { soloPendientes: false, soloAvisos: false, soloEntradas: false, entradasPrimero: false };
   const conCopias = new Set(); // en móvil, tarjetas con los botones de copiar desplegados
 
   const sm = (a, T) => (T.calc.cruce && T.calc.cruce.hay ? T.calc.cruce.porLoc.get(a.r.locBase) || null : null);
   const hayNoRef = (a, T) => a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
   const hayDes = (a, T) => a.desayuno || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'desayuno');
+
+  const diaCorto = (iso) => f.fechaCorta(iso).slice(0, 5);
+
+  function rotuloRecencia(a) {
+    if (a.nivel === null) return '';
+    const texto = a.entroHoy ? `<span aria-hidden="true">★</span> Entró el ${esc(diaCorto(a.r.llegada))}`
+      : `Lleva ${ui.plural(a.noches, 'noche', 'noches')} · entró el ${esc(diaCorto(a.r.llegada))}`;
+    return `<p class="rack-entrada">${texto}</p>`;
+  }
+
+  /** Aviso de cabecera: cuántas y cuáles entraron el día en que empezó el turno. */
+  function bloqueEntradas(an, T) {
+    const dia = T.diaRoomRack();
+    const entradas = an.filter((a) => a.entroHoy);
+    const n = entradas.length;
+    const habs = entradas.map((a) => {
+      const rev = T.marcas.welcome.has(a.r.loc);
+      return `<button type="button" class="entradas-hab${rev ? ' es-revisada' : ''}" data-act="ir-hab" data-hab="${esc(a.r.habitacion)}" title="${rev ? 'Welcome ya revisado' : 'Ir a la habitación'}">${esc(a.r.habitacion || '—')}${rev ? ' ✓' : ''}</button>`;
+    }).join('');
+    const sinRevisar = entradas.filter((a) => !T.marcas.welcome.has(a.r.loc)).length;
+    const interruptor = (id, texto, hay) => `<label class="switch"><input type="checkbox" data-act="filtro" data-filtro="${id}"${filtros[id] ? ' checked' : ''}${hay || filtros[id] ? '' : ' disabled'}> <span>${texto}</span></label>`;
+    return `<section class="entradas${n ? '' : ' sin-entradas'}" aria-label="Entradas del día en que empezó el turno">
+      <p class="entradas-titulo"><span aria-hidden="true">★</span> <b class="entradas-num">${n}</b> ${n === 1 ? 'habitación entró' : 'habitaciones entraron'} el <b>${esc(f.fechaCorta(dia))}</b>${n ? ` <span class="sub">revisa ${n === 1 ? 'esta' : 'estas'} primero · ${sinRevisar ? `${sinRevisar} sin revisar` : 'todas revisadas'}</span>` : ''}</p>
+      ${n ? `<div class="entradas-habs">${habs}</div>` : ''}
+      <div class="entradas-opciones">${interruptor('entradasPrimero', 'Las más recientes primero', an.some((a) => a.nivel !== null))}${interruptor('soloEntradas', 'Ver solo las del día', n)}
+        <label class="entradas-dia">Día en que entraste al turno <input type="date" data-act="dia-inhouse" value="${esc(dia)}"></label></div>
+      <p class="entradas-leyenda">Cuanto más brilla, más reciente:
+        ${['entró ese día', '1 noche', '2', '3'].map((t, i) => `<span class="muestra reciente-${i}">${t}</span>`).join('')}
+        <span class="muestra">4 o más</span></p>
+    </section>`;
+  }
 
   function tarjeta(a, T) {
     const r = a.r;
@@ -31,7 +62,8 @@
       ? `<p class="enlaces">Va con ${a.enlazadas.map((h) => `<button type="button" class="btn-link" data-act="ir-hab" data-hab="${esc(h)}">hab. ${esc(h)}</button>`).join(', ')}</p>` : '';
     const pend = a.pendiente && (a.pago.texto.includes('P.D'))
       ? `<span class="pend ${a.pendiente.valor > 0.004 ? 'pend-rojo' : 'pend-ok'}" title="Según ${esc(a.pendiente.fuente)}">Pendiente ${f.moneda(a.pendiente.valor)}</span>` : '';
-    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
+    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}${a.nivel === null ? '' : ` reciente reciente-${a.nivel}`}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
+      ${rotuloRecencia(a)}
       <header class="rack-cab">
         <span class="rack-num">${esc(r.habitacion || '—')}</span>
         <span class="rack-tipo">${esc(r.productoNombre)} · ${ui.personas(r)}</span>
@@ -69,7 +101,8 @@
     const hechos = an.filter((a) => T.marcas.welcome.has(a.r.loc)).length;
     const pct = an.length ? Math.round((hechos / an.length) * 100) : 0;
     const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
-    const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length));
+    const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length) && (!filtros.soloEntradas || a.entroHoy));
+    if (filtros.entradasPrimero) lista.sort((a, b) => (a.nivel === null ? 9 : a.nivel) - (b.nivel === null ? 9 : b.nivel)); // estable: a igual nivel, por habitación
     const fijas = window.RC.config.HABITACIONES_FIJAS || [];
     const llegadas = an.filter((a) => !fijas.includes(String(a.r.habitacion))).map((a) => a.r.llegada).filter(Boolean).sort();
     // El informe de SiteMinder debe llegar hasta la llegada más antigua del In House; si el que hay empieza después, se pide otro.
@@ -87,6 +120,7 @@
         </div>
         <div class="tab-botones"><button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="roomrack">Imprimir (una hoja)</button></div>
       </div>
+      ${bloqueEntradas(an, T)}
       <div class="resumen-chips">
         ${['BKT', 'P.D', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
         <span class="chip chip-noref">No ref <b>${an.filter((a) => hayNoRef(a, T)).length}</b></span>
@@ -94,9 +128,6 @@
         <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloPendientes"${filtros.soloPendientes ? ' checked' : ''}> <span>Ocultar revisados</span></label>
         <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloAvisos"${filtros.soloAvisos ? ' checked' : ''}> <span>Solo con avisos</span></label>
       </div>
-      <div class="inhouse-dia"><label>Día en que entraste al turno (el «hoy» de este In House)
-        <input type="date" data-act="dia-inhouse" value="${esc(T.diaRoomRack())}"></label>
-        <span class="sub">Hasta que hagas el cierre, el In House es de este día. Solo cambia «Sale hoy / mañana».</span></div>
       ${pideSM}
       ${sinCruce ? '<p class="mensaje mensaje-aviso">Sin Salidas ni summary cargados no se sabe el pendiente de las P.D ni si las web flexibles están pagadas.</p>' : ''}
       <div class="racks">${lista.map((a) => tarjeta(a, T)).join('') || '<p class="sin-resultados">No queda ninguna con estos filtros.</p>'}</div>`;

@@ -388,10 +388,6 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .hallada .hallada-si[aria-pressed="true"] { background: #1e6b34; }
 .hallada .hallada-no[aria-pressed="true"] { background: #c5221f; }
 
-.marcas { display: flex; align-items: center; gap: .35rem; }
-/* en la tabla solo los signos, para no ensancharla */
-.tabla .hallada button { min-width: 32px; min-height: 30px; padding: .1rem .3rem; text-align: center; }
-.tabla .hallada-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 .orden { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
 .orden select { font: inherit; min-height: 38px; max-width: 100%; padding: .25rem .5rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto); }
@@ -401,8 +397,6 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .puesto { display: flex; flex-direction: column; align-items: center; line-height: 1.25; color: var(--texto-2); font-size: .8rem; white-space: nowrap; }
 .puesto-n b { font-size: 1.6rem; color: var(--azul); }
 .puesto-zona { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .72rem; }
-.tabla .c-titular { min-width: 250px; }
-.tabla .c-titular .puesto { float: right; margin-left: .6rem; }
 .puesto-arriba { font: inherit; font-size: .72rem; margin-top: .2rem; min-height: 30px; padding: .15rem .5rem; border: 1px dashed var(--borde); border-radius: 8px; background: none; color: var(--texto-2); cursor: pointer; }
 .puesto-arriba[aria-pressed="true"] { border: 1px solid transparent; background: #1a73c8; color: #fff; font-weight: 700; }
 .separar-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: .4rem 0; }
@@ -410,9 +404,8 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .puesto-separar[aria-pressed="true"] { border-color: transparent; background: #55606e; color: #fff; font-weight: 700; }
 .elegida.tarjeta, .elegida.pilon-hoja { outline: 3px solid #1a73c8; outline-offset: 1px; }
 .reserva.elegida > td { background: color-mix(in srgb, var(--azul-claro) 70%, transparent); }
-.con-pilon { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: .8rem; align-items: start; }
+.con-pilon { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: .8rem; align-items: start; }
 .col-lista { min-width: 0; }
-.con-pilon .col-lista { overflow-x: auto; position: relative; }
 .pilon { position: sticky; top: 7.5rem; max-height: calc(100vh - 8.5rem); display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie-2); }
 .pilon-cab { font: inherit; font-weight: 700; padding: .55rem .7rem; border: 0; background: none; color: var(--texto); text-align: left; }
 .pilon-lista { list-style: none; margin: 0; padding: 0 .5rem .5rem; overflow-y: auto; display: flex; flex-direction: column; gap: .35rem; }
@@ -441,6 +434,73 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .btn-sin-inhouse { font: inherit; min-height: 38px; padding: .25rem .7rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto); cursor: pointer; }
 .btn-sin-inhouse[aria-pressed="true"] { background: #1a73c8; border-color: transparent; color: #fff; font-weight: 700; }
 .btn-sin-inhouse[aria-pressed="true"]::before { content: "✓ "; }
+/* ---------------------------------------------------------------- tiras: una reserva por fila */
+.lista { container: lista / inline-size; }
+.col-lista { container: lista / inline-size; }
+.tiras { display: flex; flex-direction: column; gap: .5rem; }
+/* Estrecho (móvil): apiladas. */
+.tarjeta.tira {
+  display: grid; gap: .5rem .7rem; padding: .7rem .8rem .6rem .95rem; align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: "titular titular" "fechas fechas" "hab pers" "pago pago" "avisos avisos" "lado lado" "rev rev" "detalle detalle";
+}
+.ti-rev { grid-area: rev; }
+.ti-titular { grid-area: titular; }
+.ti-fechas { grid-area: fechas; }
+.ti-hab { grid-area: hab; }
+.ti-pers { grid-area: pers; }
+.ti-pago { grid-area: pago; }
+.ti-lado { grid-area: lado; }
+.ti-avisos { grid-area: avisos; }
+.ti-detalle { grid-area: detalle; }
+.tira > div { min-width: 0; overflow-wrap: anywhere; }
+.ti-titular, .ti-fechas, .ti-hab, .ti-pers, .ti-pago { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.ti-titular .titular { margin: 0; font-size: 1.05rem; }
+.ti-enlaces { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .6rem; max-width: 100%; }
+.ti-enlaces .loc-ref { margin-left: 0; }
+.ti-fechas .fechas { flex-wrap: wrap; }
+.ti-lado { display: flex; justify-content: flex-end; align-items: flex-start; gap: .6rem; }
+.ti-lado .puesto { flex: 1; }
+.ti-marcas { display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.ti-marcas .hallada button { min-width: 36px; min-height: 30px; padding: .1rem .3rem; text-align: center; }
+.ti-marcas .hallada-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ti-marcas .btn-detalle { min-width: 36px; min-height: 30px; }
+.tarjeta.tira.es-revisada > .ti-rev, .tarjeta.tira.es-revisada > .ti-lado { opacity: 1; }
+.tarjeta.tira .detalle { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+
+/* Avisos: chapas seguidas, no barras a todo lo ancho. */
+.lista .canal { max-width: 100%; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.lista .chip { max-width: 100%; }
+.lista .canal { display: inline-block; }
+.lista .ref-canal { white-space: nowrap; }
+.lista .loc-ref { display: inline-block; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.lista .loc-ref > span { margin-right: .3rem; }
+.ti-pago .importe-sub, .t-pago .importe-sub { display: block; white-space: normal; max-width: 100%; }
+.ti-avisos, .t-avisos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .3rem; }
+.ti-avisos .alertas, .t-avisos .alertas { display: flex; flex-wrap: wrap; gap: .3rem; width: auto; max-width: 100%; }
+.ti-avisos .cruce-reserva, .t-avisos .cruce-reserva { margin: 0; max-width: 100%; }
+
+@container lista (min-width: 560px) {
+  .tarjeta.tira {
+    grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) 170px;
+    grid-template-areas: "rev titular fechas lado" "rev hab pers lado" "rev pago . lado" "rev avisos avisos avisos" "detalle detalle detalle detalle";
+  }
+}
+@container lista (min-width: 920px) {
+  .tarjeta.tira {
+    grid-template-columns: 76px minmax(0, 1.5fr) minmax(0, 1.35fr) minmax(0, .9fr) minmax(0, .75fr) minmax(0, 1fr) 170px;
+    grid-template-areas: "rev titular fechas hab pers pago lado" "rev avisos avisos avisos avisos avisos lado" "detalle detalle detalle detalle detalle detalle detalle";
+    grid-template-rows: auto 1fr auto;
+  }
+  .tira .t-label { display: none; }
+}
+.tira .ti-rev .revisada { flex-direction: column; gap: .15rem; font-size: .78rem; }
+
+/* En tarjetas, el puesto y las marcas van en una fila bajo el nombre, sin dejar hueco. */
+.tarjeta:not(.tira) .t-arriba { flex-direction: column; }
+.tarjeta:not(.tira) .t-lado { flex-direction: row; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; align-self: stretch; }
+.tarjeta:not(.tira) .t-pie { flex-wrap: wrap; }
+
 .inhouse { border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); margin: .6rem 0; }
 .inhouse > summary { cursor: pointer; padding: .75rem 1rem; font-size: 1.1rem; }
 .inhouse[open] { padding: 0 .5rem .5rem; }
@@ -511,6 +571,7 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
   .revisada input { width: 14px; height: 14px; }
   .puesto-arriba, .puesto-separar, .pilon, .separar-barra { display: none; }
   .con-pilon { display: block; }
+  .tarjeta.tira { break-inside: avoid; box-shadow: none; font-size: 10px; padding: .3rem .5rem; }
   .hallada button[aria-pressed="false"] { display: none; }
   .hallada button[aria-pressed="true"] { background: none !important; color: #000; border-color: #000; min-height: 0; }
   .tarjetas { grid-template-columns: 1fr 1fr; }

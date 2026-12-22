@@ -24,7 +24,7 @@
     cerrados: new Set(),
     inhouseAbierto: false,
     arriba: null, // localizador de la hoja que ahora está arriba del pilón (si se ha barajado)
-    verTodo: true,
+    verTodo: false, // el detalle, plegado hasta que se pide
     diseno: 'pilon', // 'pilon' (por llegada, con el pilón al lado) | 'hora' (por hora de entrada) | 'llegada'
     sentido: 'nuevas', // cómo está la bandeja: 'nuevas' | 'antiguas' arriba
     separadas: new Set(), // las que ya se han sacado del pilón: no cuentan
@@ -33,23 +33,25 @@
     dia: null, // «Día del turno» (main.js): día de las llegadas que se separan
     pilonAbierto: false, // solo en pantallas estrechas
     filtros: Object.assign({}, FILTROS_INICIALES),
-    vista: 'tarjetas',
+    vista: 'tiras', // 'tiras' (una reserva por fila) | 'tarjetas'
     tema: 'auto',
     hoy: f.isoHoy(),
   };
 
   // Solo se recuerda en este ordenador cómo se quiere ver la lista; de los huéspedes no se guarda nada.
   const PREFS = 'turno.reservas';
-  const OPCIONES = { diseno: ['pilon', 'hora', 'llegada'], sentido: ['nuevas', 'antiguas'], vista: ['tarjetas', 'tabla'] };
+  const OPCIONES = { diseno: ['pilon', 'hora', 'llegada'], sentido: ['nuevas', 'antiguas'], vista: ['tiras', 'tarjetas'] };
   try {
     const p = JSON.parse(localStorage.getItem(PREFS) || '{}');
-    for (const k of Object.keys(OPCIONES)) if (OPCIONES[k].includes(p[k])) estado[k] = p[k];
+    // «vista» se guarda como «forma»: la «vista» antigua se grababa sola y no dice qué se eligió.
+    const guardado = { diseno: p.diseno, sentido: p.sentido, vista: p.forma };
+    for (const k of Object.keys(OPCIONES)) if (OPCIONES[k].includes(guardado[k])) estado[k] = guardado[k];
     if (p.sinInhouse === false) estado.sinInhouse = false;
   } catch (e) { /* sin almacenamiento */ }
   function preferir(clave, valor) {
     estado[clave] = valor;
     try {
-      localStorage.setItem(PREFS, JSON.stringify({ diseno: estado.diseno, sentido: estado.sentido, vista: estado.vista, sinInhouse: estado.sinInhouse }));
+      localStorage.setItem(PREFS, JSON.stringify({ diseno: estado.diseno, sentido: estado.sentido, forma: estado.vista, sinInhouse: estado.sinInhouse }));
     } catch (e) { /* sin almacenamiento */ }
     render();
   }
@@ -506,21 +508,30 @@
     return `${f.etiquetaDia(dia.fecha)} ${etiquetaRelativa(dia.fecha)} <span class="cuenta">${plural(dia.reservas.length, 'llegada', 'llegadas')}</span>`;
   }
 
-  function filaTabla(r) {
+  // Los avisos de una reserva (Ulysses, SiteMinder y los pequeños), seguidos; vacío si no hay ninguno.
+  const htmlAvisos = (r, clase) => {
+    const h = `${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}`;
+    return h ? `<div class="${clase}">${h}</div>` : '';
+  };
+
+  /** Una reserva por fila, a todo lo ancho. Las columnas son fijas para que cuadren de una fila a otra. */
+  function tira(r) {
     const abierto = estaAbierto(r);
-    let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
-      <td class="c-rev"><div class="marcas">${htmlRevisada(r)}${htmlHallada(r)}</div></td>
-      <td class="c-titular">${htmlPuesto(r)}<span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}${htmlEntrada(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
-      <td class="c-fechas">${htmlFechas(r)}</td>
-      <td class="c-hab">${htmlHabitacion(r)}</td>
-      <td class="c-pers">${htmlPersonas(r)}</td>
-      <td class="c-pago">${htmlPago(r)}</td>
-      <td class="c-canal">${chipCanal(r)}${chipsExtra(r)}</td>
-      <td class="c-alertas">${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}</td>
-      <td class="c-det">${botonDetalle(r)}</td>
-    </tr>`;
-    if (abierto) h += `<tr class="fila-detalle ${clasesFila(r)}"><td></td><td colspan="8">${htmlDetalle(r)}</td></tr>`;
-    return h;
+    return `<article class="tarjeta tira reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}" aria-label="${esc(r.titular)} ${esc(r.loc)}">
+      <div class="ti-rev">${htmlRevisada(r)}</div>
+      <div class="ti-titular">
+        <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
+        <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
+        <div class="ti-enlaces">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</div>
+      </div>
+      <div class="ti-fechas">${htmlFechas(r)}${htmlEntrada(r)}</div>
+      <div class="ti-hab"><span class="t-label">Habitación</span>${htmlHabitacion(r)}</div>
+      <div class="ti-pers"><span class="t-label">Personas</span>${htmlPersonas(r)}</div>
+      <div class="ti-pago"><span class="t-label">Pago</span>${htmlPago(r)}</div>
+      <div class="ti-lado">${htmlPuesto(r)}<div class="ti-marcas">${htmlHallada(r)}${botonDetalle(r)}</div></div>
+      ${htmlAvisos(r, 'ti-avisos')}
+      ${abierto ? `<div class="ti-detalle">${htmlDetalle(r)}</div>` : ''}
+    </article>`;
   }
 
   function tarjeta(r) {
@@ -533,7 +544,7 @@
         </header>
         <div class="t-lado">${htmlPuesto(r)}${htmlHallada(r)}</div>
       </div>
-      ${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}
+      ${htmlAvisos(r, 't-avisos')}
       <div class="t-fechas">${htmlFechas(r)}</div>
       ${htmlEntrada(r)}
       <div class="t-grid">
@@ -552,35 +563,15 @@
     const grupos = porEntrada ? [{ clave: null, dias: agruparPorEntrada(lista) }] : agrupar(lista);
     const cabecera = porEntrada ? cabeceraEntrada : cabeceraDia;
     let h = '';
-    if (estado.vista === 'tabla') {
-      h += `<table class="tabla"><caption class="sr-only">Reservas ordenadas por ${porEntrada ? 'hora de entrada' : 'llegada'}</caption>
-        <thead><tr>
-          <th scope="col" class="c-rev"><span class="sr-only">Revisada</span>✓</th>
-          <th scope="col">Titular</th><th scope="col">Estancia</th><th scope="col">Habitación</th>
-          <th scope="col">Personas</th><th scope="col">Pago</th><th scope="col">Canal</th>
-          <th scope="col">Alertas</th><th scope="col" class="c-det"><span class="sr-only">Detalle</span></th>
-        </tr></thead>`;
-      for (const mes of grupos) {
-        const n = mes.dias.reduce((s, d) => s + d.reservas.length, 0);
-        h += '<tbody>';
-        if (!porEntrada) h += `<tr class="fila-mes"><th colspan="9" scope="colgroup"><h2>${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2></th></tr>`;
-        for (const dia of mes.dias) {
-          h += `<tr class="fila-dia"><th colspan="9" scope="rowgroup"><h3>${cabecera(dia)}</h3></th></tr>`;
-          h += dia.reservas.map(filaTabla).join('');
-        }
-        h += '</tbody>';
+    const enTiras = estado.vista === 'tiras';
+    for (const mes of grupos) {
+      const n = mes.dias.reduce((s, d) => s + d.reservas.length, 0);
+      h += '<section class="grupo-mes">';
+      if (!porEntrada) h += `<h2 class="cab-mes">${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2>`;
+      for (const dia of mes.dias) {
+        h += `<h3 class="cab-dia">${cabecera(dia)}</h3><div class="${enTiras ? 'tiras' : 'tarjetas'}">${dia.reservas.map(enTiras ? tira : tarjeta).join('')}</div>`;
       }
-      h += '</table>';
-    } else {
-      for (const mes of grupos) {
-        const n = mes.dias.reduce((s, d) => s + d.reservas.length, 0);
-        h += '<section class="grupo-mes">';
-        if (!porEntrada) h += `<h2 class="cab-mes">${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2>`;
-        for (const dia of mes.dias) {
-          h += `<h3 class="cab-dia">${cabecera(dia)}</h3><div class="tarjetas">${dia.reservas.map(tarjeta).join('')}</div>`;
-        }
-        h += '</section>';
-      }
+      h += '</section>';
     }
     return h;
   }
@@ -710,7 +701,7 @@
     $('#contenido').hidden = !hay;
     $('#tab-reservas').classList.toggle('con-datos', hay);
     if (!hay) return;
-    $('#vista-tabla').setAttribute('aria-pressed', String(estado.vista === 'tabla'));
+    $('#vista-tabla').setAttribute('aria-pressed', String(estado.vista === 'tiras'));
     $('#vista-tarjetas').setAttribute('aria-pressed', String(estado.vista === 'tarjetas'));
     document.body.dataset.vista = estado.vista;
     $('#diseno').value = estado.diseno;
@@ -837,7 +828,7 @@
     $('#diseno').addEventListener('change', (e) => preferir('diseno', e.target.value));
     $('#sentido').addEventListener('change', (e) => preferir('sentido', e.target.value));
     $('#sin-inhouse').addEventListener('click', () => preferir('sinInhouse', !estado.sinInhouse));
-    $('#vista-tabla').addEventListener('click', () => preferir('vista', 'tabla'));
+    $('#vista-tabla').addEventListener('click', () => preferir('vista', 'tiras'));
     $('#vista-tarjetas').addEventListener('click', () => preferir('vista', 'tarjetas'));
 
     $('#meses').addEventListener('click', (e) => {

@@ -239,6 +239,9 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .mas-filtros input[type="date"] { min-height: 38px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); padding: .2rem .5rem; }
 .contadores { margin: .4rem 0 0; color: var(--texto-2); font-size: .95rem; }
 .contadores b { color: var(--texto); }
+.recuento p { margin: .25rem 0 0; font-size: .95rem; }
+.recuento .recuento-ojo { padding: .4rem .6rem; border-radius: 8px; background: var(--ambar-fondo); color: var(--ambar); font-weight: 700; overflow-wrap: anywhere; }
+@media print { .recuento { display: none; } }
 
 /* ---------------------------------------------------------------- chips */
 .chip {

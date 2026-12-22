@@ -98,9 +98,33 @@
     estado.reservas = parser.ordenar(parser.combinar(estado.lotes));
     estado.alertas = rules.evaluar(estado.reservas, { hoy: estado.hoy });
     // Las marcas de reservas que ahora no están se conservan: pueden volver con el siguiente export.
+    seguirMarcas();
     const meses = new Set(estado.reservas.map((r) => r.llegada.slice(0, 7)));
     if (estado.filtros.mes !== 'todos' && !meses.has(estado.filtros.mes)) estado.filtros.mes = 'todos';
   }
+
+  /** El mismo localizador con o sin línea (summary por huésped o por estancia): la marca pasa al que esté cargado. */
+  function seguirMarcas() {
+    const locs = new Set(estado.reservas.map((r) => r.loc));
+    const nuevos = (loc) => {
+      if (locs.has(loc)) return [loc];
+      const base = baseLoc(loc);
+      const otros = estado.reservas.filter((r) => (loc === base ? baseLoc(r.loc) === base : r.loc === base)).map((r) => r.loc);
+      return otros.length ? otros : [loc];
+    };
+    for (const k of ['revisadas', 'separadas', 'hechos']) estado[k] = new Set(Array.from(estado[k]).flatMap(nuevos));
+    estado.halladas = new Map(Array.from(estado.halladas).flatMap(([loc, v]) => nuevos(loc).map((n) => [n, v])));
+    if (estado.arriba) [estado.arriba] = nuevos(estado.arriba);
+  }
+
+  /** Quita los archivos de uno de los dos summary. */
+  function quitarTipo(porEstancia) {
+    estado.lotes = estado.lotes.filter((l) => esDeEstancia(l) !== porEstancia);
+    recalcular();
+    render();
+    if (!estado.lotes.length) limpiarMensajes();
+  }
+  const esDeEstancia = (l) => !!(l.reservas[0] && l.reservas[0].porEstancia);
 
   function borrarTodo() {
     estado.lotes = [];
@@ -138,7 +162,7 @@
   function datosEjemplo() {
     const h = estado.hoy;
     const d = (n) => f.fechaCorta(sumarDias(h, n));
-    const cab = parser.COLUMNAS.map((c) => c.cabecera).join('\t');
+    const cab = parser.COLUMNAS.map((c) => (c.campo === 'titular' ? 'Cliente' : c.cabecera)).join('\t');
     const filas = [
       ['WIL/00900001', d(1), d(2), 1, 1, 'EJEMPLO , ANA', 'SELF (DIRECTOS)', 'Twin', 'Sólo Alojamiento', '102', '1 / 0', '95.00', '95.00', '0.00', `${d(-1)} 22:15`, '', '', 'Reservada', 'Individual Turistico', 'SELF (DIRECTOS)'],
       ['WIL/00900002', d(1), d(4), 1, 3, 'prueba garcía , luis', 'BOOKING.COM', 'Doble con Balcón', 'Alojamiento y Desayuno', '', '2 / 0', '412.50', '0.00', '412.50', `${d(-1)} 23:40`, '', '', 'Reservada', 'Empresa', 'SELF (DIRECTOS)'],
@@ -233,7 +257,8 @@
     } else {
       numero = '<span class="hab-libre" title="Las Dobles se asignan más tarde">sin nº</span>';
     }
-    const varias = r.estancia > 1 ? `<span class="chip chip-ambar">${r.estancia} habitaciones</span>` : '';
+    const n = Math.max(r.estancia, r.habitacionesReserva || 1);
+    const varias = n > 1 ? `<span class="chip chip-ambar">${n} habitaciones</span>` : '';
     return `<span class="tipo-hab">${esc(r.tipoHab || '—')}</span> ${numero} ${varias}`;
   }
 
@@ -695,7 +720,7 @@
   function renderArchivos() {
     const filas = estado.lotes.reduce((s, l) => s + l.reservas.length, 0);
     $('#archivos').innerHTML = estado.lotes.map((l, i) =>
-      `<span class="archivo"><span class="archivo-nombre" title="${esc(l.archivo)}">${esc(l.archivo)}</span> <span class="cuenta">${l.reservas.length}</span>` +
+      `<span class="archivo"><span class="archivo-nombre" title="${esc(l.archivo)}">${esc(l.archivo)}</span> <span class="cuenta">${esDeEstancia(l) ? 'estancia · ' : ''}${l.reservas.length}</span>` +
       `<button type="button" class="archivo-quitar" data-accion="quitar-archivo" data-indice="${i}" aria-label="Quitar ${esc(l.archivo)}">×</button></span>`
     ).join('') + `<span class="archivos-total">${plural(estado.reservas.length, 'reserva', 'reservas')}${filas !== estado.reservas.length ? ` (${filas - estado.reservas.length} repetidas)` : ''}</span>`;
   }
@@ -1026,6 +1051,8 @@
 
   window.RC.reservasTab = {
     anadirLote,
+    quitarTipo,
+    lotes: () => estado.lotes.map((l) => ({ archivo: l.archivo, porEstancia: esDeEstancia(l), n: l.reservas.length })),
     borrar: borrarTodo,
     marcas,
     restaurarMarcas,

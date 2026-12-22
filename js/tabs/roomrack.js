@@ -5,7 +5,7 @@
   'use strict';
   const { format: f, ui } = window.RC;
   const esc = ui.esc;
-  const filtros = { soloPendientes: false, soloAvisos: false, soloEntradas: false, entradasPrimero: false };
+  const filtros = { soloPendientes: false, soloAvisos: false, soloEntradas: false, entradasPrimero: false, soloGirar: false };
   const conCopias = new Set(); // en móvil, tarjetas con los botones de copiar desplegados
 
   const sm = (a, T) => (T.calc.cruce && T.calc.cruce.hay ? T.calc.cruce.porLoc.get(a.r.locBase) || null : null);
@@ -59,7 +59,10 @@
     const refCanal = cr ? { ref: cr.ref, canal: cr.e.canalSM } : sal ? { ref: sal.otaRef, canal: r.canal && r.canal.nombre } : null;
     const urlCreditos = a.girar ? window.RC.config.enlaceFacturaCreditos(r.loc) : null;
     const esPD = a.pago.texto.includes('P.D');
+    const cerrada = T.marcas.cerradas.has(r.loc);
+    // En «Solo girar» lo que apaga la tarjeta es haberla cerrado, no el welcome.
     const rev = T.marcas.welcome.has(r.loc);
+    const apagada = filtros.soloGirar ? cerrada : rev;
     const id = `wel-${ui.idSeguro(r.loc)}`;
     const rojo = a.avisos.some((x) => x.nivel === 'rojo');
     const obs = r.obs ? `<p class="obs-interna"><span class="t-label">Observaciones</span>${esc(r.obs).replace(/\n/g, '<br>')}</p>` : '';
@@ -68,7 +71,7 @@
       ? `<p class="enlaces">Va con ${a.enlazadas.map((h) => `<button type="button" class="btn-link" data-act="ir-hab" data-hab="${esc(h)}">hab. ${esc(h)}</button>`).join(', ')}</p>` : '';
     const pend = a.pendiente && (a.pago.texto.includes('P.D'))
       ? `<span class="pend ${a.pendiente.valor > 0.004 ? 'pend-rojo' : 'pend-ok'}" title="Según ${esc(a.pendiente.fuente)}">Pendiente ${f.moneda(a.pendiente.valor)}</span>` : '';
-    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}${a.nivel === null ? '' : ` reciente reciente-${a.nivel} ${claseCanal(r)}`}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
+    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${apagada ? ' es-revisada' : ''}${a.nivel === null ? '' : ` reciente reciente-${a.nivel} ${claseCanal(r)}`}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
       ${rotuloRecencia(a)}
       <header class="rack-cab">
         <span class="rack-num">${esc(r.habitacion || '—')}</span>
@@ -86,6 +89,7 @@
       </div>
       <p class="rack-canal">${ui.chipCanal(r.canal)}${ui.chipCredito(a.credito)} <span class="sub">${f.fechaCorta(r.llegada).slice(0, 5)} → ${f.fechaCorta(r.salida).slice(0, 5)}</span></p>
       ${ui.listaAlertas(a.avisos)}${enlaces}${obs}${pets}
+      ${a.girar ? `<label class="cerrar-girar"><input type="checkbox" id="cer-${ui.idSeguro(r.loc)}" data-act="cerrada" data-loc="${esc(r.loc)}"${cerrada ? ' checked' : ''}><span>${cerrada ? 'Cerrada ✓' : 'Marcar como cerrada'}</span></label>` : ''}
       <footer class="rack-pie"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="welcome" data-loc="${esc(r.loc)}"${rev ? ' checked' : ''}><span class="revisada-texto">Welcome revisado</span></label>
       <button type="button" class="btn-link rack-mas" data-act="ver-copias" data-loc="${esc(r.loc)}" aria-expanded="${conCopias.has(r.loc)}">Copiar…</button>
       <span class="rack-enlaces">
@@ -95,6 +99,15 @@
       ${urlCreditos ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(urlCreditos)}" title="Copiar el enlace de Factura Créditos de Ulysses"><span>Factura Créditos</span> <span aria-hidden="true">⧉</span></button>` : ''}
       ${refCanal ? `<button type="button" class="loc loc-ref" data-act="copiar" data-texto="${esc(refCanal.ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(refCanal.canal || 'Canal')}</span><span>${esc(refCanal.ref)}</span> <span aria-hidden="true">⧉</span></button>` : ''}</span></footer>
     </article>`;
+  }
+
+  /** Cabecera de «Solo girar»: las que hay que cerrar al hacer el cierre y cuántas faltan. */
+  function bloqueGirar(girar, T) {
+    const faltan = girar.filter((a) => !T.marcas.cerradas.has(a.r.loc)).length;
+    return `<div class="girar-cab" role="status">
+      <p><span aria-hidden="true">↻</span> ${faltan ? `Te ${faltan === 1 ? 'falta' : 'faltan'} <b>${faltan}</b> de ${girar.length} por cerrar` : girar.length ? `<b>Todas cerradas</b> (${girar.length})` : 'Hoy no hay ninguna para girar'} <span class="sub">salen el día siguiente al ${esc(f.fechaCorta(T.diaRoomRack()))}</span></p>
+      <button type="button" class="btn btn-secundario btn-pequeno" data-act="solo-girar">Ver todas las habitaciones</button>
+    </div>`;
   }
 
   function render(T) {
@@ -107,8 +120,12 @@
     const hechos = an.filter((a) => T.marcas.welcome.has(a.r.loc)).length;
     const pct = an.length ? Math.round((hechos / an.length) * 100) : 0;
     const cuenta = (t) => an.filter((a) => a.pago.texto === t).length;
-    const lista = an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length) && (!filtros.soloEntradas || a.entroHoy));
-    if (filtros.entradasPrimero) lista.sort((a, b) => (a.nivel === null ? 9 : a.nivel) - (b.nivel === null ? 9 : b.nivel)); // estable: a igual nivel, por habitación
+    const girar = an.filter((a) => a.girar);
+    const sinCerrar = girar.filter((a) => !T.marcas.cerradas.has(a.r.loc)).length;
+    const solo = filtros.soloGirar;
+    // En «Solo girar» salen todas las de girar, sin que los otros filtros escondan ninguna.
+    const lista = solo ? girar : an.filter((a) => (!filtros.soloPendientes || !T.marcas.welcome.has(a.r.loc)) && (!filtros.soloAvisos || a.avisos.length) && (!filtros.soloEntradas || a.entroHoy));
+    if (!solo && filtros.entradasPrimero) lista.sort((a, b) => (a.nivel === null ? 9 : a.nivel) - (b.nivel === null ? 9 : b.nivel)); // estable: a igual nivel, por habitación
     const fijas = window.RC.config.HABITACIONES_FIJAS || [];
     const llegadas = an.filter((a) => !fijas.includes(String(a.r.habitacion))).map((a) => a.r.llegada).filter(Boolean).sort();
     // El informe de SiteMinder debe llegar hasta la llegada más antigua del In House; si el que hay empieza después, se pide otro.
@@ -124,8 +141,9 @@
           <div class="progreso"><span class="progreso-txt">Welcomes revisados <b>${hechos}</b> / ${an.length}</span>
             <span class="barra" role="progressbar" aria-label="Welcomes revisados" aria-valuemin="0" aria-valuemax="${an.length}" aria-valuenow="${hechos}"><span class="barra-relleno w-${Math.round(pct / 5) * 5}"></span></span></div>
         </div>
-        <div class="tab-botones"><button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="roomrack">Imprimir (una hoja)</button></div>
+        <div class="tab-botones"><button type="button" class="btn btn-pequeno btn-girar" data-act="solo-girar" aria-pressed="${solo}"${girar.length || solo ? '' : ' disabled'}>↻ Solo girar (${girar.length})${girar.length && !sinCerrar ? ' ✓' : ''}</button><button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="roomrack">Imprimir (una hoja)</button></div>
       </div>
+      ${solo ? bloqueGirar(girar, T) : `
       ${bloqueEntradas(an, T)}
       <div class="resumen-chips">
         ${['BKT', 'P.D', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
@@ -136,6 +154,7 @@
       </div>
       ${pideSM}
       ${sinCruce ? '<p class="mensaje mensaje-aviso">Sin Salidas ni summary cargados no se sabe el pendiente de las P.D ni si las web flexibles están pagadas.</p>' : ''}
+      `}
       <div class="racks">${lista.map((a) => tarjeta(a, T)).join('') || '<p class="sin-resultados">No queda ninguna con estos filtros.</p>'}</div>`;
   }
 
@@ -146,6 +165,9 @@
       if (c.dataset.act === 'welcome') {
         if (c.checked) T.marcas.welcome.add(c.dataset.loc); else T.marcas.welcome.delete(c.dataset.loc);
         T.cambioMarcas('roomrack', `[data-act="welcome"][data-loc="${CSS.escape(c.dataset.loc)}"]`);
+      } else if (c.dataset.act === 'cerrada') {
+        if (c.checked) T.marcas.cerradas.add(c.dataset.loc); else T.marcas.cerradas.delete(c.dataset.loc);
+        T.cambioMarcas('roomrack', `[data-act="cerrada"][data-loc="${CSS.escape(c.dataset.loc)}"]`);
       } else if (c.dataset.act === 'dia-inhouse') {
         T.diaInHouse = c.value || null;
         T.refrescar();
@@ -155,6 +177,12 @@
       }
     });
     cont.addEventListener('click', (e) => {
+      if (e.target.closest('[data-act="solo-girar"]')) {
+        filtros.soloGirar = !filtros.soloGirar;
+        render(T);
+        cont.querySelector('.btn-girar').focus();
+        return;
+      }
       const mas = e.target.closest('[data-act="ver-copias"]');
       if (mas) {
         const abrir = mas.getAttribute('aria-expanded') !== 'true';

@@ -27,7 +27,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), facturas: new Map(), observaciones: '',
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '',
     };
   }
   T.marcas = marcasVacias();
@@ -137,7 +137,7 @@
   // ---------------------------------------------------------------- marcas: sobreviven a recargar, hasta cerrar la pestaña
   // Solo localizadores, pasos, números de factura y las observaciones; de los informes no se guarda nada.
   const CLAVE_MARCAS = 'turno.marcas';
-  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos', 'alertas'];
+  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos', 'alertas', 'cerradas'];
   const avisosCerrados = new Set();
 
   function fotoMarcas() {

@@ -98,6 +98,7 @@
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(llegadas);
+    if (RC.reservasTab && RC.reservasTab.setOtras) RC.reservasTab.setOtras([].concat((T.informes.salidas && T.informes.salidas.filas) || [], (T.informes.inhouse && T.informes.inhouse.filas) || []));
     if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
     calcularAlertas(llegadas, { salidas, inhouse, summary });
     recalcularNota();

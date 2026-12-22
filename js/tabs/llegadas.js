@@ -141,7 +141,7 @@
             <td><span class="tipo-hab">${esc(r.productoNombre || '¿tipo?')}</span> ${hab}</td>
             <td>${ui.personas(r)}</td>
             <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')} · ${f.moneda(r.total)}</span></td>
-            <td class="c-fp">${ui.chipPago(a.pago)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>
+            <td class="c-fp">${ui.chipPago(a.pago, false, a.r.canal)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>
             <td>${esc(r.horaLlegada || '')}</td>
             <td class="c-alertas">${ui.listaAlertas(a.alertas)}</td>
             <td class="c-papel">${botonesPapel(T, r.loc)}</td>

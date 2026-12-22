@@ -20,7 +20,7 @@
       <td>${esc(config.PENSIONES[r.pension] || r.pension)}${a.desayuno ? ' ' + ui.chipDes(true) : ''}<br><span class="sub">${ui.plural(r.noches || 0, 'noche', 'noches')}</span></td>
       <td>${ui.chipCanal(r.canal)}${r.otaRef ? `<span class="sub">${esc(r.otaRef)}</span>` : ''}</td>
       <td class="c-credito">${ui.chipCredito(a.credito)}</td>
-      <td class="c-fp">${ui.chipPago(a.pago)}${a.noRef ? ' ' + ui.chipNoRef(true) : ''}</td>
+      <td class="c-fp">${ui.chipPago(a.pago, false, a.r.canal)}${a.noRef ? ' ' + ui.chipNoRef(true) : ''}</td>
       <td class="c-imp">${importes}</td>
       <td class="c-alertas">${ui.listaAlertas(a.alertas)}${pets}${notas}</td>
     </tr>`;

@@ -204,6 +204,10 @@ textarea, select { font: inherit; color: inherit; }
 .wel-noref { color: var(--rojo); background: var(--rojo-fondo); }
 .wel-des { color: var(--ambar); background: var(--ambar-fondo); }
 .wel-girar { color: var(--cr); background: var(--cr-fondo); }
+/* «CR» y «Girar» rellenos del color del canal; texto oscuro para leerse igual en tema claro y oscuro. */
+.fp.cr-expedia, .wel.cr-expedia { background: #ffdd1f; border-color: #e0b400; color: #2b2100; }
+.fp.cr-hotelbeds, .wel.cr-hotelbeds { background: #c79ae8; border-color: #9c5cc9; color: #24083a; }
+.fp.cr-corteingles, .wel.cr-corteingles { background: #a6e8bd; border-color: #4fbd7c; color: #04331b; }
 .pend { font-weight: 700; font-size: .95rem; }
 .pend-rojo { color: var(--rojo); }
 .pend-ok { color: var(--verde); }

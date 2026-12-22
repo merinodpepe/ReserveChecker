@@ -70,6 +70,7 @@
   <nav class="pestanas" aria-label="Pestañas del turno">
     <div class="pestanas-lista" role="tablist" id="pestanas">
       <button type="button" role="tab" class="pestana" id="pt-checklist" data-tab="checklist" aria-controls="tab-checklist" aria-selected="true">Guía<span class="badge" data-badge="checklist"></span></button>
+      <button type="button" role="tab" class="pestana" id="pt-listados" data-tab="listados" aria-controls="tab-listados" aria-selected="false">Guía de listados</button>
       <button type="button" role="tab" class="pestana" id="pt-reservas" data-tab="reservas" aria-controls="tab-reservas" aria-selected="false">Reservas del día<span class="badge" data-badge="reservas"></span></button>
       <button type="button" role="tab" class="pestana" id="pt-cruce" data-tab="cruce" aria-controls="tab-cruce" aria-selected="false">Cruce SiteMinder<span class="badge" data-badge="cruce"></span></button>
       <button type="button" role="tab" class="pestana" id="pt-salidas" data-tab="salidas" aria-controls="tab-salidas" aria-selected="false">Salidas<span class="badge" data-badge="salidas"></span></button>
@@ -92,7 +93,7 @@
     </div>
   </section>
   <div id="aviso-columnas" class="aviso-columnas" role="status" hidden></div>
-  <details class="cambios-marta">
+  <details class="cambios-marta" id="cambios-marta">
     <summary>Cambios hechos en Marta (para deshacerlos)</summary>
     <p>Apuntados la noche del 21 al 22/12. Se cambian en Ulysses → Configuración de columna.</p>
     <h3>Llegadas (arrivals)</h3>
@@ -129,6 +130,7 @@
           <li><b>SiteMinder, reservas</b> <code>reservations_summary_report (16).csv</code></li>
           <li><b>SiteMinder, habitaciones</b> (opcional) <code>reservations_room_stays_report (7).csv</code></li>
         </ul>
+        <p>Columnas y de dónde sale cada uno: <button type="button" class="enlace" data-act="ir" data-tab="listados">Guía de listados</button>.</p>
       </details>
       <div class="checklist-cab">
         <h2>Guía del turno <span class="cuenta">solo lo que la web te hace</span></h2>
@@ -137,6 +139,96 @@
       </div>
       <p class="proximo-aviso" id="proximo-aviso"></p>
       <ol class="guia" id="checklist"></ol>
+    </section>
+
+    <!-- ============================================================ GUÍA DE LISTADOS -->
+    <section id="tab-listados" class="tab" role="tabpanel" aria-labelledby="pt-listados" hidden>
+      <div class="listados">
+        <h1>Guía de listados</h1>
+        <p>Pulsa un informe para ver de dónde sale y qué columnas lleva. Los CSV de Ulysses se suben con su nombre original.</p>
+        <details class="ficha" id="listado-summary">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Summary de reservas</b> <span class="ficha-que">Una fila por reserva de las creadas entre ayer y hoy.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Reservas → Lista</em>, filtra por <b>fecha de creación</b> (ayer → hoy) y exporta la tabla.</dd>
+            <dt>Archivo</dt><dd><code>summary_20261221.xlsx</code></dd>
+            <dt>Para qué</dt><dd>Pestaña Reservas del día: avisos de cada reserva y cruce con SiteMinder. También completa las Llegadas.</dd>
+            <dt>Columnas</dt><dd><p>Con estos nombres. El orden da igual, salvo que el primer «Alojamiento» es el tipo y el segundo el número.</p><ol class="cols"><li>Localizador PMS</li><li>Llegada</li><li>Salida</li><li>Noches</li><li>Cliente</li><li>Booker</li><li>Alojamiento <small>(tipo)</small></li><li>Pensión</li><li>Alojamiento <small>(n.º)</small></li><li>Ocupación</li><li>Total</li><li>Fecha de creación</li><li>Tipo</li><li>Estado</li></ol><p><b>Antes de exportar</b>, en «Configuración de columna» pasa a Visible:</p><ol class="cols cols-extra"><li>Segmento</li><li>Facturar a</li><li>Total pagado</li><li>Balance</li><li>Tarifa</li></ol><p><b>Cuando ya esté subido</b>, vuelve a pasarlas a Oculto.</p></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-llegadas">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Llegadas (arrivals)</b> <span class="ficha-que">Las reservas que llegan mañana.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Informes → fav → arrivals</em>, con la fecha de mañana.</dd>
+            <dt>Archivo</dt><dd><code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code></dd>
+            <dt>Para qué</dt><dd>Pestañas Llegadas de mañana (comparar con SiteMinder, habitaciones por asignar) y Hojas para imprimir (Arrivals).</dd>
+            <dt>Columnas</dt><dd><p>21 columnas sin cabecera, <b>en este orden</b>:</p><ol class="cols"><li>ReservationRoomStayPMSLocator</li><li>Llegada</li><li>Salida</li><li>GuestName</li><li>Adultos</li><li>Niño</li><li>Código alojamiento</li><li>ADR</li><li>Precio total</li><li>Código de tarifa</li><li>ProductAccommodationCode</li><li>ProfileBookerName</li><li>Juniors</li><li>Infantes</li><li>Hora de llegada</li><li>BoardCode</li><li>PaymentTypeCode</li><li>ReservationRemark</li><li>ReservationRoomStayOTALocator</li><li>ReservationRoomStayRemark</li><li>ReservationRoomStayPrivateRemark</li></ol><p>Con las 13 originales también se lee, pero sin canal, tipo de habitación, niños, juniors, hora, pago ni notas. Cómo volver a las originales: <button type="button" class="enlace" data-act="abrir-marta">Cambios hechos en Marta</button>.</p></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-salidas">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Salidas (departure)</b> <span class="ficha-que">Quién se va, con lo pagado y lo pendiente de cada uno.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Informes → favoritos → salidas / departure</em>. Fecha <b>tomorrow</b> antes del cierre; <b>today</b> después.</dd>
+            <dt>Archivo</dt><dd><code>Listado de Salidas - Wilson Barcelona - 21122026.csv</code></dd>
+            <dt>Para qué</dt><dd>Pestaña Salidas (créditos y saldos), Room rack y Hojas para imprimir (Salidas).</dd>
+            <dt>Columnas</dt><dd><p>El archivo no trae cabecera, así que <b>no toques las columnas</b>: cuenta el orden. Sus nombres en «Configuración de columna» no los tengo (pendiente). Este es el orden que lee la web:</p><ol class="cols"><li>localizador</li><li>llegada</li><li>salida</li><li>noches</li><li>hora de salida</li><li>huésped</li><li>país</li><li>habitación</li><li>cantidad</li><li>tipo</li><li>(vacía)</li><li>adultos</li><li>juniors</li><li>niños</li><li>infantes</li><li>pensión</li><li>reservador</li><li>localizador OTA</li><li>grupo</li><li>total reserva</li><li>email</li><li>total folio</li><li>pagado</li><li>pendiente</li><li>tipo de pago</li><li>nota del canal</li><li>nota de la reserva</li></ol></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-alojados">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Huéspedes Alojados (In House)</b> <span class="ficha-que">Quién está alojado y en qué habitación.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Informes → fav → In House</em>. Para imprimir a cocina, comprueba que sale la fecha posterior al cierre.</dd>
+            <dt>Archivo</dt><dd><code>Listado de Huespedes Alojados - Wilson Barcelona - 21122026.csv</code></dd>
+            <dt>Para qué</dt><dd>Pestaña Room rack, y en Mossos para saber la habitación de cada huésped.</dd>
+            <dt>Columnas</dt><dd><p>El archivo no trae cabecera, así que <b>no toques las columnas</b>: cuenta el orden. Sus nombres en «Configuración de columna» no los tengo (pendiente). Este es el orden que lee la web:</p><ol class="cols"><li>huésped</li><li>localizador</li><li>llegada</li><li>día de la semana</li><li>salida</li><li>día de la semana</li><li>país</li><li>habitación</li><li>cantidad</li><li>tipo</li><li>adultos</li><li>juniors</li><li>niños</li><li>infantes</li><li>pensión</li><li>reservador</li><li>(vacía)</li><li>(vacía)</li><li>total reserva</li><li>tipo de pago</li><li>(vacía)</li><li>nota del canal</li><li>nota de la reserva</li><li>observaciones internas</li><li>(vacías hasta la 28)</li></ol></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-servicios">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Servicios (Service)</b> <span class="ficha-que">Los desayunos de mañana, habitación por habitación.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Informes → favoritos → Service</em>, con fecha <b>tomorrow</b>.</dd>
+            <dt>Archivo</dt><dd><code>Listado de Servicios - Wilson Barcelona - 21122026.csv</code></dd>
+            <dt>Para qué</dt><dd>Hojas para imprimir: Service (va a cocina).</dd>
+            <dt>Columnas</dt><dd><p>19 columnas sin cabecera; no las toques. Los nombres en mayúscula inicial son los que se ven en Ulysses:</p><ol class="cols"><li>Habitacion</li><li>Fecha</li><li>Huesped</li><li>Pension</li><li>Canti</li><li>Pax</li><li>Adult</li><li>Junio</li><li>Ninos</li><li>Infant</li><li>Producto</li><li>Cantidad <small>(importe)</small></li><li>Reservador</li><li>grupo</li><li>llegada</li><li>salida</li><li>localizador</li><li>localizador OTA</li><li>(vacía)</li></ol></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-serviciosfecha">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>Servicios por Fecha (service_by_date)</b> <span class="ficha-que">Los desayunos de cada día, desde mañana hasta fin de mes.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Informes → favoritos → service_by_date</em>, desde mañana hasta final de mes.</dd>
+            <dt>Archivo</dt><dd><code>Listado de Servicios por Fecha - Wilson Barcelona - 21122026.csv</code></dd>
+            <dt>Para qué</dt><dd>Hojas para imprimir: Service By date (va a cocina).</dd>
+            <dt>Columnas</dt><dd><p>Las mismas 19 columnas y en el mismo orden que <button type="button" class="enlace" data-act="abrir-listado" data-listado="servicios">Servicios</button>.</p></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-sm-reservas">
+          <summary><span class="ficha-prog ficha-sm">SiteMinder</span> <b>reservations_summary_report</b> <span class="ficha-que">Las reservas de los canales con precio y estado (nueva, modificada o cancelada).</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd>En SiteMinder, pon la fecha <b>mañana – mañana</b>. Desde qué menú se descarga: pendiente.</dd>
+            <dt>Archivo</dt><dd><code>reservations_summary_report (16).csv</code></dd>
+            <dt>Para qué</dt><dd>Llegadas de mañana y cruce con el summary.</dd>
+            <dt>Columnas</dt><dd><p>Con cabecera; el orden da igual.</p><ol class="cols"><li>Channel reference</li><li>Guest names</li><li>Check-in</li><li>Check-out</li><li>Channel</li><li>Affiliated Channel</li><li>Referral</li><li>Booking status</li><li>Total price</li></ol></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-sm-habitaciones">
+          <summary><span class="ficha-prog ficha-sm">SiteMinder</span> <b>reservations_room_stays_report <small>(opcional)</small></b> <span class="ficha-que">Una fila por habitación: tipo y tarifa, personas y cuándo se reservó.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd>SiteMinder. Menú y filtro: pendiente.</dd>
+            <dt>Archivo</dt><dd><code>reservations_room_stays_report (7).csv</code></dd>
+            <dt>Para qué</dt><dd>Cruce SiteMinder: tipo de habitación, personas, desayuno y no reembolsable.</dd>
+            <dt>Columnas</dt><dd><p>Con cabecera; el orden da igual.</p><ol class="cols"><li>Booking Reference</li><li>Channel Name</li><li>Affiliated Channel</li><li>Booked At</li><li>Modified At</li><li>Cancelled At</li><li>Room</li><li>Check - In</li><li>Check - Out</li><li>Guests</li><li>Adults</li><li>Children</li><li>Infants</li></ol></dd>
+          </dl>
+        </details>
+        <details class="ficha" id="listado-mossos">
+          <summary><span class="ficha-prog ficha-ul">Ulysses</span> <b>txt de Mossos</b> <span class="ficha-que">El listado de huéspedes que se envía a los Mossos.</span></summary>
+          <dl>
+            <dt>De dónde</dt><dd><em>Principal → Recepción → Auditoría nocturna</em>; al cerrar el día, descarga el txt.</dd>
+            <dt>Archivo</dt><dd>El <code>.txt</code> que descarga Ulysses (se suelta dentro de la pestaña Mossos).</dd>
+            <dt>Para qué</dt><dd>Pestaña Mossos: limpiarlo antes de enviarlo.</dd>
+            <dt>Columnas</dt><dd><p>No hay que configurar columnas.</p></dd>
+          </dl>
+        </details>
+        <p class="listados-pie">Falta por saber: cómo se descarga cada CSV en Ulysses y desde qué menú salen los dos de SiteMinder.</p>
+      </div>
     </section>
 
     <!-- ============================================================ RESERVAS DEL DÍA (ReserveChecker) -->

@@ -1,5 +1,5 @@
 /*
- * ReserveChecker · Pestaña «Reservas del día» del Turno de noche. Todo en memoria: nada se envía ni se guarda.
+ * ReserveChecker · Pestaña «Reservas del día» del Turno de noche. Todo en memoria: nada se envía (las marcas las guarda main.js en la pestaña).
  * La carga de archivos, el tema y «Borrar datos» los lleva main.js; aquí llegan los lotes ya leídos.
  */
 (function () {
@@ -8,7 +8,7 @@
   const $ = (sel) => document.querySelector(sel);
   const esc = f.escapeHtml;
 
-  // ---------------------------------------------------------------- estado (solo memoria)
+  // ---------------------------------------------------------------- estado (en memoria)
   const FILTROS_INICIALES = {
     mes: 'todos', buscar: '', ocultarHoy: false, soloAlertas: false, canceladas: false,
     ocultarRevisadas: false, verSM: true, creacionDesde: '', creacionHasta: '', alerta: null,
@@ -97,11 +97,7 @@
   function recalcular() {
     estado.reservas = parser.ordenar(parser.combinar(estado.lotes));
     estado.alertas = rules.evaluar(estado.reservas, { hoy: estado.hoy });
-    const locs = new Set(estado.reservas.map((r) => r.loc));
-    for (const s of [estado.revisadas, estado.halladas, estado.separadas, estado.hechos, estado.abiertos]) {
-      for (const loc of s.keys()) if (!locs.has(loc)) s.delete(loc);
-    }
-    if (!locs.has(estado.arriba)) estado.arriba = null;
+    // Las marcas de reservas que ahora no están se conservan: pueden volver con el siguiente export.
     const meses = new Set(estado.reservas.map((r) => r.llegada.slice(0, 7)));
     if (estado.filtros.mes !== 'todos' && !meses.has(estado.filtros.mes)) estado.filtros.mes = 'todos';
   }
@@ -110,18 +106,31 @@
     estado.lotes = [];
     estado.reservas = [];
     estado.alertas = new Map();
-    estado.revisadas.clear();
-    estado.halladas.clear();
-    estado.hechos.clear();
     estado.abiertos.clear();
-    estado.separadas.clear();
     estado.elegida = null;
     estado.dia = null;
     estado.inhouseAbierto = false;
-    estado.arriba = null;
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
     sincronizarControles();
     limpiarMensajes();
+    render();
+  }
+
+  // ---------------------------------------------------------------- marcas hechas a mano (main.js las guarda en la pestaña)
+  const marcas = () => ({
+    revisadas: Array.from(estado.revisadas), halladas: Array.from(estado.halladas), separadas: Array.from(estado.separadas),
+    hechos: Array.from(estado.hechos), arriba: estado.arriba,
+  });
+  function restaurarMarcas(m) {
+    if (!m) return;
+    estado.revisadas = new Set(m.revisadas);
+    estado.halladas = new Map(m.halladas);
+    estado.separadas = new Set(m.separadas);
+    estado.hechos = new Set(m.hechos);
+    estado.arriba = m.arriba || null;
+  }
+  function borrarMarcas() {
+    restaurarMarcas({});
     render();
   }
 
@@ -395,7 +404,8 @@
     const faltan = estado.reservas.filter((r) => r.llegada === estado.dia && !esCancelada(r) && !estado.separadas.has(r.loc)).length;
     let h = '';
     if (faltan) h += `<button type="button" class="btn btn-secundario btn-pequeno" data-accion="separar-todas">Separar las ${faltan} que llegan el ${f.fechaCorta(estado.dia).slice(0, 5)}</button>`;
-    if (estado.separadas.size) h += `<span>${plural(estado.separadas.size, 'separada', 'separadas')}, fuera del pilón</span> <button type="button" class="btn-link" data-accion="devolver-todas">deshacer</button>`;
+    const fuera = estado.reservas.filter((r) => estado.separadas.has(r.loc)).length;
+    if (fuera) h += `<span>${plural(fuera, 'separada', 'separadas')}, fuera del pilón</span> <button type="button" class="btn-link" data-accion="devolver-todas">deshacer</button>`;
     $('#separar-barra').innerHTML = h;
   }
 
@@ -1017,6 +1027,9 @@
   window.RC.reservasTab = {
     anadirLote,
     borrar: borrarTodo,
+    marcas,
+    restaurarMarcas,
+    borrarMarcas,
     render,
     contarRojos,
     htmlFicha,

@@ -2,7 +2,9 @@
 
 Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulysses) y de SiteMinder de golpe, la web reconoce cada uno y te va guiando por los pasos de la checklist que puede hacer por ti, avisándote solo de lo raro.
 
-**Privacidad:** todo se procesa en tu navegador. La página principal no puede conectarse a nada (CSP `connect-src 'none'`). Solo se guarda en `localStorage` el tema claro/oscuro. Al recargar, los datos desaparecen; **Borrar datos** los quita al momento. La única excepción es la pestaña **Mossos** (ver abajo), aislada en su propio marco.
+**Privacidad:** todo se procesa en tu navegador. La página principal no puede conectarse a nada (CSP `connect-src 'none'`). En `localStorage` solo se guardan preferencias de vista (tema, diseño, orientación de las hojas). Al recargar, los informes desaparecen y hay que volver a subirlos; **Borrar datos** los quita al momento.
+
+**Marcas:** lo que marcas a mano (revisadas, encontradas, separadas, pasos de la guía, welcomes, ticks, depósitos, facturas y observaciones) se guarda en `sessionStorage` por localizador, sin nombres de huéspedes (salvo lo que escribas tú en observaciones). Aguanta recargas y **Borrar datos**; se borra con **Borrar marcas** o al cerrar la pestaña. La única excepción es la pestaña **Mossos** (ver abajo), aislada en su propio marco.
 
 ## Turno de noche: uso rápido
 

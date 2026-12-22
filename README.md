@@ -9,8 +9,9 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 ## Turno de noche: uso rápido
 
 1. Abre la web y suelta los 5 informes en la zona de carga (o **Cargar informes**). Arriba ves cuáles están cargados y cuáles faltan.
-2. La pestaña **Guía** lista solo los pasos automatizados, en orden: reservas del día (§3), salidas (§4), room rack (§5), SiteMinder ↔ Ulysses (§6), arrivals (§6–7), Mossos (§8), créditos con FRA (§10) y nota para el jefe. Cada paso muestra lo raro que ha encontrado (rojo = hay que actuar, ámbar = mirar) o «✓ Nada raro», y un botón **Ir →** a su herramienta. Marca el paso al acabar.
-3. A las 23:00 (puertas en 50) y a las 2:00 (cierre) sale un aviso grande. Con **Activar avisos del navegador** también te llega como notificación.
+2. La pestaña **Alertas** junta lo que hay que mirar sí o sí (reserva de SiteMinder que no está en Ulysses, P.D con tarifa no reembolsable y los rojos de las demás pestañas), ordenado por urgencia; cada una se marca como resuelta. Una reserva solo se da por ausente si está subido el Listado de Llegadas de su día.
+3. La pestaña **Guía** lista solo los pasos automatizados, en orden: reservas del día (§3), salidas (§4), room rack (§5), SiteMinder ↔ Ulysses (§6), arrivals (§6–7), Mossos (§8), créditos con FRA (§10) y nota para el jefe. Cada paso muestra lo raro que ha encontrado (rojo = hay que actuar, ámbar = mirar) o «✓ Nada raro», y un botón **Ir →** a su herramienta. Marca el paso al acabar.
+4. A las 23:00 (puertas en 50) y a las 2:00 (cierre) sale un aviso grande. Con **Activar avisos del navegador** también te llega como notificación.
 
 ### Qué informes exportar
 

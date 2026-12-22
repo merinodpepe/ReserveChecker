@@ -10,7 +10,7 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'listados', 'reservas', 'parejas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'alertas', 'listados', 'reservas', 'parejas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
@@ -27,7 +27,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), facturas: new Map(), observaciones: '',
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), facturas: new Map(), observaciones: '',
     };
   }
   T.marcas = marcasVacias();
@@ -92,7 +92,22 @@
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(llegadas);
     if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
+    calcularAlertas(llegadas, { salidas, inhouse, summary });
     recalcularNota();
+  }
+
+  function calcularAlertas(llegadas, o) {
+    const sm = reglas.cruce.entradasSM(siteminderCombinado(), habitacionesCombinado());
+    const juntas = reglas.alertas.reunir({
+      comparacion: reglas.alertas.comparar(sm, { llegadas, summary: o.summary, salidas: o.salidas }),
+      inhouse: o.inhouse,
+      cruce: T.calc.cruce,
+      salidas: T.calc.salidas,
+      roomrack: T.calc.roomrack,
+      arrivals: T.calc.arrivals,
+      reservas: RC.reservasTab && RC.reservasTab.graves ? RC.reservasTab.graves() : [],
+    });
+    T.calc.alertas = { lista: reglas.alertas.ordenar(juntas.lista, T.dia), sinComprobar: juntas.sinComprobar };
   }
 
   function recalcularNota() {
@@ -122,7 +137,7 @@
   // ---------------------------------------------------------------- marcas: sobreviven a recargar, hasta cerrar la pestaña
   // Solo localizadores, pasos, números de factura y las observaciones; de los informes no se guarda nada.
   const CLAVE_MARCAS = 'turno.marcas';
-  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos'];
+  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos', 'alertas'];
   const avisosCerrados = new Set();
 
   function fotoMarcas() {
@@ -180,6 +195,7 @@
   }
   function renderBadges() {
     const c = T.calc;
+    badge('alertas', c.alertas ? c.alertas.lista.filter((a) => !T.marcas.alertas.has(a.id)).length : 0, 'rojo');
     badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
     const cr = c.cruce && c.cruce.hay ? c.cruce.resumen : null;
     badge('parejas', c.parejas ? c.parejas.items.length : 0, 'ambar');

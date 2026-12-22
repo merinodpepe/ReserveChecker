@@ -1032,6 +1032,12 @@
     borrarMarcas,
     render,
     contarRojos,
+    // Para la pestaña Alertas: los rojos de cada reserva y si es P.D con tarifa no reembolsable.
+    graves: () => estado.reservas.map((r) => ({
+      r,
+      alertas: alertasDe(r).filter((a) => a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc))),
+      choca: !esCancelada(r) && !!reembolsoDe(r).choca,
+    })).filter((x) => x.alertas.length || x.choca),
     htmlFicha,
     pendientes,
     marcarRevisada,

@@ -94,3 +94,31 @@ test('solo con el Listado de Llegadas el orden sale del localizador; los grupos 
   assert.equal(s.hoja.nombre, 'AAA , GRUPO');
   assert.equal(s.monton, null);
 });
+
+test('las canceladas siguen en la pila, donde entraron, y se juntan con la del mismo huésped', () => {
+  const cancelada = (ref, reservadaEn, nombres) => Object.assign(hab(ref, reservadaEn, ''), { huespedes: nombres, estado: 'cancelled', canceladaEn: '2026-12-21 09:00' });
+  const todas = rooms.concat(
+    cancelada('R-B0', '2026-12-05 10:00', ['Bea Bosco']),
+    cancelada('R-Z', '2026-12-18 12:00', ['YAGO SOLO']),
+  );
+  const h = O.hojas({ llegadas, rooms: todas, summary, dia: '2026-12-22' });
+  assert.equal(h.length, 7);
+  const [vieja, suelta] = ['sm:R-B0', 'sm:R-Z'].map((id) => h.find((x) => x.id === id));
+  assert.equal(vieja.nombre, 'BOSCO , BEA');
+  assert.equal(vieja.cancelada, '2026-12-21 09:00');
+  assert.equal(suelta.nombre, 'SOLO, YAGO');
+  // Por hora de entrada: la de YAGO, entre las noches del 21 y del 17.
+  assert.deepEqual(ids(O.montones(h, {}, new Set())[1]), ['SOLO,', 'BOSCO', 'BOSCO', 'ZUCCA']);
+
+  const s = O.siguiente(h, {}, new Set(['WIL/00100400']));
+  assert.deepEqual(s.hojas.map((x) => [x.hoja.id, x.puesto]), [['WIL/00100200', 2], ['sm:R-B0', 3]]);
+  assert.deepEqual(s.despues.map((x) => x.nombre), ['CANO , EVA', 'SOLO, YAGO', 'ZUCCA , ANA']);
+  // La que falta no descuadra a las demás: se quita y las de detrás suben.
+  const sin = O.siguiente(h, {}, new Set(['WIL/00100400', 'sm:R-B0']));
+  assert.deepEqual(sin.hojas.map((x) => [x.hoja.id, x.puesto, x.total]), [['WIL/00100200', 2, 3]]);
+});
+
+test('nombre de SiteMinder como en Ulysses: apellido delante', () => {
+  assert.equal(O.apellidoPrimero(['Nora Ejemplo']), 'Ejemplo, Nora');
+  assert.equal(O.apellidoPrimero(['PEREZ JUAN', 'ana perez']), 'PEREZ, JUAN');
+});

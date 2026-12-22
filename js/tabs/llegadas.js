@@ -171,7 +171,7 @@
   const tiene = (conjunto, h) => h.locs.some((l) => conjunto.has(l));
   const fueraDe = (T) => new Set(T.calc.orden.filter((h) => tiene(T.marcas.ordenados, h) || tiene(T.marcas.noEncontrados, h)).map((h) => h.id));
   const cuenta = (T, h) => orden().cuenta(h, T.marcas.orden);
-  /** «Bakka , Adel» → «Bakka, Adel» (solo al enseñarlo: el orden usa el nombre tal cual, como la hoja Arrivals). */
+  /** «Ejemplo , Nora» → «Ejemplo, Nora» (solo al enseñarlo: el orden usa el nombre tal cual, como la hoja Arrivals). */
   const quien = (h) => esc(h.nombre.replace(/\s+,/g, ','));
 
   const diaMes = (m) => `${m.slice(8, 10)}/${m.slice(5, 7)}`;
@@ -187,25 +187,38 @@
 
   const botonOrden = (act, id, texto, clase) => `<button type="button" class="${clase || 'btn btn-secundario btn-mini'}" data-act="${act}" data-id="${esc(id)}">${texto}</button>`;
 
-  function tarjetaSiguiente(T, s) {
-    if (!s) return '<p class="todo-ok orden-fin">✓ No queda ninguna hoja por sacar.</p>';
+  const chipCancelada = (h) => (h.cancelada ? `<span class="chip chip-sm chip-rojo">Cancelada${typeof h.cancelada === 'string' ? ` el ${diaMes(h.cancelada)}` : ''}</span>` : '');
+
+  function sitioHtml(s) {
+    if (!s.monton) return '<p class="orden-sitio">No sé dónde está: sube las habitaciones de SiteMinder para saber cuándo entró.</p>';
+    const lados = [s.delante && `detrás de <b>${quien(s.delante)}</b>`, s.detras && `delante de <b>${quien(s.detras)}</b>`].filter(Boolean);
+    return `<p class="orden-sitio"><span class="orden-monton">${MONTONES[s.monton].en}</span> <span class="orden-puesto">puesto <b>${s.puesto}</b> de ${s.total}</span> <span class="orden-zona">${s.zona}</span></p>
+      <p class="orden-lados">${lados.length ? lados.join(' y ') : 'Es la única que queda ahí'}</p>`;
+  }
+
+  /** Una de las hojas del huésped que toca, con su sitio y sus botones. */
+  function hojaSiguiente(s, varias) {
     const h = s.hoja;
-    let donde = '<p class="orden-sitio">No sé dónde está: no tiene número ni fecha.</p>';
-    if (s.monton) {
-      const lados = [s.delante && `detrás de <b>${quien(s.delante)}</b>`, s.detras && `delante de <b>${quien(s.detras)}</b>`].filter(Boolean);
-      donde = `<p class="orden-sitio"><span class="orden-monton">${MONTONES[s.monton].en}</span> <span class="orden-puesto">puesto <b>${s.puesto}</b> de ${s.total}</span> <span class="orden-zona">${s.zona}</span></p>
-        <p class="orden-lados">${lados.length ? lados.join(' y ') : 'Es la única que queda ahí'}</p>`;
-    }
+    const estadoHoja = h.cancelada ? `<p class="orden-cancelada">${chipCancelada(h)} <b>Apártala.</b></p>`
+      : varias ? '<p class="orden-vale"><span class="chip chip-sm">Esta es la que vale</span></p>' : '';
     const mod = h.modificada
       ? `<p class="orden-ojo">Modificada el ${diaMes(h.modificada)}${s.puestoSiModificada ? `: si no está ahí, mira hacia el puesto ${s.puestoSiModificada}` : ''}.</p>` : '';
-    const sigue = s.despues.length ? `<p class="sub">Después: ${s.despues.map((x) => quien(x)).join(' · ')}</p>` : '';
+    return `<div class="orden-una${h.cancelada ? ' es-cancelada' : ''}">${estadoHoja}
+      ${sitioHtml(s)}
+      <p class="sub">${entro(h)} · ${ui.plural(h.noches, 'noche', 'noches')}${h.habitaciones > 1 ? ` · ${h.habitaciones} habitaciones` : ''}${h.ref ? ` · ref. ${esc(h.ref)}` : ''}</p>
+      ${mod}
+      <div class="orden-botones">${botonOrden('orden-sacar', h.id, 'Ya la tengo', 'btn btn-primario')}${botonOrden('orden-no', h.id, 'No está', 'btn btn-secundario')}</div></div>`;
+  }
+
+  function tarjetaSiguiente(T, s) {
+    if (!s) return '<p class="todo-ok orden-fin">✓ No queda ninguna hoja por sacar.</p>';
+    const varias = s.hojas.length > 1;
+    const sigue = s.despues.length ? `<p class="sub">Después: ${s.despues.map(quien).join(' · ')}</p>` : '';
     return `<section class="orden-sig" aria-label="Siguiente por orden alfabético">
       <p class="sub">Siguiente por orden alfabético</p>
-      <h3 class="orden-nombre">${quien(h)}</h3>
-      ${donde}
-      <p class="sub">${entro(h)} · ${ui.plural(h.noches, 'noche', 'noches')}${h.habitaciones > 1 ? ` · ${h.habitaciones} habitaciones` : ''} · ${esc(h.id)}</p>
-      ${mod}
-      <div class="orden-botones">${botonOrden('orden-sacar', h.id, 'Ya la tengo', 'btn btn-primario')}${botonOrden('orden-no', h.id, 'No la encuentro', 'btn btn-secundario')}</div>
+      <h3 class="orden-nombre">${quien(s.hoja)}</h3>
+      ${varias ? `<p><b>Tiene ${s.hojas.length} hojas</b> con las mismas fechas de llegada.</p>` : ''}
+      ${s.hojas.map((x) => hojaSiguiente(x, varias)).join('')}
       ${sigue}</section>`;
   }
 
@@ -217,12 +230,12 @@
       <button type="button" class="btn-link" data-act="orden-noche" data-id="${m.id}">Cambiar</button></p>`;
     const filas = m.hojas.map((h, i) => {
       const abierta = vista.abierta === h.id;
-      const toca = s && s.hoja.id === h.id;
-      return `<li class="orden-hoja${toca ? ' es-siguiente' : ''}">
+      const toca = s && s.hojas.some((x) => x.hoja.id === h.id);
+      return `<li class="orden-hoja${toca ? ' es-siguiente' : ''}${h.cancelada ? ' es-cancelada' : ''}">
         <button type="button" class="orden-fila" data-act="orden-elegir" data-id="${esc(h.id)}" aria-expanded="${abierta}">
           <b class="orden-n">${i + 1}</b><span class="orden-quien">${quien(h)}</span>
-          <span class="orden-cuando">${esc(cuando(h))}${h.modificada ? ' · modif.' : ''}</span></button>
-        ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
+          <span class="orden-cuando">${esc(cuando(h))}${h.modificada ? ' · modif.' : ''}${h.cancelada ? ' · <b class="orden-canc">cancelada</b>' : ''}</span></button>
+        ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-no', h.id, 'No está')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
       </li>`;
     }).join('');
     const vueltas = juntas ? '' : `<button type="button" class="btn-link" data-act="orden-vuelta" data-id="${m.id}" aria-pressed="${!!T.marcas.orden[`vuelta${info.clave}`]}">Dar la vuelta</button>`;
@@ -245,7 +258,17 @@
     const lista = T.calc.orden.filter((h) => tiene(conjunto, h)).sort(orden().porNombre);
     if (!lista.length) return '';
     return `<details class="orden-apartadas" data-detalles="${id}"${vista.detalles[id] ? ' open' : ''}><summary>${titulo} <span class="cuenta">${lista.length}</span></summary>
-      <ul>${lista.map((h) => `<li><span>${quien(h)}</span> ${botonOrden('orden-devolver', h.id, 'Devolver')}</li>`).join('')}</ul></details>`;
+      <ul>${lista.map((h) => `<li><span>${quien(h)} <span class="sub">${esc(cuando(h))}${h.ref ? ` · ref. ${esc(h.ref)}` : ''}</span> ${chipCancelada(h)}</span> ${botonOrden('orden-devolver', h.id, 'Devolver')}</li>`).join('')}</ul></details>`;
+  }
+
+  /** Si faltan varias de la misma noche, lo normal es que estén juntas en otro sitio. */
+  function mismaNoche(T) {
+    const noches = new Map();
+    for (const h of T.calc.orden) {
+      if (h.noche && tiene(T.marcas.noEncontrados, h)) noches.set(h.noche, (noches.get(h.noche) || []).concat(h));
+    }
+    return Array.from(noches).filter(([, l]) => l.length > 1)
+      .map(([n, l]) => `<p class="orden-ojo">Faltan ${l.length} que entraron el ${diaMes(n)} (${l.map(quien).join(' · ')}): seguramente están juntas en otro sitio.</p>`).join('');
   }
 
   function renderOrdenar(T) {
@@ -261,9 +284,10 @@
     const seg = (v, texto) => `<button type="button" class="btn-seg" data-act="orden-juntas" data-id="${v}" aria-pressed="${(ajustes.juntas || 'no') === v}">${texto}</button>`;
     const contadas = lista.filter((h) => cuenta(T, h));
     const fueraN = contadas.filter((h) => fuera.has(h.id)).length;
+    const canceladas = contadas.filter((h) => h.cancelada).length;
     const conFecha = lista.some((h) => h.deHoy !== null);
     return `<div class="orden impr-no">
-      <p class="sub">Hojas de las llegadas del ${esc(f.etiquetaDia(dia))}: ${contadas.length}. El puesto es aproximado.</p>
+      <p class="sub">Hojas de las llegadas del ${esc(f.etiquetaDia(dia))}: ${contadas.length}${canceladas ? ` (${ui.plural(canceladas, 'cancelada', 'canceladas')})` : ''}. El puesto es aproximado.${T.informes.siteminder.length || T.informes.smrooms.length ? '' : ' Sin SiteMinder no sé cuáles canceladas hay.'}</p>
       <div class="orden-cab">
         <span>Las de hoy:</span> <div class="vista" role="group" aria-label="¿Has guardado las de hoy en el carpetero?">${seg('no', 'Aparte')}${seg('una', 'Guardadas una a una')}${seg('monton', 'Montón puesto delante')}</div>
         <span class="orden-hechas"><b>${fueraN}</b> de ${contadas.length} fuera</span>
@@ -274,7 +298,8 @@
         <div>${tarjetaSiguiente(T, s)}
           ${sinHoja(T)}
           ${apartadas(T, T.marcas.ordenados, 'sacadas', 'Sacadas')}
-          ${apartadas(T, T.marcas.noEncontrados, 'no', 'No encontradas')}</div>
+          ${apartadas(T, T.marcas.noEncontrados, 'no', 'Hojas que faltan')}
+          ${mismaNoche(T)}</div>
         <div class="orden-montones">${montones.map((m) => montonHtml(T, m, s)).join('')}</div>
       </div></div>`;
   }

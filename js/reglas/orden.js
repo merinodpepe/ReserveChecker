@@ -5,13 +5,14 @@
  * de arriba (la más nueva) abajo, poniendo cada una delante en su día. Así las noches van en descendente y, dentro
  * de una misma noche, la más antigua queda delante. Las entradas hoy siguen aparte, como en la bandeja (la más
  * nueva arriba), hasta que se guardan. Las hechas a mano puede que no tengan hoja: no se cuentan en el carpetero.
+ * Las canceladas siguen en la pila, donde entraron: se cuentan y hay que apartarlas.
  * El orden de entrada lo da el número del localizador de Ulysses (crece con la fecha de creación), así que
  * basta el Listado de Llegadas; las fechas salen de SiteMinder («Booked At») y del summary.
  */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
   const deps = isNode
-    ? { format: require('../format.js'), comun: require('../informes/comun.js'), llegadas: require('./llegadas.js'), cruce: require('./cruce.js') }
+    ? { format: require('../format.js'), rules: require('../rules.js'), comun: require('../informes/comun.js'), llegadas: require('./llegadas.js'), cruce: require('./cruce.js') }
     : Object.assign({ llegadas: root.RC.reglas.llegadas, cruce: root.RC.reglas.cruce }, root.RC);
   const api = factory(deps);
   if (isNode) module.exports = api;
@@ -22,8 +23,9 @@
   const c = deps.comun;
   const L = deps.llegadas;
   const X = deps.cruce;
+  const rules = deps.rules;
 
-  /** 'WIL/00121279/…' → 121279. Los grupos (GWIL) llevan otra numeración: null. */
+  /** 'WIL/00100300/…' → 100300. Los grupos (GWIL) llevan otra numeración: null. */
   function numero(loc) {
     const m = String(loc || '').match(/^(?!G)[A-Z]{2,4}\/(\d+)/);
     return m ? Number(m[1]) : null;
@@ -44,21 +46,45 @@
   /** Canales que siempre entran por SiteMinder: si no casan, no es que se hicieran a mano. */
   const POR_SITEMINDER = ['booking', 'expedia', 'hotelbeds', 'corteingles'];
 
-  /** El mismo orden que la hoja Arrivals: por huésped, como lo escribe Ulysses. */
-  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }) || (a.id < b.id ? -1 : 1);
+  /** El mismo orden que la hoja Arrivals: por huésped, como lo escribe Ulysses. Las de un mismo nombre, seguidas. */
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+    || a.grupo.localeCompare(b.grupo) || (a.cancelada ? 1 : 0) - (b.cancelada ? 1 : 0)
+    || (b.momento || '').localeCompare(a.momento || '') || (a.id < b.id ? -1 : 1);
+
+  /**
+   * Nombre de SiteMinder («Nora Ejemplo») como lo escribiría Ulysses («Ejemplo, Nora»). Si un acompañante repite
+   * una palabra, esa es el apellido; si no, se toma la primera como nombre.
+   */
+  function apellidoPrimero(nombres) {
+    const palabras = String(nombres[0] || '').split(' ').filter(Boolean);
+    if (palabras.length < 2) return palabras.join(' ');
+    const otros = new Set(nombres.slice(1).flatMap((n) => c.tokensNombre(n)));
+    const i = palabras.findIndex((p) => c.tokensNombre(p).some((t) => otros.has(t)));
+    const apellidos = i === -1 ? palabras.slice(1) : [palabras[i]];
+    return `${apellidos.join(' ')}, ${palabras.filter((p) => !apellidos.includes(p)).join(' ')}`;
+  }
 
   /**
    * @param {{llegadas: Array, summary?: Array, sm?: Array, rooms?: Array, dia: string}} o  dia = fecha de llegada
-   * @returns {Array} una hoja por reserva (varias habitaciones = una), sin orden particular
+   * @returns {Array} una hoja por reserva (varias habitaciones = una), también las canceladas; sin orden particular.
+   *   «grupo» junta las del mismo huésped y llegada (canceladas y rehechas).
    */
   function hojas(o) {
     const filas = (o.llegadas || []).filter((r) => !o.dia || r.llegada === o.dia);
     const grupos = L.gruposDeLlegadas(filas);
 
-    const entradas = X.entradasSM(o.sm, o.rooms).filter((e) => e.estado !== 'cancelled');
+    const todas = X.entradasSM(o.sm, o.rooms);
+    const entradas = todas.filter((e) => e.estado !== 'cancelled');
     const exactos = new Map(filas.filter((r) => r.otaRef).map((r) => [r.otaRef, r.locBase]).concat(c.refsDeSummary(o.summary)));
     const smDe = new Map();
     for (const [i, g] of L.emparejar(entradas, grupos, null, exactos)) smDe.set(g.locBase, entradas[i]);
+
+    // Canceladas del día: las de SiteMinder (con su reserva de Ulysses si está en el summary) y las solo de Ulysses.
+    const activos = new Set(grupos.map((g) => g.locBase));
+    const canceladasSM = todas.filter((e) => e.estado === 'cancelled' && e.llegada === o.dia);
+    const canceladasU = L.gruposDeSummary((o.summary || []).filter((r) => rules.esCancelada(r)), o.dia).filter((g) => !activos.has(g.locBase));
+    const uDe = new Map(Array.from(L.emparejar(canceladasSM, canceladasU, null, exactos), ([i, g]) => [canceladasSM[i], g]));
+    const sueltas = canceladasU.filter((g) => !Array.from(uDe.values()).includes(g));
 
     const creada = new Map();
     for (const s of o.summary || []) {
@@ -83,47 +109,75 @@
     const corte = o.dia ? diaAntes(o.dia) : '';
     const haySM = entradas.some((e) => e.llegada === o.dia);
 
-    return grupos.map((g) => {
-      const e = smDe.get(g.locBase);
-      let n = numero(g.locBase);
-      const momento = momentoDe(g.locBase);
+    /** Completa una hoja con dónde cae: número, noche y si es de las de hoy. */
+    function situar(h, locBase, hora, horaUlysses) {
+      let n = numero(locBase);
       let antes = '';
       let despues = '';
-      if (!momento && n !== null) {
+      if (!hora && n !== null) {
         for (const [k, m] of conocidos) {
           if (k < n) antes = m;
           else if (k > n) { despues = m; break; }
         }
       }
-      // Sin número (grupo) pero con hora: se coloca entre las de su hora.
-      if (n === null && momento) {
-        const previas = conocidos.filter((p) => p[1] <= momento);
+      // Sin número (grupo, o cancelada que solo está en SiteMinder) pero con hora: se coloca entre las de su hora.
+      if (n === null && hora) {
+        const previas = conocidos.filter((p) => p[1] <= hora);
         n = previas.length ? previas[previas.length - 1][0] + 0.5 : 0;
       }
       // La noche se sabe por la hora de creación (o la de SiteMinder); sin ella, solo si las vecinas coinciden.
-      const suNoche = noche(creada.get(g.locBase) || momento) || (noche(antes) === noche(despues) ? noche(antes) : '');
+      const suNoche = noche(horaUlysses || hora) || (noche(antes) === noche(despues) ? noche(antes) : '');
       let deHoy = null; // null = no se sabe cuándo entró
       if (corte && suNoche) deHoy = suNoche >= corte;
       else if (corte && noche(antes) >= corte) deHoy = true;
       else if (corte && despues && noche(despues) < corte) deHoy = false;
-      return {
+      return Object.assign(h, { n, momento: hora, antes, despues, noche: suNoche, deHoy });
+    }
+
+    const activas = grupos.map((g) => {
+      const e = smDe.get(g.locBase);
+      const nombre = g.filas[0].huespedOriginal || g.huesped;
+      return situar({
         id: g.locBase,
         locs: g.filas.map((r) => r.loc),
-        nombre: g.filas[0].huespedOriginal || g.huesped,
+        nombre,
+        grupo: `${c.claveNombre(nombre)}|${g.llegada}`,
+        ref: (e && e.ref) || g.filas[0].otaRef || '',
         llegada: g.llegada,
         salida: g.salida,
         noches: g.filas[0].noches,
         habitaciones: g.habitaciones,
-        n,
-        momento,
-        antes,
-        despues,
         modificada: (e && e.modificadaEn) || '',
-        noche: suNoche,
+        cancelada: false,
         aMano: haySM && !e && !POR_SITEMINDER.includes(g.canalId),
-        deHoy,
-      };
+      }, g.locBase, momentoDe(g.locBase), creada.get(g.locBase));
     });
+
+    const cancelada = (e, g) => {
+      const nombre = g ? g.filas[0].titularOriginal || g.huesped : apellidoPrimero(e.nombres);
+      const llegada = g ? g.llegada : e.llegada;
+      const salida = g ? g.salida : e.salida;
+      return situar({
+        id: g ? g.locBase : `sm:${e.ref}`,
+        locs: g ? g.filas.map((r) => r.loc) : [`sm:${e.ref}`],
+        nombre,
+        grupo: `${c.claveNombre(nombre)}|${llegada}`,
+        ref: e ? e.ref : '',
+        llegada,
+        salida,
+        noches: llegada && salida ? f.diasEntre(llegada, salida) : null,
+        habitaciones: 1,
+        modificada: '',
+        cancelada: (e && e.canceladaEn) || true,
+        aMano: haySM && !e && !POR_SITEMINDER.includes(g.canalId),
+      }, g ? g.locBase : '', (e && e.reservadaEn) || (g && creada.get(g.locBase)) || '', g && creada.get(g.locBase));
+    };
+    const out = activas.concat(canceladasSM.map((e) => cancelada(e, uDe.get(e))), sueltas.map((g) => cancelada(null, g)));
+
+    // Con el mismo huésped, el nombre de la que vale (como sale en Arrivals).
+    const deGrupo = new Map(activas.map((h) => [h.grupo, h.nombre]));
+    for (const h of out) if (h.cancelada && deGrupo.has(h.grupo)) h.nombre = deGrupo.get(h.grupo);
+    return out;
   }
 
   /** La que entró más tarde, primero. */
@@ -183,27 +237,40 @@
   const ZONAS = ['principio', 'centro', 'final'];
   const zona = (n, total) => ZONAS[Math.floor(((n - 1) * 3) / total)];
 
-  /** La siguiente por orden alfabético y dónde está: puesto, zona y las hojas de al lado. */
+  /**
+   * El siguiente huésped por orden alfabético, con todas las hojas que le quedan (la que vale primero) y dónde está
+   * cada una: puesto, zona y las hojas de al lado.
+   */
   function siguiente(lista, ajustes, fuera) {
     const quedan = lista.filter((h) => cuenta(h, ajustes) && !(fuera && fuera.has(h.id))).sort(porNombre);
     if (!quedan.length) return null;
-    const hoja = quedan[0];
-    const out = { hoja, despues: quedan.slice(1, 4), monton: null };
-    for (const m of montones(lista, ajustes, fuera)) {
-      const i = m.hojas.findIndex((h) => h.id === hoja.id);
-      if (i === -1) continue;
-      Object.assign(out, {
-        monton: m.id, puesto: i + 1, total: m.hojas.length, zona: zona(i + 1, m.hojas.length),
-        delante: m.hojas[i - 1] || null, detras: m.hojas[i + 1] || null,
-      });
-      // Una modificación puede haberse vuelto a guardar delante ese día: segundo sitio donde mirar.
-      if (hoja.modificada) {
-        const j = m.hojas.filter((h) => h.id !== hoja.id && h.noche > noche(hoja.modificada)).length;
-        if (j !== i) out.puestoSiModificada = j + 1;
+    const pilas = montones(lista, ajustes, fuera);
+    const sitio = (hoja) => {
+      const out = { hoja, monton: null };
+      for (const m of pilas) {
+        const i = m.hojas.findIndex((h) => h.id === hoja.id);
+        if (i === -1) continue;
+        Object.assign(out, {
+          monton: m.id, puesto: i + 1, total: m.hojas.length, zona: zona(i + 1, m.hojas.length),
+          delante: m.hojas[i - 1] || null, detras: m.hojas[i + 1] || null,
+        });
+        // Una modificación puede haberse vuelto a guardar delante ese día: segundo sitio donde mirar.
+        if (hoja.modificada) {
+          const j = m.hojas.filter((h) => h.id !== hoja.id && h.noche > noche(hoja.modificada)).length;
+          if (j !== i) out.puestoSiModificada = j + 1;
+        }
       }
+      return out;
+    };
+    const grupo = quedan[0].grupo;
+    const despues = [];
+    for (const h of quedan) {
+      if (h.grupo === grupo || despues.some((x) => x.grupo === h.grupo)) continue;
+      despues.push(h);
+      if (despues.length === 3) break;
     }
-    return out;
+    return Object.assign(sitio(quedan[0]), { hojas: quedan.filter((h) => h.grupo === grupo).map(sitio), despues });
   }
 
-  return { numero, noche, hojas, cuenta, montones, siguiente, porNombre, zona };
+  return { numero, noche, apellidoPrimero, hojas, cuenta, montones, siguiente, porNombre, zona };
 });

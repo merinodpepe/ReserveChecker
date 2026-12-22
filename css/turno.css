@@ -429,3 +429,17 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
   .hoja-pagina + .hoja-pagina { break-before: page; }
   body[data-imprimir="hojas"] .saltar, body[data-imprimir="hojas"] noscript, body[data-imprimir="hojas"] .aviso-columnas { display: none !important; }
 }
+
+/* ---------------------------------------------------------------- Alertas */
+.al-falta { margin: 0 0 12px; padding: 8px 12px 8px 30px; border: 1px dashed var(--borde); border-radius: 8px; font-size: .9rem; }
+.al-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 900px; }
+.al-item { border: 1px solid var(--borde); border-left: 6px solid #c62828; border-radius: 8px; padding: 10px 14px; overflow-wrap: anywhere; }
+.al-item p { margin: 4px 0 0; }
+.al-item.es-resuelta { border-left-color: #2e7d32; opacity: .7; }
+.al-cab { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; }
+.al-cuando { font-weight: 700; white-space: nowrap; }
+.al-texto { font-size: .92rem; }
+.al-pie { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: space-between; margin-top: 8px; }
+.al-enlaces { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.al-resueltas { margin-top: 14px; }
+.al-resueltas summary { cursor: pointer; margin-bottom: 8px; }

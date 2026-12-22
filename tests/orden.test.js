@@ -111,11 +111,13 @@ test('las canceladas siguen en la pila, donde entraron, y se juntan con la del m
   assert.deepEqual(ids(O.montones(h, {}, new Set())[1]), ['SOLO,', 'BOSCO', 'BOSCO', 'ZUCCA']);
 
   const s = O.siguiente(h, {}, new Set(['WIL/00100400']));
-  assert.deepEqual(s.hojas.map((x) => [x.hoja.id, x.puesto]), [['WIL/00100200', 2], ['sm:R-B0', 3]]);
+  // El puesto cuenta solo las activas; aparte, dónde estaría si nadie ha quitado las canceladas.
+  assert.deepEqual(s.hojas.map((x) => [x.hoja.id, x.puesto, x.total, x.conCanceladas]),
+    [['WIL/00100200', 1, 2, { puesto: 2, total: 4 }], ['sm:R-B0', 3, 4, null]]);
   assert.deepEqual(s.despues.map((x) => x.nombre), ['CANO , EVA', 'SOLO, YAGO', 'ZUCCA , ANA']);
   // La que falta no descuadra a las demás: se quita y las de detrás suben.
   const sin = O.siguiente(h, {}, new Set(['WIL/00100400', 'sm:R-B0']));
-  assert.deepEqual(sin.hojas.map((x) => [x.hoja.id, x.puesto, x.total]), [['WIL/00100200', 2, 3]]);
+  assert.deepEqual(sin.hojas.map((x) => [x.hoja.id, x.puesto, x.total, x.conCanceladas]), [['WIL/00100200', 1, 2, { puesto: 2, total: 3 }]]);
 });
 
 test('nombre de SiteMinder como en Ulysses: apellido delante', () => {

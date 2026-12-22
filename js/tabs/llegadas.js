@@ -5,8 +5,8 @@
   'use strict';
   const { format: f, ui } = window.RC;
   const esc = ui.esc;
-  const vista = { modo: 'comparacion', abierta: null, detalles: {} };
-  const historial = []; // lo sacado en «Ordenar», para deshacer
+  // «ficha»: la hoja que no aparece y se está mirando, y dónde ({ id, donde: 'sig' | 'fila' | 'falta' }).
+  const vista = { modo: 'comparacion', abierta: null, detalles: {}, ficha: null };
 
   const fechaSM = (sm) => `${f.fechaCorta(sm.llegada).slice(0, 5)} → ${sm.salida ? f.fechaCorta(sm.salida).slice(0, 5) : '¿?'}`;
 
@@ -14,6 +14,37 @@
     return `<div class="lado lado-sm"><span class="lado-titulo">SiteMinder</span>
       <b>${esc(sm.titular)}</b>${sm.nombres.length > 1 ? ` <span class="sub">(+${sm.nombres.length - 1})</span>` : ''}
       <span class="sub">${esc(sm.canalSM)}${sm.afiliado && sm.afiliado !== sm.canalSM ? ` · ${esc(sm.afiliado)}` : ''} · ${esc(sm.ref)} · ${fechaSM(sm)}</span>
+      <span class="importe">${f.moneda(sm.total)}</span></div>`;
+  }
+  /**
+   * Cancelada en SiteMinder y ya fuera de Ulysses: todo lo que se sabe y, con un clic, lo que se pega en el
+   * buscador del correo (la referencia y, si no sale, el nombre en los dos órdenes).
+   */
+  function canceladaSM(sm, e) {
+    const nombres = sm.nombres.length ? sm.nombres : [sm.titular];
+    const limpio = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+    // Los dos órdenes salen de la misma deducción: así uno de los dos acierta aunque SiteMinder lo traiga al revés.
+    const alReves = limpio(window.RC.reglas.orden.apellidoPrimero(nombres));
+    const [apellidos, nombre] = alReves.split(', ');
+    const copias = Array.from(new Set([nombre ? `${nombre} ${apellidos}` : alReves, alReves])).filter(Boolean);
+    const mismos = new Set([limpio(nombres[0]).toLowerCase()]);
+    const otros = nombres.slice(1).map(limpio).filter((n) => !mismos.has(n.toLowerCase()) && mismos.add(n.toLowerCase()));
+    const boton = (texto, que) => `<button type="button" class="loc loc-copia" data-act="copiar" data-texto="${esc(texto)}" title="Copiar ${que} para buscarlo en el email"><span>${esc(texto)}</span> <span aria-hidden="true">⧉</span></button>`;
+    const momento = (m) => `${f.fechaCorta(m.slice(0, 10))} ${m.slice(11, 16)}`.trim();
+    const habs = e ? e.habitaciones.map((h) => h.habitacion).filter(Boolean) : [];
+    const noches = sm.llegada && sm.salida ? f.diasEntre(sm.llegada, sm.salida) : 0;
+    const datos = [
+      otros.length ? `También: ${otros.join(', ')}` : '',
+      [sm.canalSM, sm.afiliado !== sm.canalSM ? sm.afiliado : ''].filter(Boolean).join(' · '),
+      `${fechaSM(sm)}${noches ? ` · ${noches} ${noches === 1 ? 'noche' : 'noches'}` : ''}`,
+      habs.join(' + '),
+      e && e.adultos ? `${e.adultos} ad.${e.ninos ? ` + ${e.ninos} ${e.ninos === 1 ? 'niño' : 'niños'}` : ''}` : '',
+      e && e.reservadaEn ? `Reservada el ${momento(e.reservadaEn)}` : '',
+      e && e.canceladaEn ? `Cancelada el ${momento(e.canceladaEn)}` : '',
+    ].filter(Boolean);
+    return `<div class="lado lado-sm lado-canc"><span class="lado-titulo">SiteMinder</span>
+      <div class="copias">${sm.ref ? boton(sm.ref, 'la referencia') : ''}${copias.map((n) => boton(n, 'el nombre')).join('')}</div>
+      <span class="sub">${datos.map(esc).join(' · ')}</span>
       <span class="importe">${f.moneda(sm.total)}</span></div>`;
   }
   function ladoU(g) {
@@ -45,6 +76,8 @@
       return ui.vacio('Comparación SiteMinder ↔ Ulysses', 'Sube el <b>informe de reservas de SiteMinder</b> (llegada mañana–mañana, exportar CSV; ej. <code>reservations_summary_report (16).csv</code>) y el <b>Listado de Llegadas</b> de mañana (ej. <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>).');
     }
     const cmp = T.calc.comparacion;
+    const fuentes = T.fuentesFicha();
+    const porRef = new Map(window.RC.reglas.cruce.entradasSM(fuentes.sm, fuentes.rooms).map((e) => [e.ref, e]));
     return cmp.fechas.map((d) => {
       const fuente = d.fuente === 'llegadas' ? 'Listado de Llegadas' : d.fuente === 'summary' ? 'summary de reservas (solo trae las creadas en el turno)' : null;
       let h = `<section class="bloque cmp-dia"><h3>Llegadas del ${esc(f.etiquetaDia(d.fecha))}${fuente ? ` <span class="sub">comparado con el ${fuente}</span>` : ''}</h3>`;
@@ -62,7 +95,7 @@
       h += grupo('rojo', 'Canceladas en SiteMinder que siguen activas en Ulysses',
         d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, 'Cancelar en Ulysses.')), true);
       h += grupo('gris', 'Canceladas en SiteMinder (ya no están en Ulysses)',
-        d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', ladoSM(x.sm), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
+        d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', canceladaSM(x.sm, porRef.get(x.sm.ref)), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
       h += grupo('ambar', 'Modificadas en SiteMinder',
         d.modificadas.map((x) => item(x.nivel, `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
       const difs = d.coinciden.filter((x) => x.precio.distinto);
@@ -189,15 +222,72 @@
 
   const chipCancelada = (h) => (h.cancelada ? `<span class="chip chip-sm chip-rojo">Cancelada${typeof h.cancelada === 'string' ? ` el ${diaMes(h.cancelada)}` : ''}</span>` : '');
 
+  // ---- la hoja que no aparece: todo lo que hay en los informes, para verlo e imprimirlo
+  const datosFicha = (T, h) => window.RC.reglas.ficha.ficha(h, T.fuentesFicha());
+  const fichaEn = (id, donde) => !!vista.ficha && vista.ficha.id === id && vista.ficha.donde === donde;
+
+  function cuerpoFicha(d) {
+    return `<dl class="orden-datos">${d.datos.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      ${d.habitaciones.length ? `<h5>Habitaciones</h5><ul>${d.habitaciones.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${d.notas.length ? `<h5>Notas</h5>${d.notas.map((x) => `<p class="orden-nota">${esc(x)}</p>`).join('')}` : ''}`;
+  }
+
+  function fichaHtml(T, h, donde) {
+    if (!fichaEn(h.id, donde)) return '';
+    const falta = tiene(T.marcas.noEncontrados, h);
+    return `<div class="orden-ficha" id="orden-ficha" tabindex="-1" role="region" aria-label="Datos de la reserva">
+      <div class="orden-botones">${botonOrden('orden-imprimir', h.id, 'Imprimir hoja (A4)', 'btn btn-primario')}
+        ${falta ? '' : botonOrden('orden-falta', h.id, 'No la encuentro', 'btn btn-secundario orden-confirmar')}
+        ${botonOrden('orden-sacar', h.id, falta ? 'Ha aparecido: ya la tengo' : 'Ha aparecido', 'btn btn-secundario')}
+        ${botonOrden('orden-cerrar', h.id, 'Cerrar', 'btn btn-secundario')}</div>
+      <p class="sub">Todo lo que dicen los informes de esta reserva.</p>
+      ${cuerpoFicha(datosFicha(T, h))}</div>`;
+  }
+
+  /** La copia en A4: va fuera de las pestañas y solo existe mientras se imprime. */
+  function imprimirFicha(T, h) {
+    let hoja = document.getElementById('hoja-copia');
+    if (!hoja) {
+      hoja = document.createElement('div');
+      hoja.id = 'hoja-copia';
+      hoja.className = 'hoja-copia';
+      document.body.appendChild(hoja);
+      window.addEventListener('afterprint', () => { hoja.innerHTML = ''; });
+    }
+    hoja.innerHTML = `<p class="copia-aviso">COPIA hecha con los datos de los informes. No es la confirmación original.</p>
+      <h1>${quien(h)}</h1>
+      <p class="copia-fechas">${h.llegada ? f.fechaCorta(h.llegada) : '¿?'} → ${h.salida ? f.fechaCorta(h.salida) : '¿?'}${h.cancelada ? ' · CANCELADA' : ''}</p>
+      ${cuerpoFicha(datosFicha(T, h))}
+      <p class="copia-pie">Hecha el ${f.fechaCorta(f.isoHoy())} a las ${new Date().toTimeString().slice(0, 5)}.</p>`;
+    ui.imprimir('copia');
+  }
+
+  // ---- deshacer: cada paso guarda cómo estaba antes (solo localizadores y ajustes, se conserva al recargar)
+  const PASOS = {
+    'orden-sacar': 'Ya la tengo', 'orden-falta': 'No la encuentro', 'orden-devolver': 'Devolver', 'orden-delante': 'La tengo delante',
+    'orden-sincorte': 'Volver al orden inicial', 'orden-otro': 'Cambiar de montón', 'orden-vuelta': 'Dar la vuelta',
+    'orden-noche': 'Cambiar', 'orden-juntas': 'Las de hoy', 'orden-hoja': 'Contar o no',
+  };
+  const ajustesSinHistorial = (a) => JSON.stringify(Object.assign({}, a, { historial: undefined }));
+
+  function botonDeshacer(T) {
+    const ultimo = (T.marcas.orden.historial || []).slice(-1)[0];
+    const h = ultimo && T.calc.orden.find((x) => x.id === ultimo.id);
+    const que = ultimo ? `<span class="orden-que">${PASOS[ultimo.act] || ''}${h ? ` · ${quien(h)}` : ''}</span>` : '';
+    return `<button type="button" class="btn orden-deshacer" data-act="orden-deshacer"${ultimo ? '' : ' disabled'}><b><span aria-hidden="true">↶</span> Deshacer</b>${que}</button>`;
+  }
+
   function sitioHtml(s) {
     if (!s.monton) return '<p class="orden-sitio">No sé dónde está: sube las habitaciones de SiteMinder para saber cuándo entró.</p>';
     const lados = [s.delante && `detrás de <b>${quien(s.delante)}</b>`, s.detras && `delante de <b>${quien(s.detras)}</b>`].filter(Boolean);
-    return `<p class="orden-sitio"><span class="orden-monton">${MONTONES[s.monton].en}</span> <span class="orden-puesto">puesto <b>${s.puesto}</b> de ${s.total}</span> <span class="orden-zona">${s.zona}</span></p>
+    const aprox = s.conCanceladas ? `<p class="orden-sub">≈ <b>${s.conCanceladas.puesto}</b> de ${s.conCanceladas.total} si siguen las canceladas</p>`
+      : s.hoja.cancelada ? '<p class="orden-sub">aproximado, si no la han quitado</p>' : '';
+    return `<p class="orden-sitio"><span class="orden-monton">${MONTONES[s.monton].en}</span> <span class="orden-puesto">puesto <b>${s.puesto}</b> de ${s.total}</span> <span class="orden-zona">${s.zona}</span></p>${aprox}
       <p class="orden-lados">${lados.length ? lados.join(' y ') : 'Es la única que queda ahí'}</p>`;
   }
 
   /** Una de las hojas del huésped que toca, con su sitio y sus botones. */
-  function hojaSiguiente(s, varias) {
+  function hojaSiguiente(T, s, varias) {
     const h = s.hoja;
     const estadoHoja = h.cancelada ? `<p class="orden-cancelada">${chipCancelada(h)} <b>Apártala.</b></p>`
       : varias ? '<p class="orden-vale"><span class="chip chip-sm">Esta es la que vale</span></p>' : '';
@@ -207,7 +297,8 @@
       ${sitioHtml(s)}
       <p class="sub">${entro(h)} · ${ui.plural(h.noches, 'noche', 'noches')}${h.habitaciones > 1 ? ` · ${h.habitaciones} habitaciones` : ''}${h.ref ? ` · ref. ${esc(h.ref)}` : ''}</p>
       ${mod}
-      <div class="orden-botones">${botonOrden('orden-sacar', h.id, 'Ya la tengo', 'btn btn-primario')}${botonOrden('orden-no', h.id, 'No está', 'btn btn-secundario')}</div></div>`;
+      ${fichaEn(h.id, 'sig') ? '' : `<div class="orden-botones">${botonOrden('orden-sacar', h.id, 'Ya la tengo', 'btn btn-primario')}${botonOrden('orden-no', h.id, 'No está', 'btn btn-secundario')}</div>`}
+      ${fichaHtml(T, h, 'sig')}</div>`;
   }
 
   function tarjetaSiguiente(T, s) {
@@ -218,7 +309,7 @@
       <p class="sub">Siguiente por orden alfabético</p>
       <h3 class="orden-nombre">${quien(s.hoja)}</h3>
       ${varias ? `<p><b>Tiene ${s.hojas.length} hojas</b> con las mismas fechas de llegada.</p>` : ''}
-      ${s.hojas.map((x) => hojaSiguiente(x, varias)).join('')}
+      ${s.hojas.map((x) => hojaSiguiente(T, x, varias)).join('')}
       ${sigue}</section>`;
   }
 
@@ -228,21 +319,27 @@
     const nocheNueva = !!T.marcas.orden.nocheNuevaDelante;
     const deNoche = m.id === 'hoy' ? '' : `<p class="sub">Por noches, la última delante; dentro de cada noche, la más ${nocheNueva ? 'nueva' : 'antigua'} delante.
       <button type="button" class="btn-link" data-act="orden-noche" data-id="${m.id}">Cambiar</button></p>`;
+    const hayCanceladas = m.hojas.some((h) => h.cancelada);
+    let activas = 0;
     const filas = m.hojas.map((h, i) => {
+      // Número grande: puesto sin las canceladas. Pequeño: puesto aproximado si siguen en la pila.
+      if (!h.cancelada) activas += 1;
+      const aprox = h.cancelada || activas !== i + 1 ? `<small>≈${i + 1}</small>` : '';
       const abierta = vista.abierta === h.id;
       const toca = s && s.hojas.some((x) => x.hoja.id === h.id);
       return `<li class="orden-hoja${toca ? ' es-siguiente' : ''}${h.cancelada ? ' es-cancelada' : ''}">
         <button type="button" class="orden-fila" data-act="orden-elegir" data-id="${esc(h.id)}" aria-expanded="${abierta}">
-          <b class="orden-n">${i + 1}</b><span class="orden-quien">${quien(h)}</span>
+          <b class="orden-n">${h.cancelada ? '–' : activas}${aprox}</b><span class="orden-quien">${quien(h)}</span>
           <span class="orden-cuando">${esc(cuando(h))}${h.modificada ? ' · modif.' : ''}${h.cancelada ? ' · <b class="orden-canc">cancelada</b>' : ''}</span></button>
-        ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-no', h.id, 'No está')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
+        ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-no-fila', h.id, 'No está')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
+        ${fichaHtml(T, h, 'fila')}
       </li>`;
     }).join('');
     const vueltas = juntas ? '' : `<button type="button" class="btn-link" data-act="orden-vuelta" data-id="${m.id}" aria-pressed="${!!T.marcas.orden[`vuelta${info.clave}`]}">Dar la vuelta</button>`;
     const cortada = T.marcas.orden[`arriba${info.clave}`] ? ` <button type="button" class="btn-link" data-act="orden-sincorte" data-id="${m.id}">Volver al orden inicial</button>` : '';
     return `<section class="orden-pila" aria-label="${info.titulo}">
       <div class="orden-pila-cab"><h4>${info.titulo} <span class="cuenta">${m.hojas.length}</span></h4><span>${vueltas}${cortada}</span></div>
-      <p class="sub">La 1 es la de delante${juntas || !T.marcas.orden[`vuelta${info.clave}`] ? '' : ' (dado la vuelta)'}</p>${deNoche}
+      <p class="sub">La 1 es la de delante${juntas || !T.marcas.orden[`vuelta${info.clave}`] ? '' : ' (dado la vuelta)'}${hayCanceladas ? '. El número con ≈ es el puesto si siguen las canceladas' : ''}</p>${deNoche}
       ${m.hojas.length ? `<ol class="orden-lista">${filas}</ol>` : '<p class="sub">Nada aquí.</p>'}</section>`;
   }
 
@@ -258,7 +355,9 @@
     const lista = T.calc.orden.filter((h) => tiene(conjunto, h)).sort(orden().porNombre);
     if (!lista.length) return '';
     return `<details class="orden-apartadas" data-detalles="${id}"${vista.detalles[id] ? ' open' : ''}><summary>${titulo} <span class="cuenta">${lista.length}</span></summary>
-      <ul>${lista.map((h) => `<li><span>${quien(h)} <span class="sub">${esc(cuando(h))}${h.ref ? ` · ref. ${esc(h.ref)}` : ''}</span> ${chipCancelada(h)}</span> ${botonOrden('orden-devolver', h.id, 'Devolver')}</li>`).join('')}</ul></details>`;
+      <ul>${lista.map((h) => `<li><span>${quien(h)} <span class="sub">${esc(cuando(h))}${h.ref ? ` · ref. ${esc(h.ref)}` : ''}</span> ${chipCancelada(h)}</span>
+        <span class="orden-par">${id === 'no' ? botonOrden('orden-ver', h.id, 'Ver e imprimir') : ''}${botonOrden('orden-devolver', h.id, 'Devolver')}</span>
+        ${id === 'no' ? fichaHtml(T, h, 'falta') : ''}</li>`).join('')}</ul></details>`;
   }
 
   /** Si faltan varias de la misma noche, lo normal es que estén juntas en otro sitio. */
@@ -291,7 +390,6 @@
       <div class="orden-cab">
         <span>Las de hoy:</span> <div class="vista" role="group" aria-label="¿Has guardado las de hoy en el carpetero?">${seg('no', 'Aparte')}${seg('una', 'Guardadas una a una')}${seg('monton', 'Montón puesto delante')}</div>
         <span class="orden-hechas"><b>${fueraN}</b> de ${contadas.length} fuera</span>
-        <button type="button" class="btn btn-secundario btn-mini" data-act="orden-deshacer"${historial.length ? '' : ' disabled'}>Deshacer</button>
       </div>
       ${conFecha ? '' : '<p class="orden-ojo">No sé cuáles han entrado hoy: sube el summary o las habitaciones de SiteMinder. De momento van todas en el carpetero.</p>'}
       <div class="orden-cuerpo">
@@ -301,7 +399,8 @@
           ${apartadas(T, T.marcas.noEncontrados, 'no', 'Hojas que faltan')}
           ${mismaNoche(T)}</div>
         <div class="orden-montones">${montones.map((m) => montonHtml(T, m, s)).join('')}</div>
-      </div></div>`;
+      </div>
+      ${botonDeshacer(T)}</div>`;
   }
 
   /** Acciones de «Ordenar». Devuelve el selector que debe recuperar el foco, o null si no era una. */
@@ -309,25 +408,55 @@
     const a = T.marcas.orden;
     const hoja = (T.calc.orden || []).find((h) => h.id === id);
     const sel = (x, i) => `#tab-llegadas [data-act="${x}"]${i ? `[data-id="${CSS.escape(i)}"]` : ''}`;
-    const apartar = (conjunto) => { for (const l of hoja.locs) conjunto.add(l); historial.push(id); vista.abierta = null; };
-    const devolver = (h) => { for (const l of h.locs) { T.marcas.ordenados.delete(l); T.marcas.noEncontrados.delete(l); } };
+    const marcar = (conjunto, otro) => { for (const l of hoja.locs) { otro.delete(l); conjunto.add(l); } vista.abierta = null; vista.ficha = null; };
     const montonDe = () => orden().montones(T.calc.orden, a, new Set()).find((m) => m.hojas.some((h) => h.id === id));
-    switch (act) {
-      case 'orden-sacar': apartar(T.marcas.ordenados); return sel('orden-sacar');
-      case 'orden-no': apartar(T.marcas.noEncontrados); return sel('orden-sacar');
-      case 'orden-devolver': devolver(hoja); return sel('orden-devolver');
-      case 'orden-deshacer': {
-        const anterior = historial.pop();
-        const ultima = T.calc.orden.find((h) => h.id === anterior);
-        if (ultima) devolver(ultima);
-        return sel('orden-deshacer');
+
+    if (act === 'orden-elegir') { vista.abierta = vista.abierta === id ? null : id; vista.ficha = null; return sel('orden-elegir', id); }
+    if (act === 'orden-no') { vista.ficha = { id, donde: 'sig' }; return '#orden-ficha'; }
+    if (act === 'orden-no-fila') { vista.ficha = { id, donde: 'fila' }; return '#orden-ficha'; }
+    if (act === 'orden-ver') { vista.ficha = fichaEn(id, 'falta') ? null : { id, donde: 'falta' }; return sel('orden-ver', id); }
+    if (act === 'orden-cerrar') { const era = vista.ficha && vista.ficha.donde; vista.ficha = null; return sel(era === 'falta' ? 'orden-ver' : era === 'fila' ? 'orden-elegir' : 'orden-no', id); }
+    if (act === 'orden-imprimir') { if (hoja) imprimirFicha(T, hoja); return sel('orden-imprimir', id); }
+
+    if (act === 'orden-deshacer') {
+      const paso = (a.historial || []).pop();
+      if (paso) {
+        for (const [l, ordenado, falta] of paso.m) {
+          T.marcas.ordenados[ordenado ? 'add' : 'delete'](l);
+          T.marcas.noEncontrados[falta ? 'add' : 'delete'](l);
+        }
+        T.marcas.orden = Object.assign(JSON.parse(paso.a), { historial: a.historial });
+        vista.abierta = null;
+        vista.ficha = null;
       }
-      case 'orden-elegir': vista.abierta = vista.abierta === id ? null : id; return sel('orden-elegir', id);
+      return sel('orden-deshacer');
+    }
+    if (!PASOS[act]) return null;
+
+    const antes = {
+      act, id,
+      m: (hoja ? hoja.locs : []).map((l) => [l, T.marcas.ordenados.has(l), T.marcas.noEncontrados.has(l)]),
+      a: ajustesSinHistorial(a),
+    };
+    let foco;
+    switch (act) {
+      case 'orden-sacar': marcar(T.marcas.ordenados, T.marcas.noEncontrados); foco = sel('orden-sacar'); break;
+      case 'orden-falta':
+        marcar(T.marcas.noEncontrados, T.marcas.ordenados);
+        ui.toast('Apuntada en «Hojas que faltan»: desde ahí puedes imprimirla');
+        foco = sel('orden-sacar');
+        break;
+      case 'orden-devolver':
+        for (const l of hoja.locs) { T.marcas.ordenados.delete(l); T.marcas.noEncontrados.delete(l); }
+        vista.ficha = null;
+        foco = sel('orden-deshacer');
+        break;
       case 'orden-delante': {
         const m = montonDe();
         if (m) a[`arriba${MONTONES[m.id].clave}`] = id;
         vista.abierta = null;
-        return sel('orden-elegir', id);
+        foco = sel('orden-elegir', id);
+        break;
       }
       case 'orden-otro': {
         const otro = new Set(a.otro || []);
@@ -335,26 +464,33 @@
         a.otro = Array.from(otro);
         if (a.arribaHoy === id) delete a.arribaHoy;
         if (a.arribaCarpetero === id) delete a.arribaCarpetero;
-        return sel('orden-elegir', id);
+        foco = sel('orden-elegir', id);
+        break;
       }
       case 'orden-vuelta':
         a[`vuelta${MONTONES[id].clave}`] = !a[`vuelta${MONTONES[id].clave}`];
         delete a[`arriba${MONTONES[id].clave}`];
         delete a.arribaJuntas;
-        return sel('orden-vuelta', id);
-      case 'orden-sincorte': delete a[`arriba${MONTONES[id].clave}`]; return sel('orden-vuelta', id);
-      case 'orden-juntas': a.juntas = id === 'no' ? '' : id; delete a.arribaJuntas; return sel('orden-juntas', id);
-      case 'orden-noche': a.nocheNuevaDelante = !a.nocheNuevaDelante; delete a.arribaCarpetero; delete a.arribaJuntas; return sel('orden-noche', id);
+        foco = sel('orden-vuelta', id);
+        break;
+      case 'orden-sincorte': delete a[`arriba${MONTONES[id].clave}`]; foco = sel('orden-vuelta', id); break;
+      case 'orden-juntas': a.juntas = id === 'no' ? '' : id; delete a.arribaJuntas; foco = sel('orden-juntas', id); break;
+      case 'orden-noche': a.nocheNuevaDelante = !a.nocheNuevaDelante; delete a.arribaCarpetero; delete a.arribaJuntas; foco = sel('orden-noche', id); break;
       case 'orden-hoja': {
         const estaba = cuenta(T, hoja);
         a.con = (a.con || []).filter((x) => x !== id);
         a.sin = (a.sin || []).filter((x) => x !== id);
         if (cuenta(T, hoja) === estaba) (estaba ? a.sin : a.con).push(id);
         vista.abierta = null;
-        return sel('orden-sacar');
+        foco = sel('orden-sacar');
+        break;
       }
-      default: return null;
+      default:
     }
+    // Solo se apunta si de verdad cambió algo (pulsar la opción ya elegida no es un paso).
+    const cambio = antes.a !== ajustesSinHistorial(a) || antes.m.some(([l, o, n]) => o !== T.marcas.ordenados.has(l) || n !== T.marcas.noEncontrados.has(l));
+    if (cambio) a.historial = (a.historial || []).concat(antes).slice(-200);
+    return foco;
   }
 
   function render(T) {
@@ -391,6 +527,11 @@
       if (o) {
         const foco = accionOrdenar(T, o.dataset.act, o.dataset.id);
         if (foco) T.cambioMarcas('llegadas', foco);
+        // Al abrir los datos de una reserva se enseñan desde arriba, no desde los botones.
+        if (['orden-no', 'orden-no-fila', 'orden-ver'].includes(o.dataset.act)) {
+          const ficha = document.getElementById('orden-ficha');
+          if (ficha) ficha.scrollIntoView({ block: 'start' });
+        }
         return;
       }
       const b = e.target.closest('[data-act="modo"]');

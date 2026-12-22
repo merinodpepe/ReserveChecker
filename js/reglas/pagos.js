@@ -61,8 +61,9 @@
     if (texto) {
       const codigo = texto.toUpperCase();
       const esCodigo = !/\s/.test(codigo) && (CONFIG.TARIFA.desayuno.test(codigo) || CONFIG.TARIFA.soloAlojamiento.test(codigo));
-      if (RE.noRef.test(texto) || (esCodigo && CONFIG.TARIFA.noRef.test(codigo))) return { noRef: true, fuente: 'Tarifa del summary' };
-      if (esCodigo || /flexible|reembolsable|refundable/.test(texto)) return { noRef: false, fuente: 'Tarifa del summary' };
+      // El summary de Ulysses trae el nombre: «Tarifa BAR …» (reembolsable) o «Tarifa BAR NR …».
+      if (RE.noRef.test(texto) || /\bnr\b/.test(texto) || (esCodigo && CONFIG.TARIFA.noRef.test(codigo))) return { noRef: true, fuente: 'Tarifa del summary' };
+      if (esCodigo || /\bbar\b|flexible|reembolsable|refundable/.test(texto)) return { noRef: false, fuente: 'Tarifa del summary' };
     }
     const l = d.llegada;
     if (l) {

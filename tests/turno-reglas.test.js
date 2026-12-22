@@ -374,5 +374,7 @@ test('No reembolsable en Reservas del día: sin dato no se da por reembolsable',
   assert.equal(de({ canalId: 'expedia', sm: { noReembolsable: true } }), true);
   assert.equal(de({ tarifa: '', canalId: 'booking' }), null);
   assert.equal(de({ pd: true }), false);
+  assert.equal(de({ tarifa: 'Tarifa BAR NR Sólo Alojamiento' }), true);
+  assert.equal(de({ tarifa: 'Tarifa BAR Desayuno incluído' }), false);
   assert.equal(P.reembolso({ pd: true, tarifa: 'BARNRSA' }).choca, true);
 });

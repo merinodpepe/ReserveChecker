@@ -13,10 +13,12 @@ const ARCH = {
   salidas: 'Listado_de_Salidas_-_Wilson_Barcelona_-_07122026.csv',
   siteminder: 'reservations_summary_report_turno.csv',
   summary: 'summary_turno.tsv',
+  servicios: 'Listado_de_Servicios_-_Wilson_Barcelona_-_07122026.csv',
+  serviciosfecha: 'Listado_de_Servicios_por_Fecha_-_Wilson_Barcelona_-_07122026.csv',
 };
 const leer = (id) => R.leerTexto(fs.readFileSync(path.join(DIR, ARCH[id]), 'utf8'), ARCH[id]);
 
-test('la detección reconoce los 5 informes', () => {
+test('la detección reconoce los informes', () => {
   for (const [id, nombre] of Object.entries(ARCH)) {
     const r = R.leerTexto(fs.readFileSync(path.join(DIR, nombre), 'utf8'), nombre);
     assert.equal(r.id, id, nombre);

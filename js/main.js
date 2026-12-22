@@ -9,14 +9,14 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
 
   // ---------------------------------------------------------------- estado (solo memoria)
   const T = {
-    informes: { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [] },
+    informes: { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [], servicios: null, serviciosfecha: null },
     marcas: null,
     dia: null,
     diaManual: false,
@@ -53,6 +53,12 @@
     const filas = Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas);
     return RC.informes.llegadas.completar(filas, T.reservas());
   }
+  /** Llegadas del día del turno (o el último listado subido), completadas con el summary. */
+  T.llegadasDelTurno = () => {
+    const lotes = Array.from(T.informes.llegadas.values());
+    const l = T.informes.llegadas.get(T.dia) || lotes.sort((a, b) => b.orden - a.orden)[0];
+    return l ? Object.assign({}, l, { filas: RC.informes.llegadas.completar(l.filas, T.reservas()) }) : null;
+  };
   function siteminderCombinado() {
     return comun.combinarPorRef(T.informes.siteminder);
   }
@@ -163,10 +169,12 @@
       const n = habitacionesCombinado().length;
       chip('smrooms', 'cruce', `SiteMinder habitaciones · ${n}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
     }
+    if (T.informes.servicios) chip('servicios', 'imprimir', `Servicios · ${T.informes.servicios.filas.length}`, T.informes.servicios.archivo, 'servicios');
+    if (T.informes.serviciosfecha) chip('serviciosfecha', 'imprimir', 'Servicios por Fecha', T.informes.serviciosfecha.archivo, 'serviciosfecha');
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
     $('#dia-turno').value = T.dia || '';
-    document.body.classList.toggle('sin-informes', n === 0);
+    document.body.classList.toggle('sin-informes', n === 0 && !T.informes.servicios && !T.informes.serviciosfecha);
   }
 
   /** Columnas del summary que se ponen solo para exportar: cuáles faltan, o recordar quitarlas. */
@@ -229,7 +237,7 @@
     }
     if (opciones && opciones.modo && RC.tabs.llegadas) RC.tabs.llegadas.modo(opciones.modo);
     if (id === 'mossos') RC.tabs.mossos.mostrar();
-    if (id === 'nota' || (opciones && opciones.modo)) renderTab(id);
+    if (id === 'nota' || id === 'imprimir' || (opciones && opciones.modo)) renderTab(id);
     if (history.replaceState) history.replaceState(null, '', `#${id}`);
     if (opciones && opciones.ancla) {
       const el = document.getElementById(opciones.ancla);
@@ -262,6 +270,8 @@
       case 'llegadas': llegadasRestauradas = false; T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf)); break;
       case 'salidas': T.informes.salidas = Object.assign({ orden }, inf); break;
       case 'inhouse': T.informes.inhouse = Object.assign({ orden }, inf); break;
+      case 'servicios': T.informes.servicios = Object.assign({ orden }, inf); break;
+      case 'serviciosfecha': T.informes.serviciosfecha = Object.assign({ orden }, inf); break;
       case 'siteminder': T.informes.siteminder.push(Object.assign({ orden }, inf)); break;
       case 'smrooms': T.informes.smrooms.push(Object.assign({ orden }, inf)); break;
       default:
@@ -322,7 +332,7 @@
   function cargarEjemplo() {
     if (!RC.ejemplo) return;
     procesar(RC.ejemplo.archivos.map((a) => ({ nombre: a.nombre, texto: a.texto })));
-    ui.toast('Cargados los 5 informes de ejemplo (datos ficticios)');
+    ui.toast('Cargados los informes de ejemplo (datos ficticios)');
   }
 
   function quitarInforme(clave) {
@@ -337,7 +347,7 @@
   }
 
   function borrarTodo() {
-    T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [] };
+    T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [], servicios: null, serviciosfecha: null };
     T.marcas = marcasVacias();
     T.diaManual = false;
     T.diaInHouse = null;

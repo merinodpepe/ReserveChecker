@@ -11,7 +11,7 @@
       parser: require('../parser.js'), format: require('../format.js'),
       informes: {
         llegadas: require('./llegadas.js'), salidas: require('./salidas.js'),
-        inhouse: require('./inhouse.js'), columnas: require('./columnas.js'), siteminder: require('./siteminder.js'), smrooms: require('./siteminder-habitaciones.js'),
+        inhouse: require('./inhouse.js'), columnas: require('./columnas.js'), siteminder: require('./siteminder.js'), servicios: require('./servicios.js').servicios, serviciosfecha: require('./servicios.js').serviciosfecha, smrooms: require('./siteminder-habitaciones.js'),
       },
     }
     : root.RC;
@@ -47,11 +47,11 @@
   };
 
   /** Orden de detección: primero los que tienen cabecera, luego por forma de columnas. */
-  const INFORMES = [summary, I.siteminder, I.smrooms, I.salidas, I.inhouse, I.llegadas];
+  const INFORMES = [summary, I.siteminder, I.smrooms, I.servicios, I.serviciosfecha, I.salidas, I.inhouse, I.llegadas];
   const POR_ID = Object.fromEntries(INFORMES.map((x) => [x.ID, x]));
 
   /** Pestaña que usa cada informe. */
-  const PESTANA = { summary: 'reservas', salidas: 'salidas', inhouse: 'roomrack', llegadas: 'llegadas', siteminder: 'llegadas', smrooms: 'reservas' };
+  const PESTANA = { summary: 'reservas', salidas: 'salidas', inhouse: 'roomrack', llegadas: 'llegadas', siteminder: 'llegadas', smrooms: 'reservas', servicios: 'imprimir', serviciosfecha: 'imprimir' };
 
   class InformeNoReconocido extends Error {}
 

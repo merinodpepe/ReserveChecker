@@ -20,6 +20,8 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 | Listado de Huéspedes Alojados / In House (`.csv`) | Ulysses · listados | Room rack |
 | reservations_summary_report (`.csv`) | SiteMinder, de mañana a mañana | Llegadas de mañana + cruce en Reservas del día |
 | reservations_room_stays_report (`.csv`, opcional) | SiteMinder | Cruce en Reservas del día |
+| Listado de Servicios (`.csv`) | Ulysses · listados | Hojas para imprimir |
+| Listado de Servicios por Fecha (`.csv`) | Ulysses · listados | Hojas para imprimir |
 
 Los CSV de Ulysses no llevan cabecera: se reconocen por la forma de las columnas. Si uno no se reconoce, la web lo dice.
 
@@ -39,6 +41,23 @@ Qué busca: reservas que están en un sitio y no en el otro, precio, fechas, can
 - Los avisos también salen en la Guía (paso de reservas) y en el CSV exportado.
 - Ajustable en `js/config.js`: `HABITACIONES_SM` (texto de SiteMinder → tipo de Ulysses), `SM_TARIFA` (desayuno / no reembolsable), `TOLERANCIA_PRECIO`. La lógica está en `js/reglas/cruce.js`; el lector del segundo informe en `js/informes/siteminder-habitaciones.js`.
 - El desayuno solo se compara en Booking y Expedia: el nombre de la tarifa de Hotelbeds y GNA no lo dice.
+
+### Hojas para imprimir
+
+Sustituye los recortes en Paint. Con los CSV de Ulysses monta cuatro hojas A4 con el mismo aspecto (captura de la tabla estirada y título grande), sin avisos ni barras de scroll:
+
+| Hoja | Sale de | Qué lleva |
+|---|---|---|
+| Service | Listado de Servicios | desayunos del día por habitación |
+| Service By date | Listado de Servicios por Fecha | totales de desayunos por día |
+| Salidas | Listado de Salidas | por habitación |
+| Arrivals | Listado de Llegadas | por orden alfabético de huésped |
+
+- Salidas y Arrivals se pueden poner en vertical u horizontal; la web recuerda lo elegido en ese ordenador.
+- Se ajustan solas al número de filas; si la letra quedara demasiado pequeña, pasan a una segunda página (1/2, 2/2).
+- **Imprimir** (una o todas) o **Guardar imagen** (PNG a 300 ppp).
+- El título usa Britannic Bold si está instalada en el ordenador (viene con Office) y, si no, una letra propia dibujada a su imagen (`js/hojas/letra.js`, solo con las letras de los títulos).
+- Qué columnas salen: `js/hojas/datos.js`. Cómo se dibuja: `js/hojas/pintar.js`.
 
 ### Pestaña Mossos
 

@@ -362,3 +362,17 @@ test('SiteMinder: un export actualizado sustituye al anterior por referencia (la
   assert.ok(sm.includes(otra), 'lo que no viene en el archivo nuevo se conserva');
   assert.equal(X.entradasSM(sm, []).find((e) => e.ref === viva.ref).estado, 'cancelled');
 });
+
+test('No reembolsable en Reservas del día: sin dato no se da por reembolsable', () => {
+  const de = (d) => P.reembolso(d).noRef;
+  assert.equal(de({ tarifa: 'BARNRSA' }), true);
+  assert.equal(de({ tarifa: 'BARSA' }), false);
+  assert.equal(de({ tarifa: 'Tarifa No Reembolsable' }), true);
+  assert.equal(de({ llegada: { tarifa: { codigo: 'BARNRSA', conocida: true, noRef: true } } }), true);
+  assert.equal(de({ canalId: 'booking', sm: { noReembolsable: false } }), false);
+  assert.equal(de({ canalId: 'directo', sm: { noReembolsable: false } }), null);
+  assert.equal(de({ canalId: 'expedia', sm: { noReembolsable: true } }), true);
+  assert.equal(de({ tarifa: '', canalId: 'booking' }), null);
+  assert.equal(de({ pd: true }), false);
+  assert.equal(P.reembolso({ pd: true, tarifa: 'BARNRSA' }).choca, true);
+});

@@ -79,6 +79,7 @@
     { campo: 'facturarA', nombre: 'Facturar a' },
     { campo: 'pagado', nombre: 'Total pagado' },
     { campo: 'balance', nombre: 'Balance' },
+    { campo: 'codigoTarifa', nombre: 'Tarifa' },
   ];
 
   /** Pensión con desayuno incluido. */

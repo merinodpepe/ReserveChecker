@@ -85,6 +85,8 @@ test('enlace de pago y códigos de Ulysses', () => {
   const cfg = require('../js/config.js');
   assert.ok(cfg.enlaceUlysses('WIL/00121066/125263', 'billing').endsWith('%7D#billing'));
   assert.equal(cfg.enlaceUlysses('WIL/00120753/124919', 'billing'), 'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/00120753?ReservationState_1=%7B%22roomStay%22:124919%7D&GridStateFolioFolioSummaryPage_1=%7B%22sort%22:%7B%22sort%22:%22code%22,%22sortMode%22:%22asc%22%7D%7D#billing');
+  assert.equal(cfg.enlaceUlysses('WIL/00900001', 'payment'),
+    'https://wilsonbcn.ulysescloud.com/pms/property/10/reservation/00900001#payment');
   assert.deepEqual(cfg.codigosUlysses('WIL/00121066/125263'), { wil: '00121066', linea: '125263' });
   assert.equal(cfg.codigosUlysses('x'), null);
 });

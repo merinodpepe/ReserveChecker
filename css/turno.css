@@ -292,6 +292,7 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 .que-subir code { overflow-wrap: anywhere; }
 .aviso-columnas { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin: .5rem 1rem; padding: .5rem .9rem; border: 2px solid var(--ambar-borde); border-radius: 10px; background: var(--superficie); }
 .aviso-columnas[hidden] { display: none; }
+.aviso-progreso ul { max-height: 12rem; overflow: auto; margin: .3rem 0 .5rem; padding-left: 1.1rem; overflow-wrap: anywhere; }
 .aviso-columnas p { margin: 0; }
 @media print { .aviso-columnas { display: none; } }
 .cambios-marta { margin: .5rem 1rem; padding: .4rem .9rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie); overflow-wrap: anywhere; }

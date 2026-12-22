@@ -154,30 +154,90 @@
     const foto = fotoMarcas();
     const hay = hayMarcas(foto);
     $('#btn-borrar-marcas').hidden = !hay;
+    $('#btn-guardar-progreso').hidden = !hay;
     try {
-      if (hay || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(foto));
+      if (hay || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(Object.assign({ huellas: huellasPendientes }, foto)));
       else sessionStorage.removeItem(CLAVE_MARCAS);
     } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function aplicarFoto(foto) {
+    for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k]);
+    T.marcas.facturas = new Map(foto.turno.facturas);
+    T.marcas.observaciones = foto.turno.observaciones || '';
+    RC.reservasTab.restaurarMarcas(foto.reservas);
+    RC.tabs.parejas.restaurarMarcas(foto.grapadas);
+    if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }
+    T.diaInHouse = foto.diaInHouse || null;
+    for (const a of foto.avisos) avisosCerrados.add(a);
   }
 
   function recuperarMarcas() {
     try {
       const foto = JSON.parse(sessionStorage.getItem(CLAVE_MARCAS));
       if (!foto) return false;
-      for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k]);
-      T.marcas.facturas = new Map(foto.turno.facturas);
-      T.marcas.observaciones = foto.turno.observaciones || '';
-      RC.reservasTab.restaurarMarcas(foto.reservas);
-      RC.tabs.parejas.restaurarMarcas(foto.grapadas);
-      if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }
-      T.diaInHouse = foto.diaInHouse || null;
-      for (const a of foto.avisos) avisosCerrados.add(a);
+      aplicarFoto(foto);
+      huellasPendientes = foto.huellas || {};
       return hayMarcas(foto);
     } catch (e) { return false; /* sin almacenamiento o dato ilegible */ }
   }
 
+  // ---------------------------------------------------------------- archivo de progreso (para incógnito: la ventana se cierra y se pierde todo)
+  /** Huellas del último archivo recuperado: con ellas se avisa de lo que ha cambiado, hasta dar «Entendido». */
+  let huellasPendientes = {};
+
+  const filasDeInformes = () => ({
+    summary: T.reservas(),
+    llegadas: Array.from(T.informes.llegadas.values()).flatMap((l) => l.filas),
+    inhouse: T.informes.inhouse && T.informes.inhouse.filas,
+    salidas: T.informes.salidas && T.informes.salidas.filas,
+    siteminder: siteminderCombinado(),
+    habitaciones: habitacionesCombinado(),
+  });
+
+  function guardarProgreso() {
+    const foto = fotoMarcas();
+    const huellas = Object.assign(RC.progreso.huellas(RC.progreso.claves(foto), filasDeInformes()), huellasPendientes);
+    const ahora = new Date();
+    const dos = (n) => String(n).padStart(2, '0');
+    const url = URL.createObjectURL(new Blob([RC.progreso.escribir(foto, huellas, ahora)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `progreso-turno-${f.isoHoy(ahora)}-${dos(ahora.getHours())}${dos(ahora.getMinutes())}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    ui.toast('Progreso guardado en Descargas');
+  }
+
+  function recuperarProgreso(nombre, texto) {
+    let d;
+    try { d = RC.progreso.leer(texto); } catch (e) { mensajes([`"${nombre}": ${e.message}.`], 'error'); return; }
+    aplicarFoto(RC.progreso.fusionar(fotoMarcas(), d.marcas));
+    huellasPendientes = Object.assign({}, huellasPendientes, d.huellas);
+    recalcular();
+    renderTodo();
+    guardarMarcas();
+    const cuando = new Date(d.guardado);
+    ui.toast(`Recuperado lo guardado el ${f.fechaCorta(f.isoHoy(cuando)).slice(0, 5)} a las ${cuando.toTimeString().slice(0, 5)}`);
+  }
+
+  function renderCambios() {
+    const el = $('#aviso-progreso');
+    const lista = RC.progreso.cambios(huellasPendientes, filasDeInformes());
+    el.hidden = !lista.length;
+    el.innerHTML = lista.length ? `<p><strong>Desde que guardaste el progreso han cambiado: vuelve a mirarlas.</strong> Siguen marcadas.</p>
+      <ul>${lista.map((c) => {
+    const nombre = c.fila && (c.fila.huesped || c.fila.titular);
+    return `<li>${nombre ? `${esc(nombre)} · ` : ''}<b>${esc(c.clave)}</b>: ${c.falta ? 'ya no sale en los informes' : `cambia ${esc(c.campos.join(', '))}`}</li>`;
+  }).join('')}</ul>
+      <button type="button" class="btn btn-secundario btn-mini" data-act="cambios-vistos">Entendido</button>` : '';
+  }
+
   function borrarMarcas() {
     T.marcas = marcasVacias();
+    huellasPendientes = {};
     RC.reservasTab.borrarMarcas();
     RC.tabs.parejas.restaurarMarcas([]);
     recalcular();
@@ -291,6 +351,7 @@
   function renderTodo() {
     renderInformes();
     renderColumnas();
+    renderCambios();
     for (const id of PESTANAS) renderTab(id);
     renderBadges();
   }
@@ -400,8 +461,10 @@
 
   async function procesarArchivos(lista) {
     const archivos = [];
+    const progresos = [];
     for (const archivo of Array.from(lista || [])) {
       const ext = String(archivo.name).toLowerCase().split('.').pop();
+      if (ext === 'json') { progresos.push({ nombre: archivo.name, texto: decodificarTexto(await archivo.arrayBuffer()) }); continue; }
       if (!['tsv', 'csv', 'txt', 'xlsx', 'xls'].includes(ext)) {
         mensajes([`"${archivo.name}": formato no reconocido. Usa .csv, .tsv o .xlsx.`], 'error');
         continue;
@@ -411,6 +474,7 @@
       else archivos.push({ nombre: archivo.name, texto: decodificarTexto(buffer) });
     }
     if (archivos.length) procesar(archivos);
+    for (const p of progresos) recuperarProgreso(p.nombre, p.texto);
   }
 
   function abrirCarga() { $('#input-archivos').click(); }
@@ -536,6 +600,10 @@
     $('#btn-ejemplo-turno').addEventListener('click', cargarEjemplo);
     conConfirmacion('#btn-borrar', borrarTodo);
     conConfirmacion('#btn-borrar-marcas', borrarMarcas);
+    $('#btn-guardar-progreso').addEventListener('click', guardarProgreso);
+    const inputProgreso = $('#input-progreso');
+    $('#btn-recuperar-progreso').addEventListener('click', () => inputProgreso.click());
+    inputProgreso.addEventListener('change', () => { $('#mensajes-globales').innerHTML = ''; procesarArchivos(inputProgreso.files); inputProgreso.value = ''; });
     $('#btn-tema').addEventListener('click', () => aplicarTema(TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length], true));
     const dz = $('#dropzone-global');
     dz.addEventListener('click', abrirCarga);
@@ -583,6 +651,7 @@
         case 'quitar-informe': quitarInforme(b.dataset.informe); break;
         case 'copiar': ui.copiar(b.dataset.texto); break;
         case 'imprimir': ui.imprimir(b.dataset.variante); break;
+        case 'cambios-vistos': huellasPendientes = {}; renderCambios(); break;
         case 'columnas-quitadas': columnasQuitadas = true; renderColumnas(); break;
         case 'llegadas-restauradas': llegadasRestauradas = true; renderColumnas(); break;
         case 'cerrar-aviso': avisosCerrados.add(b.dataset.clave); comprobarAvisos(); break;

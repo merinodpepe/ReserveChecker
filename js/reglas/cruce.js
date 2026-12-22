@@ -254,7 +254,7 @@
       }
       const otra = grupos.find((g) => !usados.has(g) && mejorNombre(e, g) >= 0.999);
       if (otra && nivel !== 'gris') texto += ` · ¿es ${otra.locBase}? Mismo nombre con otras fechas o precio`;
-      soloSM.push({ e, nivel, texto });
+      soloSM.push({ e, ref: e.ref, nivel, texto });
     });
 
     // En el summary y no en SiteMinder: solo cuenta si es un canal que pasa por SiteMinder y cae en las fechas del informe.

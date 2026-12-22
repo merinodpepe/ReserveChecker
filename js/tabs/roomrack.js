@@ -71,10 +71,10 @@
       </header>
       <h3 class="rack-nombre">${esc(r.huesped)}</h3>
       <div class="welcome" aria-label="Para el welcome">
-        ${ui.chipPago(a.pago, true)}
+        ${ui.chipPago(a.pago, true, r.canal)}
         ${hayNoRef(a, T) ? `<span class="wel wel-noref"${!a.noRef ? ' title="Según la tarifa de SiteMinder"' : ''}>No ref</span>` : ''}
         ${hayDes(a, T) ? `<span class="wel wel-des"${!a.desayuno ? ' title="Según la tarifa de SiteMinder"' : ''}>Des+</span>` : ''}
-        ${a.girar ? '<span class="wel wel-girar" title="Crédito: girar la reserva física">↻ Girar</span>' : ''}
+        ${a.girar ? `<span class="wel wel-girar${ui.claseCR(r.canal)}" title="Crédito: girar la reserva física">↻ Girar</span>` : ''}
         ${pend}
         ${esPD && urlPago ? `<button type="button" class="btn btn-primario btn-pequeno btn-pd" data-act="copiar" data-texto="${esc(urlPago)}" title="Copiar el enlace de facturación de Ulysses">Copiar enlace de facturación ⧉</button>` : ''}
       </div>

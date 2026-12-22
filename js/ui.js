@@ -44,10 +44,13 @@
     return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
   }
 
+  /** Color de crédito del canal (Expedia, HB, Corte Inglés) para «CR» y «Girar»; '' en el resto. */
+  const claseCR = (canal) => (canal && ['expedia', 'hotelbeds', 'corteingles'].includes(canal.id) ? ` cr-${canal.id}` : '');
+
   /** Chip grande de forma de pago (BKT / P.D / DINERS / CR / ?). */
-  function chipPago(pago, grande) {
+  function chipPago(pago, grande, canal) {
     const titulo = pago.motivos.length ? pago.motivos.join(' · ') : (pago.pista || 'Sin señal de pago');
-    return `<span class="fp fp-${esc(pago.nivel)}${grande ? ' fp-grande' : ''}" title="${esc(titulo)}">${esc(pago.texto)}</span>`;
+    return `<span class="fp fp-${esc(pago.nivel)}${pago.nivel === 'cr' ? claseCR(canal) : ''}${grande ? ' fp-grande' : ''}" title="${esc(titulo)}">${esc(pago.texto)}</span>`;
   }
 
   function chipCanal(canal) {
@@ -95,7 +98,7 @@
   const idSeguro = (s) => String(s).replace(/[^\w-]/g, '_');
 
   window.RC.ui = {
-    $, esc, toast, copiar, plural, sumarDias, chipPago, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas,
+    $, esc, toast, copiar, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas,
     personas, vacio, imprimir, idSeguro,
   };
 })();

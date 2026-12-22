@@ -386,6 +386,10 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 .hoja-cab { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-bottom: .6rem; }
 .hoja-cab h3 { margin: 0; }
 .hoja-cab .cuenta { margin-right: auto; }
+.hoja-giro { display: inline-flex; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; }
+.hoja-giro button { min-height: 34px; padding: .25rem .7rem; font: inherit; font-size: .9rem; color: var(--texto); background: none; border: 0; cursor: pointer; }
+.hoja-giro button[aria-pressed="true"] { background: var(--azul-claro); color: var(--texto); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.hoja-giro button:focus-visible { outline-offset: -3px; }
 .hoja-falta { color: var(--texto-2); }
 .hoja-paginas { display: grid; gap: .6rem; justify-items: center; }
 .hoja-pagina { display: block; max-width: 100%; height: auto; border: 1px solid var(--borde); background: #fff; }

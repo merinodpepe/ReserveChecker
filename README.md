@@ -28,7 +28,7 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 | Listado de Servicios (`.csv`) | Ulysses · listados | Hojas para imprimir |
 | Listado de Servicios por Fecha (`.csv`) | Ulysses · listados | Hojas para imprimir |
 
-**Llegadas de mañana → Ordenar**: para ordenar por alfabeto las hojas en papel del carpetero. Dice cuál toca y por dónde está (puesto aproximado). Supone que las noches van en descendente y, dentro de una noche, la más antigua delante; las de hoy, aparte, como en la bandeja. Las hechas a mano no se cuentan salvo que se diga que tienen hoja. Basta el Listado de Llegadas; con las habitaciones de SiteMinder y el summary salen las fechas de entrada.
+**Llegadas de mañana → Ordenar**: para ordenar por alfabeto las hojas en papel del carpetero. Dice cuál toca y por dónde está (puesto aproximado). Supone que las noches van en descendente y, dentro de una noche, la más antigua delante; las de hoy, aparte, como en la bandeja. Las canceladas sí están (hay que apartarlas) y las de un mismo huésped salen juntas, marcando la que vale. Las hechas a mano no se cuentan salvo que se diga que tienen hoja; una hoja que falta se marca «No está». Basta el Listado de Llegadas; con las habitaciones de SiteMinder y el summary salen las fechas de entrada.
 
 La pestaña **Guía de listados** de la web tiene, para cada informe, de dónde sale y sus columnas en orden. Es texto fijo en `index.html`: si cambian las columnas que lee la web, hay que cambiarlo también.
 

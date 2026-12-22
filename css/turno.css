@@ -575,3 +575,7 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 .orden-sinhoja ul { list-style: none; margin: .3rem 0 0; padding: 0; }
 .orden-sinhoja li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .4rem; padding: .2rem 0; border-bottom: 1px solid var(--borde); }
 .orden-cab .vista { flex-wrap: wrap; }
+.orden-una + .orden-una { border-top: 1px solid var(--borde); margin-top: .6rem; padding-top: .4rem; }
+.orden-una.es-cancelada .orden-puesto b { color: var(--texto-3); }
+.orden-hoja.es-cancelada { border-style: dashed; }
+.orden-canc { color: var(--rojo); }

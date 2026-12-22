@@ -3,7 +3,7 @@ const assert = require('node:assert');
 const P = require('../js/progreso.js');
 
 const vacia = () => ({
-  turno: { checklist: [], welcome: [], ticks: [], ordenados: [], noEncontrados: [], depositos: [], alertas: [], facturas: [], observaciones: '' },
+  turno: { checklist: [], welcome: [], ticks: [], ordenados: [], noEncontrados: [], depositos: [], alertas: [], cerradas: [], facturas: [], observaciones: '' },
   reservas: { revisadas: [], halladas: [], separadas: [], hechos: [], arriba: null },
   grapadas: [], dia: null, diaInHouse: null, avisos: [],
 });
@@ -42,4 +42,14 @@ test('archivo: ida y vuelta, y rechaza otros JSON', () => {
   assert.strictEqual(d.guardado, '2026-12-22T01:00:00.000Z');
   assert.throws(() => P.leer('{"a":1}'));
   assert.throws(() => P.leer('no'));
+});
+
+test('las cerradas del room rack entran en el progreso, y un archivo antiguo sin ellas vale', () => {
+  const p = vacia();
+  p.turno.cerradas = ['L1'];
+  const antiguo = vacia();
+  delete antiguo.turno.cerradas;
+  assert.deepStrictEqual(P.fusionar(p, antiguo).turno.cerradas, ['L1']);
+  assert.deepStrictEqual(P.claves(p), ['L1']);
+  assert.deepStrictEqual(P.claves(antiguo), []);
 });

@@ -226,6 +226,12 @@ textarea, select { font: inherit; color: inherit; }
 .wel-noref { color: var(--rojo); background: var(--rojo-fondo); }
 .wel-des { color: var(--ambar); background: var(--ambar-fondo); }
 .wel-girar { color: var(--cr); background: var(--cr-fondo); }
+.btn-girar { border: 2px solid var(--cr); color: var(--cr); background: var(--cr-fondo); font-weight: 800; }
+.btn-girar[aria-pressed="true"] { background: var(--cr); color: var(--superficie); }
+.girar-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; border: 2px solid var(--cr); border-radius: 12px; padding: .6rem .85rem; margin: 0 0 .8rem; }
+.girar-cab p { margin: 0; font-size: 1.15rem; }
+.cerrar-girar { display: flex; align-items: center; gap: .5rem; min-height: 40px; padding: .2rem .6rem; border: 2px solid var(--cr); border-radius: 8px; background: var(--superficie); color: var(--texto); font-weight: 800; cursor: pointer; }
+.cerrar-girar input { width: 22px; height: 22px; accent-color: var(--cr); }
 /* «CR» y «Girar» rellenos del color del canal; texto oscuro para leerse igual en tema claro y oscuro. */
 .fp.cr-expedia, .wel.cr-expedia { background: #ffdd1f; border-color: #e0b400; color: #2b2100; }
 .fp.cr-hotelbeds, .wel.cr-hotelbeds { background: #c79ae8; border-color: #9c5cc9; color: #24083a; }
@@ -403,7 +409,7 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
   .fp-grande, .wel { font-size: 11px; padding: 0 3px; border-width: 1.5px; }
   .rack .alertas li, .obs-interna, .rack-canal, .peticiones .chip { font-size: 8px; padding: 0 2px; }
   .rack-pie { display: none; }
-  .entradas { display: none; }
+  .entradas, .girar-cab, .cerrar-girar { display: none; }
   .rack.reciente { box-shadow: none; }
   .rack.reciente-0 { border-width: 3.5px; }
   .rack.reciente-1 { border-width: 2.5px; }

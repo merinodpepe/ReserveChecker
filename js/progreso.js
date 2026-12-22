@@ -25,7 +25,7 @@
     const r = pantalla.reservas;
     const ar = archivo.reservas || {};
     const turno = {};
-    for (const k of ['checklist', 'welcome', 'ticks', 'depositos', 'alertas']) turno[k] = unir(t[k], a[k]);
+    for (const k of ['checklist', 'welcome', 'ticks', 'depositos', 'alertas', 'cerradas']) turno[k] = unir(t[k], a[k]);
     // «Ordenado» y «No encontrado» se excluyen.
     const tocadas = new Set([].concat(t.ordenados, t.noEncontrados));
     for (const k of ['ordenados', 'noEncontrados']) turno[k] = unir(t[k], (a[k] || []).filter((x) => !tocadas.has(x)));
@@ -53,7 +53,7 @@
   function claves(foto) {
     const t = foto.turno;
     const r = foto.reservas;
-    return unir([].concat(t.welcome, t.ticks, t.ordenados, t.noEncontrados, t.depositos,
+    return unir([].concat(t.cerradas || [], t.welcome, t.ticks, t.ordenados, t.noEncontrados, t.depositos,
       t.facturas.map((x) => x[0]), t.alertas.map((id) => id.split('|').pop())),
     [].concat(r.revisadas, r.halladas.map((x) => x[0]), r.separadas, r.hechos, foto.grapadas));
   }

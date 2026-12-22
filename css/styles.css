@@ -393,6 +393,23 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .tabla .hallada button { min-width: 32px; min-height: 30px; padding: .1rem .3rem; text-align: center; }
 .tabla .hallada-texto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
+.orden { display: inline-flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.orden select { font: inherit; min-height: 38px; max-width: 100%; padding: .25rem .5rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto); }
+.entrada { display: block; font-size: .85rem; color: var(--texto-2); }
+
+.t-lado { display: flex; flex-direction: column; align-items: stretch; gap: .35rem; flex: none; }
+.puesto { display: flex; flex-direction: column; align-items: center; line-height: 1.25; color: var(--texto-2); font-size: .8rem; white-space: nowrap; }
+.puesto-n b { font-size: 1.6rem; color: var(--azul); }
+.puesto-zona { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: .72rem; }
+.tabla .c-titular { min-width: 250px; }
+.tabla .c-titular .puesto { float: right; margin-left: .6rem; }
+.puesto-arriba { font: inherit; font-size: .72rem; margin-top: .2rem; min-height: 30px; padding: .15rem .5rem; border: 1px dashed var(--borde); border-radius: 8px; background: none; color: var(--texto-2); cursor: pointer; }
+.puesto-arriba[aria-pressed="true"] { border: 1px solid transparent; background: #1a73c8; color: #fff; font-weight: 700; }
+.inhouse { border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); margin: .6rem 0; }
+.inhouse > summary { cursor: pointer; padding: .75rem 1rem; font-size: 1.1rem; }
+.inhouse[open] { padding: 0 .5rem .5rem; }
+.inhouse[open] > summary { padding-left: .5rem; }
+
 .sin-resultados { text-align: center; padding: 2rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; color: var(--texto-2); }
 
 .toast {
@@ -456,6 +473,7 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
   .reserva.con-rojo > td:first-child { box-shadow: inset 3px 0 0 #000; }
   .reserva.es-revisada td { opacity: 1 !important; }
   .revisada input { width: 14px; height: 14px; }
+  .puesto-arriba { display: none; }
   .hallada button[aria-pressed="false"] { display: none; }
   .hallada button[aria-pressed="true"] { background: none !important; color: #000; border-color: #000; min-height: 0; }
   .tarjetas { grid-template-columns: 1fr 1fr; }

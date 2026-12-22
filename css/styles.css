@@ -255,6 +255,11 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 
 .canal { border-color: transparent; color: #fff; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .canal-directo { background: #1b6e34; }
+.directo-pago { display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.directo-txt { font-size: .78rem; color: var(--texto-2); }
+.directo-pago b { font-size: 1.05rem; line-height: 1.35; padding: 0 .55rem; border-radius: 6px; color: #fff; letter-spacing: .02em; }
+.directo-pd b { background: #a34a00; }
+.directo-diners b { background: #14652d; }
 .canal-booking { background: #003580; }
 .canal-expedia { background: #f5c518; color: #1d2733; }
 .canal-hotelbeds { background: #6a1b9a; }
@@ -353,7 +358,11 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .reserva.estado-cancelada .titular, .reserva.estado-cancelada .fechas, .reserva.estado-cancelada .tipo-hab,
 .reserva.estado-cancelada .importe, .reserva.estado-cancelada .pago-neutro, .reserva.estado-cancelada .personas { text-decoration: line-through; }
 .reserva.es-revisada .titular::after { content: " ✓"; color: var(--verde); }
-.reserva.es-revisada td:not(.c-rev):not(.c-det), .tarjeta.es-revisada > :not(.t-pie):not(.t-arriba), .tarjeta.es-revisada .t-cab { opacity: .55; }
+/* El precio, grande y con todo el contraste: es lo que se busca de un vistazo. */
+.lista .ti-pago .importe, .lista .t-pago .importe { font-size: 1.45rem; font-weight: 800; color: var(--texto); line-height: 1.2; white-space: nowrap; }
+.lista .ti-pago .pago-neutro > span:first-child, .lista .t-pago .pago-neutro > span:first-child { font-size: 1.3rem; font-weight: 800; color: var(--texto); }
+/* Revisada: se apaga un poco, pero el nombre y «Directo · P.D / DINERS» se siguen leyendo enteros. */
+.reserva.es-revisada td:not(.c-rev):not(.c-det), .tarjeta.es-revisada > :not(.t-pie):not(.t-arriba):not(.ti-titular):not(.ti-rev):not(.ti-lado):not(.ti-pago):not(.t-grid), .tarjeta.es-revisada .ti-enlaces, .tarjeta.es-revisada .t-grid > :not(.t-pago) { opacity: .7; }
 .fila-detalle td { padding-top: 0; }
 .tabla tbody tr.reserva:hover td { background-color: color-mix(in srgb, var(--azul-claro) 45%, transparent); }
 

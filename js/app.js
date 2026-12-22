@@ -210,6 +210,11 @@
   function chipCanal(r) {
     const c = r.canal;
     const titulo = c.nombre ? ` title="${esc(c.nombre)}"` : '';
+    // En las directas lo que se apunta es la forma de pago: va junto al nombre y destacada. Sin saberla, solo «Directo».
+    const pago = c.id === 'directo' ? rules.etiquetaPago(r) : null;
+    if (pago && (pago.texto === 'P.D' || pago.texto === 'DINERS')) {
+      return `<span class="directo-pago directo-${pago.texto === 'P.D' ? 'pd' : 'diners'}" title="${esc(pago.titulo)}"><span class="directo-txt">${esc(c.etiqueta)} ·</span> <b>${pago.texto}</b></span>`;
+    }
     const texto = c.id === 'empresa' ? `<span class="canal-tipo">Empresa/Agencia</span> ${esc(c.etiqueta)}` : esc(c.etiqueta);
     return `<span class="chip canal canal-${esc(c.clase)}"${titulo}>${texto}</span>`;
   }

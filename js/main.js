@@ -195,7 +195,7 @@
         <button type="button" class="btn btn-secundario btn-mini" data-act="columnas-quitadas">Ya las he quitado</button>`;
     }
     if (T.informes.llegadas.size && !llegadasRestauradas) {
-      html += `<p>Llegadas subidas. <strong>Si estás en Marta</strong>, quita también los cambios hechos en arrivals.</p>
+      html += `<p>Llegadas subidas. <strong>Si estás en Marta</strong>, quita también los cambios hechos en arrivals (están en el desplegable de abajo).</p>
         <button type="button" class="btn btn-secundario btn-mini" data-act="llegadas-restauradas">Ya está</button>`;
     }
     el.innerHTML = html;

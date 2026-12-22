@@ -243,13 +243,23 @@
     return null;
   }
 
+  /** «WIL/00100001/125256» → «WIL/00100001» (el summary por huésped trae la línea; el de estancia, no). */
+  const sinLinea = (loc) => String(loc).replace(/^([A-Z]{2,4}\/\d{5,})\/\d+$/, '$1');
+
   /**
-   * Combina lotes (en orden de subida). Si un localizador se repite, gana el último.
+   * Combina lotes (en orden de subida). Si un localizador se repite, gana el último,
+   * también si un archivo lo trae con número de línea y el otro sin él.
    * Devuelve un array nuevo de reservas.
    */
   function combinar(lotes) {
     const mapa = new Map();
     for (const lote of lotes) {
+      const bases = new Set(lote.reservas.map((r) => sinLinea(r.loc)));
+      for (const [loc, r] of mapa) {
+        // Solo si cambia la forma de escribirlo: entre archivos iguales cada línea se sustituye por sí misma.
+        const base = sinLinea(loc);
+        if (bases.has(base) && lote.reservas.some((n) => sinLinea(n.loc) === base && (n.loc === base) !== (r.loc === base))) mapa.delete(loc);
+      }
       for (const r of lote.reservas) {
         mapa.delete(r.loc);
         mapa.set(r.loc, r);

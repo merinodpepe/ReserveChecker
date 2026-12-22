@@ -16,7 +16,13 @@
   /** Dónde está la hoja de una reserva: pila de la bandeja (si entró hoy) o carpetero. */
   function donde(r) {
     if (!r.entrada) return { clase: 'nose', titulo: 'No sé cuándo entró', sub: 'Sube el informe de habitaciones de SiteMinder' };
-    if (!r.hoy) return { clase: 'carpetero', titulo: 'Carpetero', sub: `Entró el ${dm(r.entrada.slice(0, 10))} · llega el ${dm(r.llegada)}` };
+    if (!r.hoy) {
+      // Se archiva por día de llegada. Los informes solo traen la llegada de ahora, no la de antes de modificarla.
+      return {
+        clase: 'carpetero', titulo: r.llegada ? `Carpetero: ${f.etiquetaDia(r.llegada)}` : 'Carpetero',
+        sub: r.estado === 'modified' ? 'Día de llegada. Si la cambiaron, puede estar en el día antiguo' : 'Día de llegada',
+      };
+    }
     const s = r.locBase ? RC.reservasTab.sitio(r.locBase) : null;
     if (s && s.separada) return { clase: 'pila', titulo: 'Separadas', sub: 'La sacaste del pilón' };
     if (s && s.enCasa) return { clase: 'pila', titulo: 'In house', sub: `Entró ${momento(r.entrada)}` };

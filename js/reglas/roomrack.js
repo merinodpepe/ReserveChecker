@@ -31,6 +31,16 @@
     return { texto: `Quedan ${n} noches`, noches: n, clase: '' };
   }
 
+  /**
+   * Noches que llevaba la habitación al empezar el turno (0 = entró ese día) y nivel de brillo:
+   * 0 el más fuerte … 3 muy leve; null a partir de la cuarta noche (se da por revisada).
+   */
+  function recencia(r, dia) {
+    if (!r.llegada || !dia) return { noches: null, nivel: null, entroHoy: false };
+    const noches = Math.max(0, f.diasEntre(r.llegada, dia));
+    return { noches, nivel: noches <= 3 ? noches : null, entroHoy: noches === 0 };
+  }
+
   /** Números de habitación que se mencionan en las observaciones («502 Y 505», «601 Y 602 / 2 ROOMS»). */
   function habitacionesMencionadas(texto) {
     return Array.from(new Set((String(texto || '').match(/\b\d{3}\b/g) || [])));
@@ -134,6 +144,8 @@
         // Solo se gira la reserva física de los créditos (Hotelbeds, Expedia, El Corte Inglés) que salen mañana.
         girar: !!credito && salida.noches === 1,
         salida,
+        // Cuanto más reciente la entrada, más probable que esté mal en Ulysses (ver recencia()).
+        ...recencia(r, dia),
         pendiente: p || null,
         peticiones: P.peticiones(r, cfg),
         enlazadas: e.enlazadas,
@@ -142,5 +154,5 @@
     });
   }
 
-  return { diaReferencia, salidaRelativa, habitacionesMencionadas, grupos, pendientes, analizar };
+  return { diaReferencia, salidaRelativa, recencia, habitacionesMencionadas, grupos, pendientes, analizar };
 });

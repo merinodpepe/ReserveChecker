@@ -18,6 +18,7 @@
     reservas: [],
     alertas: new Map(),
     revisadas: new Set(),
+    halladas: new Map(), // loc → 'si' | 'no' (sin entrada = sin marcar)
     hechos: new Set(),
     abiertos: new Set(),
     cerrados: new Set(),
@@ -69,8 +70,8 @@
     estado.reservas = parser.ordenar(parser.combinar(estado.lotes));
     estado.alertas = rules.evaluar(estado.reservas, { hoy: estado.hoy });
     const locs = new Set(estado.reservas.map((r) => r.loc));
-    for (const s of [estado.revisadas, estado.hechos, estado.abiertos]) {
-      for (const loc of s) if (!locs.has(loc)) s.delete(loc);
+    for (const s of [estado.revisadas, estado.halladas, estado.hechos, estado.abiertos]) {
+      for (const loc of s.keys()) if (!locs.has(loc)) s.delete(loc);
     }
     const meses = new Set(estado.reservas.map((r) => r.llegada.slice(0, 7)));
     if (estado.filtros.mes !== 'todos' && !meses.has(estado.filtros.mes)) estado.filtros.mes = 'todos';
@@ -81,6 +82,7 @@
     estado.reservas = [];
     estado.alertas = new Map();
     estado.revisadas.clear();
+    estado.halladas.clear();
     estado.hechos.clear();
     estado.abiertos.clear();
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
@@ -255,6 +257,18 @@
     return `<label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-accion="revisada" data-loc="${esc(r.loc)}"${estado.revisadas.has(r.loc) ? ' checked' : ''}><span class="revisada-texto">Revisada</span></label>`;
   }
 
+  /** Marcador «la he encontrado o no», aparte de «Revisada». Pulsar el ya marcado lo quita. */
+  function htmlHallada(r) {
+    const id = `hal-${r.loc.replace(/[^\w-]/g, '_')}`;
+    const valor = estado.halladas.get(r.loc);
+    const boton = (v, signo, texto) => `<button type="button" class="hallada-${v}" id="${id}-${v}" data-accion="hallada" data-act="hallada" data-valor="${v}" data-loc="${esc(r.loc)}" aria-pressed="${valor === v}"><span aria-hidden="true">${signo}</span> <span class="hallada-texto">${texto}</span></button>`;
+    return `<div class="hallada" role="group" aria-label="¿Encontrada? ${esc(r.loc)}">${boton('si', '✓', 'Encontrada')}${boton('no', '✗', 'No encontrada')}</div>`;
+  }
+
+  function alternarHallada(loc, valor) {
+    if (estado.halladas.get(loc) === valor) estado.halladas.delete(loc); else estado.halladas.set(loc, valor);
+  }
+
   function htmlDetalle(r) {
     const filas = [
       ['Localizador', esc(r.loc)],
@@ -322,7 +336,7 @@
   function filaTabla(r) {
     const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
-      <td class="c-rev">${htmlRevisada(r)}</td>
+      <td class="c-rev"><div class="marcas">${htmlRevisada(r)}${htmlHallada(r)}</div></td>
       <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
       <td class="c-fechas">${htmlFechas(r)}</td>
       <td class="c-hab">${htmlHabitacion(r)}</td>
@@ -339,10 +353,13 @@
   function tarjeta(r) {
     const abierto = estaAbierto(r);
     return `<article class="tarjeta reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}" aria-label="${esc(r.titular)} ${esc(r.loc)}">
-      <header class="t-cab">
-        <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
-        <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
-      </header>
+      <div class="t-arriba">
+        <header class="t-cab">
+          <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
+          <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
+        </header>
+        ${htmlHallada(r)}
+      </div>
       ${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}
       <div class="t-fechas">${htmlFechas(r)}</div>
       <div class="t-grid">
@@ -639,6 +656,10 @@
           { const set = estado.verTodo ? estado.cerrados : estado.abiertos; if (set.has(loc)) set.delete(loc); else set.add(loc); }
           renderConFoco();
           break;
+        case 'hallada':
+          alternarHallada(loc, b.dataset.valor);
+          renderConFoco();
+          break;
         case 'quitar-filtros':
           estado.filtros = Object.assign({}, FILTROS_INICIALES);
           sincronizarControles();
@@ -726,6 +747,12 @@
     avisarCambio();
   }
 
+  function marcarHallada(loc, valor) {
+    alternarHallada(loc, valor);
+    render();
+    avisarCambio();
+  }
+
   /** Rojos pendientes (para el contador de la pestaña). */
   function contarRojos() {
     let n = 0;
@@ -743,6 +770,8 @@
     htmlFicha,
     pendientes,
     marcarRevisada,
+    htmlHallada,
+    marcarHallada,
     setCruce: (c) => { cruce = c; render(); },
     reservas: () => estado.reservas,
     progreso: () => {

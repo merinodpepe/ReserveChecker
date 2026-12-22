@@ -98,7 +98,8 @@
     if (!lista.length) return '<p class="guia-ok">✓ Todas revisadas</p>';
     const item = (r) => `<li class="ficha-item">
       <label class="fi-check"><input type="checkbox" data-act="reserva-revisada" data-loc="${esc(r.loc)}" aria-label="Revisada ${esc(r.titular)}"> Revisada</label>
-      ${rt.htmlFicha(r)}</li>`;
+      ${rt.htmlFicha(r)}
+      ${rt.htmlHallada(r)}</li>`;
     // Las creadas desde el día anterior al turno van delante; las más antiguas, plegadas.
     const desde = T.dia ? ui.sumarDias(T.dia, -1) : '';
     const recientes = desde ? lista.filter((r) => (r.creacion || '') >= desde) : lista;
@@ -163,6 +164,13 @@
 
   function enlazar(T) {
     document.getElementById('checklist').addEventListener('click', (e) => {
+      const h = e.target.closest('[data-act="hallada"]');
+      if (h) {
+        window.RC.reservasTab.marcarHallada(h.dataset.loc, h.dataset.valor);
+        const nuevo = document.querySelector(`#checklist [data-act="hallada"][data-loc="${CSS.escape(h.dataset.loc)}"][data-valor="${h.dataset.valor}"]`);
+        if (nuevo) nuevo.focus({ preventScroll: true });
+        return;
+      }
       if (!e.target.closest('[data-act="ver-fichas"]')) return;
       todasLasFichas = !todasLasFichas;
       render(T);

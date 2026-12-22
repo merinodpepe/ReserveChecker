@@ -343,6 +343,7 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 .fi-check { display: flex; flex-direction: column; align-items: center; gap: .1rem; font-size: .72rem; color: var(--texto-3); cursor: pointer; padding-top: .15rem; }
 .fi-check input { width: 22px; height: 22px; accent-color: var(--azul); }
 .ficha { flex: 1; min-width: 0; }
+.ficha-item > .hallada { align-self: center; }
 .fi-cab { display: flex; flex-wrap: wrap; gap: .3rem .6rem; align-items: baseline; }
 .fi-cab .titular { font-size: 1.08rem; }
 .fi-creada { display: inline; }
@@ -360,7 +361,9 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
   .fichas-cortas > li:nth-child(n+6) { display: none; }
   .fichas-mas { display: inline-flex; margin-top: .5rem; }
   .guia-paso { padding: .5rem; }
-  .ficha-item { position: relative; }
+  .ficha-item { position: relative; flex-wrap: wrap; }
+  .ficha-item > .ficha { flex-basis: 100%; }
+  .ficha-item > .hallada { flex-direction: row; margin-left: auto; }
   .fi-check { position: absolute; top: .4rem; right: .5rem; }
   .fi-cab { padding-right: 4rem; }
   .fi-datos { display: block; font-size: .9rem; line-height: 1.75; }

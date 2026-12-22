@@ -405,6 +405,42 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .tabla .c-titular .puesto { float: right; margin-left: .6rem; }
 .puesto-arriba { font: inherit; font-size: .72rem; margin-top: .2rem; min-height: 30px; padding: .15rem .5rem; border: 1px dashed var(--borde); border-radius: 8px; background: none; color: var(--texto-2); cursor: pointer; }
 .puesto-arriba[aria-pressed="true"] { border: 1px solid transparent; background: #1a73c8; color: #fff; font-weight: 700; }
+.separar-barra { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; margin: .4rem 0; }
+.puesto-separar { font: inherit; font-size: .72rem; margin-top: .2rem; min-height: 30px; padding: .15rem .5rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto-2); cursor: pointer; }
+.puesto-separar[aria-pressed="true"] { border-color: transparent; background: #55606e; color: #fff; font-weight: 700; }
+.elegida.tarjeta, .elegida.pilon-hoja { outline: 3px solid #1a73c8; outline-offset: 1px; }
+.reserva.elegida > td { background: color-mix(in srgb, var(--azul-claro) 70%, transparent); }
+.con-pilon { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: .8rem; align-items: start; }
+.col-lista { min-width: 0; }
+.con-pilon .col-lista { overflow-x: auto; position: relative; }
+.pilon { position: sticky; top: 7.5rem; max-height: calc(100vh - 8.5rem); display: flex; flex-direction: column; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie-2); }
+.pilon-cab { font: inherit; font-weight: 700; padding: .55rem .7rem; border: 0; background: none; color: var(--texto); text-align: left; }
+.pilon-lista { list-style: none; margin: 0; padding: 0 .5rem .5rem; overflow-y: auto; display: flex; flex-direction: column; gap: .35rem; }
+.pilon-zona { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-3); border-bottom: 1px solid var(--borde); padding-top: .3rem; flex: none; }
+.pilon-hoja { flex: none; background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px; padding: .3rem .45rem; box-shadow: var(--sombra); }
+.pilon-hoja.es-arriba { border-color: #1a73c8; }
+.pilon-ir { font: inherit; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr) auto; column-gap: .35rem; align-items: center; width: 100%; padding: 0; border: 0; background: none; color: var(--texto); text-align: left; cursor: pointer; }
+.pilon-n { grid-row: span 2; font-size: 1.15rem; color: var(--azul); text-align: center; }
+.pilon-nombre { grid-column: 2; font-size: .86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pilon-sub { grid-column: 2; font-size: .72rem; color: var(--texto-3); }
+.pilon-si, .pilon-no { grid-column: 3; grid-row: 1 / span 2; font-weight: 800; font-size: 1.1rem; }
+.pilon-si { color: var(--verde); }
+.pilon-no { color: #c5221f; }
+.pilon-botones { display: flex; gap: .3rem; justify-content: flex-end; }
+.pilon-botones button { min-height: 26px; }
+@media (min-width: 901px) { .pilon-cab { cursor: default; pointer-events: none; } }
+@media (max-width: 900px) {
+  .con-pilon { display: block; padding-bottom: 3.5rem; }
+  .pilon { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 40; max-height: 55vh; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 18px rgba(0, 0, 0, .22); }
+  .pilon-cab { cursor: pointer; min-height: 46px; text-align: center; }
+  .pilon-cab::after { content: " ▴"; }
+  .pilon.abierto .pilon-cab::after { content: " ▾"; }
+  .pilon:not(.abierto) .pilon-lista { display: none; }
+}
+
+.btn-sin-inhouse { font: inherit; min-height: 38px; padding: .25rem .7rem; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); color: var(--texto); cursor: pointer; }
+.btn-sin-inhouse[aria-pressed="true"] { background: #1a73c8; border-color: transparent; color: #fff; font-weight: 700; }
+.btn-sin-inhouse[aria-pressed="true"]::before { content: "✓ "; }
 .inhouse { border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); margin: .6rem 0; }
 .inhouse > summary { cursor: pointer; padding: .75rem 1rem; font-size: 1.1rem; }
 .inhouse[open] { padding: 0 .5rem .5rem; }
@@ -473,7 +509,8 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
   .reserva.con-rojo > td:first-child { box-shadow: inset 3px 0 0 #000; }
   .reserva.es-revisada td { opacity: 1 !important; }
   .revisada input { width: 14px; height: 14px; }
-  .puesto-arriba { display: none; }
+  .puesto-arriba, .puesto-separar, .pilon, .separar-barra { display: none; }
+  .con-pilon { display: block; }
   .hallada button[aria-pressed="false"] { display: none; }
   .hallada button[aria-pressed="true"] { background: none !important; color: #000; border-color: #000; min-height: 0; }
   .tarjetas { grid-template-columns: 1fr 1fr; }

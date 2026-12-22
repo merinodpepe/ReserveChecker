@@ -25,13 +25,34 @@
     inhouseAbierto: false,
     arriba: null, // localizador de la hoja que ahora está arriba del pilón (si se ha barajado)
     verTodo: true,
-    orden: 'nuevas', // 'nuevas' | 'antiguas' (por hora de entrada) | 'llegada'
-    sentido: 'nuevas', // cómo está la bandeja de Pepe; el pilón lo sigue aunque la lista vaya por llegada
+    diseno: 'pilon', // 'pilon' (por llegada, con el pilón al lado) | 'hora' (por hora de entrada) | 'llegada'
+    sentido: 'nuevas', // cómo está la bandeja: 'nuevas' | 'antiguas' arriba
+    separadas: new Set(), // las que ya se han sacado del pilón: no cuentan
+    sinInhouse: true, // las In house no cuentan en el pilón
+    elegida: null, // la resaltada a la vez en la lista y en el pilón
+    dia: null, // «Día del turno» (main.js): día de las llegadas que se separan
+    pilonAbierto: false, // solo en pantallas estrechas
     filtros: Object.assign({}, FILTROS_INICIALES),
-    vista: window.matchMedia('(min-width: 900px)').matches ? 'tabla' : 'tarjetas',
+    vista: 'tarjetas',
     tema: 'auto',
     hoy: f.isoHoy(),
   };
+
+  // Solo se recuerda en este ordenador cómo se quiere ver la lista; de los huéspedes no se guarda nada.
+  const PREFS = 'turno.reservas';
+  const OPCIONES = { diseno: ['pilon', 'hora', 'llegada'], sentido: ['nuevas', 'antiguas'], vista: ['tarjetas', 'tabla'] };
+  try {
+    const p = JSON.parse(localStorage.getItem(PREFS) || '{}');
+    for (const k of Object.keys(OPCIONES)) if (OPCIONES[k].includes(p[k])) estado[k] = p[k];
+    if (p.sinInhouse === false) estado.sinInhouse = false;
+  } catch (e) { /* sin almacenamiento */ }
+  function preferir(clave, valor) {
+    estado[clave] = valor;
+    try {
+      localStorage.setItem(PREFS, JSON.stringify({ diseno: estado.diseno, sentido: estado.sentido, vista: estado.vista, sinInhouse: estado.sinInhouse }));
+    } catch (e) { /* sin almacenamiento */ }
+    render();
+  }
 
   // ---------------------------------------------------------------- utilidades
   function sumarDias(iso, n) {
@@ -42,6 +63,7 @@
   const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
   const esActiva = (r) => rules.categoriaEstado(r) === 'activa';
   const esCancelada = (r) => rules.categoriaEstado(r) === 'cancelada';
+  const enCasa = (r) => f.clave(r.estado) === f.clave('EnCasa');
   const alertasDe = (r) => estado.alertas.get(r.loc) || [];
 
   const toast = (msg) => window.RC.ui.toast(msg);
@@ -74,7 +96,7 @@
     estado.reservas = parser.ordenar(parser.combinar(estado.lotes));
     estado.alertas = rules.evaluar(estado.reservas, { hoy: estado.hoy });
     const locs = new Set(estado.reservas.map((r) => r.loc));
-    for (const s of [estado.revisadas, estado.halladas, estado.hechos, estado.abiertos]) {
+    for (const s of [estado.revisadas, estado.halladas, estado.separadas, estado.hechos, estado.abiertos]) {
       for (const loc of s.keys()) if (!locs.has(loc)) s.delete(loc);
     }
     if (!locs.has(estado.arriba)) estado.arriba = null;
@@ -90,8 +112,9 @@
     estado.halladas.clear();
     estado.hechos.clear();
     estado.abiertos.clear();
-    estado.orden = 'nuevas';
-    estado.sentido = 'nuevas';
+    estado.separadas.clear();
+    estado.elegida = null;
+    estado.dia = null;
     estado.inhouseAbierto = false;
     estado.arriba = null;
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
@@ -299,8 +322,9 @@
     return partes.length ? `<span class="entrada"><span aria-hidden="true">🕒</span> ${partes.join(' · ')}</span>` : '';
   }
 
-  // Puesto de cada reserva en el pilón de papel: todas las del summary (In house incluidas) por hora de entrada.
-  // La nº 1 es la más reciente, salvo que se ordene con las antiguas arriba.
+  // Puesto de cada reserva en el pilón de papel: las del summary por hora de entrada.
+  // La nº 1 es la más reciente, salvo que la bandeja se ponga con las antiguas arriba. Las separadas no cuentan, ni las In house
+  // salvo que se desmarque «No contar In house».
   let pilon = new Map();
   function calcularPilon() {
     const sentido = estado.sentido === 'nuevas' ? -1 : 1;
@@ -309,15 +333,79 @@
     // Barajando: la marcada pasa a ser la 1 y las que iban antes se van al final, en el mismo orden.
     const i = orden.findIndex((x) => x.loc === estado.arriba);
     if (i > 0) orden.push(...orden.splice(0, i));
-    pilon = new Map(orden.map((x, i) => [x.loc, { n: i + 1, total: orden.length }]));
+    const fuera = new Set(estado.sinInhouse ? estado.reservas.filter(enCasa).map((r) => r.loc) : []);
+    const quedan = orden.filter((x) => !estado.separadas.has(x.loc) && !fuera.has(x.loc));
+    pilon = new Map(quedan.map((x, k) => [x.loc, { n: k + 1, total: quedan.length }]));
   }
+
+  const ZONAS = ['principio', 'centro', 'final'];
+  const zonaDe = (p) => ZONAS[Math.floor(((p.n - 1) * 3) / p.total)];
+  const separable = (r) => estado.separadas.has(r.loc) || (r.llegada === estado.dia && !esCancelada(r));
+  const botonSeparar = (r) => (separable(r)
+    ? `<button type="button" class="puesto-separar" data-accion="separar" data-loc="${esc(r.loc)}" aria-pressed="${estado.separadas.has(r.loc)}" title="${estado.separadas.has(r.loc) ? 'Devolverla al pilón' : 'Ya la has sacado del pilón: deja de contar'}">${estado.separadas.has(r.loc) ? '✓ Separada' : 'Separar'}</button>` : '');
+  const botonArriba = (r) => `<button type="button" class="puesto-arriba" data-accion="arriba" data-loc="${esc(r.loc)}" aria-pressed="${estado.arriba === r.loc}" title="Marcar que ahora tienes esta hoja arriba del todo">${estado.arriba === r.loc ? '⤒ Arriba' : '⤒ La tengo arriba'}</button>`;
 
   function htmlPuesto(r) {
     const p = pilon.get(r.loc);
-    if (!p) return '';
-    const zona = ['principio', 'centro', 'final'][Math.floor(((p.n - 1) * 3) / p.total)];
-    return `<div class="puesto" title="Puesto aproximado en el pilón de la bandeja"><span class="puesto-n"><b>${p.n}</b> de ${p.total}</span><span class="puesto-zona">${zona}</span>`
-      + `<button type="button" class="puesto-arriba" data-accion="arriba" data-loc="${esc(r.loc)}" aria-pressed="${estado.arriba === r.loc}" title="Marcar que ahora tienes esta hoja arriba del todo">${estado.arriba === r.loc ? '⤒ Arriba' : '⤒ La tengo arriba'}</button></div>`;
+    const sitio = p
+      ? `<span class="puesto-n"><b>${p.n}</b> de ${p.total}</span><span class="puesto-zona">${zonaDe(p)}</span>${botonArriba(r)}`
+      : '';
+    const h = sitio + botonSeparar(r);
+    return h ? `<div class="puesto" title="Puesto aproximado en el pilón de la bandeja">${h}</div>` : '';
+  }
+
+  /** Panel lateral: el pilón de arriba abajo, con una tarjeta pequeña por hoja (no le afectan los filtros). */
+  function htmlPilon() {
+    const enPilon = estado.reservas.filter((r) => pilon.has(r.loc)).sort((a, b) => pilon.get(a.loc).n - pilon.get(b.loc).n);
+    let zona = null;
+    const items = enPilon.map((r) => {
+      const p = pilon.get(r.loc);
+      const titulo = zonaDe(p) === zona ? '' : `<li class="pilon-zona">${(zona = zonaDe(p))}</li>`;
+      const marca = { si: '<span class="pilon-si">✓</span>', no: '<span class="pilon-no">✗</span>' }[estado.halladas.get(r.loc)] || '';
+      const momento = entrada(r).momento;
+      return `${titulo}<li class="pilon-hoja${estado.arriba === r.loc ? ' es-arriba' : ''}" data-hoja="${esc(r.loc)}">
+        <button type="button" class="pilon-ir" data-accion="ir-reserva" data-loc="${esc(r.loc)}"><b class="pilon-n">${p.n}</b>
+          <span class="pilon-nombre">${esc(r.titular || r.loc)}</span>
+          <span class="pilon-sub">${momento.slice(8, 10)}/${momento.slice(5, 7)} ${momento.slice(11, 16)} · llega ${f.fechaCorta(r.llegada).slice(0, 5)}${enCasa(r) ? ' · In house' : ''}</span>${marca}</button>
+        <div class="pilon-botones">${botonArriba(r)}${botonSeparar(r)}</div></li>`;
+    }).join('');
+    return `<aside class="pilon${estado.pilonAbierto ? ' abierto' : ''}" aria-label="Orden aproximado del pilón">
+      <button type="button" class="pilon-cab" data-accion="abrir-pilon" aria-expanded="${estado.pilonAbierto}">Pilón · ${plural(enPilon.length, 'hoja', 'hojas')}</button>
+      <ol class="pilon-lista">${items}</ol></aside>`;
+  }
+
+  /** Separar de golpe las que llegan el día del turno, o devolverlas. */
+  function renderSeparar() {
+    const faltan = estado.reservas.filter((r) => r.llegada === estado.dia && !esCancelada(r) && !estado.separadas.has(r.loc)).length;
+    let h = '';
+    if (faltan) h += `<button type="button" class="btn btn-secundario btn-pequeno" data-accion="separar-todas">Separar las ${faltan} que llegan el ${f.fechaCorta(estado.dia).slice(0, 5)}</button>`;
+    if (estado.separadas.size) h += `<span>${plural(estado.separadas.size, 'separada', 'separadas')}, fuera del pilón</span> <button type="button" class="btn-link" data-accion="devolver-todas">deshacer</button>`;
+    $('#separar-barra').innerHTML = h;
+  }
+
+  function resaltar() {
+    for (const el of document.querySelectorAll('#lista .elegida')) el.classList.remove('elegida');
+    if (!estado.elegida) return;
+    const sel = CSS.escape(estado.elegida);
+    for (const el of document.querySelectorAll(`#lista [data-fila="${sel}"], #lista [data-hoja="${sel}"]`)) el.classList.add('elegida');
+  }
+
+  /** Resalta una reserva en los dos lados y lleva a la vista la del otro lado. */
+  function elegir(loc, desde) {
+    estado.elegida = loc;
+    resaltar();
+    const sel = CSS.escape(loc);
+    if (desde === 'lista') {
+      const hoja = document.querySelector(`#lista [data-hoja="${sel}"]`);
+      const caja = hoja && hoja.closest('.pilon-lista');
+      if (caja) caja.scrollTop += hoja.getBoundingClientRect().top - caja.getBoundingClientRect().top - caja.clientHeight / 3;
+      return;
+    }
+    const tarjetaLista = document.querySelector(`#lista [data-fila="${sel}"]`);
+    if (!tarjetaLista) { toast('Esa reserva no se ve con los filtros de ahora'); return; }
+    const plegado = tarjetaLista.closest('details.inhouse');
+    if (plegado) { plegado.open = true; estado.inhouseAbierto = true; }
+    tarjetaLista.scrollIntoView({ block: 'center' });
   }
 
   function htmlDetalle(r) {
@@ -365,7 +453,7 @@
     const conHora = lista.slice().sort((a, b) => puesto(a) - puesto(b) || 0).map((r) => ({ r, m: entrada(r).momento }));
     const dias = [];
     for (const { r, m } of conHora) {
-      const fecha = m.slice(0, 10);
+      const fecha = estado.separadas.has(r.loc) ? 'separadas' : m.slice(0, 10);
       if (!dias.length || dias[dias.length - 1].fecha !== fecha) dias.push({ fecha, reservas: [] });
       dias[dias.length - 1].reservas.push(r);
     }
@@ -373,7 +461,9 @@
   }
 
   function cabeceraEntrada(dia) {
-    const titulo = dia.fecha ? `Entraron el ${f.etiquetaDia(dia.fecha)}` : 'Sin hora de entrada';
+    let titulo = 'Sin hora de entrada';
+    if (dia.fecha === 'separadas') titulo = 'Separadas';
+    else if (dia.fecha) titulo = `Entraron el ${f.etiquetaDia(dia.fecha)}`;
     return `${titulo} <span class="cuenta">${plural(dia.reservas.length, 'reserva', 'reservas')}</span>`;
   }
 
@@ -442,11 +532,9 @@
     </article>`;
   }
 
-  const enCasa = (r) => f.clave(r.estado) === f.clave('EnCasa');
-
   /** Tabla o tarjetas de un conjunto de reservas. */
   function htmlGrupos(lista) {
-    const porEntrada = estado.orden !== 'llegada';
+    const porEntrada = estado.diseno === 'hora';
     const grupos = porEntrada ? [{ clave: null, dias: agruparPorEntrada(lista) }] : agrupar(lista);
     const cabecera = porEntrada ? cabeceraEntrada : cabeceraDia;
     let h = '';
@@ -499,7 +587,16 @@
       h += `<details class="inhouse"${abierta ? ' open' : ''}><summary><b>In house</b> <span class="cuenta">${plural(dentro.length, 'reserva', 'reservas')}</span></summary>${htmlGrupos(dentro)}</details>`;
     }
     if (fuera.length) h += htmlGrupos(fuera);
+    if (estado.diseno === 'pilon') {
+      const antes = cont.querySelector('.pilon-lista');
+      const scroll = antes ? antes.scrollTop : 0;
+      cont.innerHTML = `<div class="con-pilon"><div class="col-lista">${h}</div>${htmlPilon()}</div>`;
+      cont.querySelector('.pilon-lista').scrollTop = scroll;
+      resaltar();
+      return lista;
+    }
     cont.innerHTML = h;
+    resaltar();
     return lista;
   }
 
@@ -602,8 +699,11 @@
     $('#vista-tabla').setAttribute('aria-pressed', String(estado.vista === 'tabla'));
     $('#vista-tarjetas').setAttribute('aria-pressed', String(estado.vista === 'tarjetas'));
     document.body.dataset.vista = estado.vista;
-    $('#orden').value = estado.orden;
+    $('#diseno').value = estado.diseno;
+    $('#sentido').value = estado.sentido;
+    $('#sin-inhouse').setAttribute('aria-pressed', String(estado.sinInhouse));
     calcularPilon();
+    renderSeparar();
     renderArchivos();
     renderPanel();
     renderMeses();
@@ -617,9 +717,10 @@
     const sel = a && a.dataset && a.dataset.loc && a.dataset.accion
       ? `[data-accion="${a.dataset.accion}"][data-loc="${CSS.escape(a.dataset.loc)}"]`
       : null;
+    const enPilon = a && a.closest && a.closest('.pilon') ? '.pilon ' : '';
     render();
     if (sel) {
-      const nuevo = document.querySelector(sel);
+      const nuevo = document.querySelector(enPilon + sel);
       if (nuevo) nuevo.focus();
       else $('#lista').focus();
     }
@@ -719,13 +820,11 @@
       sincronizarControles();
       render();
     });
-    $('#orden').addEventListener('change', (e) => {
-      estado.orden = e.target.value;
-      if (estado.orden !== 'llegada') estado.sentido = estado.orden;
-      render();
-    });
-    $('#vista-tabla').addEventListener('click', () => { estado.vista = 'tabla'; render(); });
-    $('#vista-tarjetas').addEventListener('click', () => { estado.vista = 'tarjetas'; render(); });
+    $('#diseno').addEventListener('change', (e) => preferir('diseno', e.target.value));
+    $('#sentido').addEventListener('change', (e) => preferir('sentido', e.target.value));
+    $('#sin-inhouse').addEventListener('click', () => preferir('sinInhouse', !estado.sinInhouse));
+    $('#vista-tabla').addEventListener('click', () => preferir('vista', 'tabla'));
+    $('#vista-tarjetas').addEventListener('click', () => preferir('vista', 'tarjetas'));
 
     $('#meses').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mes]');
@@ -762,6 +861,33 @@
           estado.arriba = estado.arriba === loc ? null : loc;
           renderConFoco();
           break;
+        case 'separar':
+          if (estado.separadas.has(loc)) estado.separadas.delete(loc); else estado.separadas.add(loc);
+          renderConFoco();
+          break;
+        case 'separar-todas':
+          for (const r of estado.reservas) if (r.llegada === estado.dia && !esCancelada(r)) estado.separadas.add(r.loc);
+          render();
+          break;
+        case 'devolver-todas':
+          estado.separadas.clear();
+          render();
+          break;
+        case 'ir-reserva':
+          // En móvil el pilón tapa la lista: se pliega para ver la reserva.
+          if (window.matchMedia('(max-width: 900px)').matches) {
+            estado.pilonAbierto = false;
+            const panel = b.closest('.pilon');
+            panel.classList.remove('abierto');
+            panel.querySelector('.pilon-cab').setAttribute('aria-expanded', 'false');
+          }
+          elegir(loc, 'pilon');
+          break;
+        case 'abrir-pilon':
+          estado.pilonAbierto = !estado.pilonAbierto;
+          b.parentElement.classList.toggle('abierto', estado.pilonAbierto);
+          b.setAttribute('aria-expanded', String(estado.pilonAbierto));
+          break;
         case 'quitar-arriba':
           estado.arriba = null;
           render();
@@ -789,6 +915,11 @@
         default:
       }
     });
+    $('#lista').addEventListener('click', (e) => {
+      const fila = e.target.closest('[data-fila]');
+      if (fila && !e.target.closest('button, input, label, a, summary, select')) elegir(fila.dataset.fila, 'lista');
+    });
+
     // Recordar si las In house están abiertas. Imprimir incluye siempre las In house.
     $('#lista').addEventListener('click', (e) => {
       const s = e.target.closest('.inhouse > summary');
@@ -889,6 +1020,7 @@
     htmlHallada,
     marcarHallada,
     setCruce: (c) => { cruce = c; render(); },
+    setDia: (d) => { estado.dia = d; },
     reservas: () => estado.reservas,
     progreso: () => {
       const base = estado.reservas.filter((r) => !esCancelada(r));

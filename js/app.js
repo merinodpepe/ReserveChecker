@@ -214,11 +214,26 @@
   function pagoApuntar(r) {
     const directa = r.canal.id === 'directo' ? rules.etiquetaPago(r) : null;
     if (directa) return { texto: directa.texto, clase: directa.texto === 'P.D' ? 'pd' : 'diners', titulo: directa.titulo };
-    const l = llegadas.get(baseLoc(r.loc));
+    const l = filaConNotas(r);
     const p = window.RC.pagos.formaPago(Object.assign({}, l, { canal: r.canal, pendiente: r.balance }));
-    if (p.texto === '?') return null;
+    if (p.texto === '?') return pagoSinNotas(r);
     const clases = { 'P.D': 'pd', BKT: 'bkt', DINERS: 'diners', CR: `cr${window.RC.ui.claseCR(r.canal)}` };
     return { texto: p.texto, clase: p.contradictorias ? 'duda' : clases[p.texto], titulo: p.motivos.join(' · ') };
+  }
+
+  /**
+   * Sin notas de Ulysses. En Booking, la tarifa no reembolsable se cobra por adelantado (siempre ha coincidido con las notas);
+   * la flexible suele pagarse en el hotel, pero no siempre. Expedia casi siempre es crédito. Lo probable lleva «?».
+   */
+  function pagoSinNotas(r) {
+    if (r.canal.id === 'booking') {
+      if (r.total > 0 && r.pagado !== null && r.pagado >= r.total - 0.01) return { texto: 'BKT', clase: 'bkt', titulo: 'Ya figura todo pagado en Ulysses' };
+      const tarifa = reembolsoDe(r);
+      if (tarifa.noRef === true) return { texto: 'BKT', clase: 'bkt', titulo: `No reembolsable según ${tarifa.fuente}: se paga por adelantado` };
+      if (tarifa.noRef === false) return { texto: 'P.D ?', clase: 'pd probable', titulo: `Probable: tarifa flexible según ${tarifa.fuente}. Confírmalo` };
+    }
+    if (r.canal.id === 'expedia') return { texto: 'CR ?', clase: 'cr probable cr-expedia', titulo: 'Probable: Expedia casi siempre es crédito. Confírmalo' };
+    return null;
   }
 
   /** Canal, discreto, y al lado la forma de pago en grande. Si no se sabe, se dice que falta: no se supone. */
@@ -231,7 +246,7 @@
     let pago = '';
     if (p) pago = `<b class="apuntar apuntar-${p.clase}" title="${esc(p.titulo)}">${esc(p.texto)}</b>`;
     else if (!esCancelada(r)) {
-      const pista = llegadas.has(baseLoc(r.loc)) ? 'Las Llegadas de Ulysses no lo dicen: míralo en la extranet o el email' : 'Sube el listado de Llegadas de Ulysses de su día';
+      const pista = 'Ningún informe subido lo dice: míralo en la extranet o el email';
       pago = `<b class="apuntar apuntar-falta" title="${pista}">Pago ?</b>`;
     }
     return `<span class="canal-pago">${canal} ${pago}</span>`;
@@ -239,6 +254,9 @@
 
   // Filas del listado de Llegadas por localizador base (las da main.js): traen el código de tarifa.
   let llegadas = new Map();
+  // In House y Salidas de Ulysses también traen las notas y el tipo de pago.
+  let otras = new Map();
+  const filaConNotas = (r) => llegadas.get(baseLoc(r.loc)) || otras.get(baseLoc(r.loc));
   function reembolsoDe(r) {
     const it = itemCruce(r);
     const pago = rules.etiquetaPago(r);
@@ -1146,6 +1164,7 @@
     setCruce: (c) => { cruce = c; render(); },
     setDia: (d) => { estado.dia = d; },
     setLlegadas: (filas) => { llegadas = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
+    setOtras: (filas) => { otras = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
     reservas: () => estado.reservas,
     /** Dónde está la hoja de una reserva (localizador base) en el pilón: puesto, separada o In house. */
     sitio: (locBase) => {

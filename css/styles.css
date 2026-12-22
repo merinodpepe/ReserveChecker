@@ -267,6 +267,9 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .apuntar.cr-hotelbeds { background: #c79ae8; border-color: #9c5cc9; color: #24083a; }
 .apuntar.cr-corteingles { background: #a6e8bd; border-color: #4fbd7c; color: #04331b; }
 .apuntar-duda { background: #ffe2a8; border-color: #b26a00; color: #3d2500; }
+.apuntar.probable { background: var(--superficie); border: 2px dashed currentColor; }
+.apuntar-pd.probable { color: var(--ambar); }
+.apuntar.probable.cr-expedia { background: var(--ex-fondo); border-color: #e0b400; color: var(--ex); }
 .apuntar-falta { background: none; border: 2px dashed var(--rojo); color: var(--rojo); }
 .canal-booking { background: #003580; }
 .canal-expedia { background: #f5c518; color: #1d2733; }

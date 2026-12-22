@@ -60,6 +60,11 @@
     const l = T.informes.llegadas.get(T.dia) || lotes.sort((a, b) => b.orden - a.orden)[0];
     return l ? Object.assign({}, l, { filas: RC.informes.llegadas.completar(l.filas, T.reservas()) }) : null;
   };
+  /** Las filas de cada informe, para la ficha de una hoja que no aparece. */
+  T.fuentesFicha = () => ({
+    llegadas: (T.llegadasDelTurno() || { filas: [] }).filas, summary: T.reservas(),
+    sm: siteminderCombinado(), rooms: habitacionesCombinado(), arrivals: T.calc.arrivals,
+  });
   function siteminderCombinado() {
     return comun.combinarPorRef(T.informes.siteminder);
   }

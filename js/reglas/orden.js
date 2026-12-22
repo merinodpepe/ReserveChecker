@@ -239,7 +239,8 @@
 
   /**
    * El siguiente huésped por orden alfabético, con todas las hojas que le quedan (la que vale primero) y dónde está
-   * cada una: puesto, zona y las hojas de al lado.
+   * cada una: puesto, zona y las hojas de al lado. El puesto cuenta solo las reservas activas; si en ese montón hay
+   * canceladas, «conCanceladas» es el puesto aproximado si nadie las ha quitado.
    */
   function siguiente(lista, ajustes, fuera) {
     const quedan = lista.filter((h) => cuenta(h, ajustes) && !(fuera && fuera.has(h.id))).sort(porNombre);
@@ -248,15 +249,19 @@
     const sitio = (hoja) => {
       const out = { hoja, monton: null };
       for (const m of pilas) {
-        const i = m.hojas.findIndex((h) => h.id === hoja.id);
-        if (i === -1) continue;
+        const todas = m.hojas.findIndex((h) => h.id === hoja.id);
+        if (todas === -1) continue;
+        // Una cancelada solo está en el montón si nadie la ha quitado: su puesto se cuenta con todas.
+        const pila = hoja.cancelada ? m.hojas : m.hojas.filter((h) => !h.cancelada);
+        const i = pila.findIndex((h) => h.id === hoja.id);
         Object.assign(out, {
-          monton: m.id, puesto: i + 1, total: m.hojas.length, zona: zona(i + 1, m.hojas.length),
-          delante: m.hojas[i - 1] || null, detras: m.hojas[i + 1] || null,
+          monton: m.id, puesto: i + 1, total: pila.length, zona: zona(i + 1, pila.length),
+          delante: pila[i - 1] || null, detras: pila[i + 1] || null,
+          conCanceladas: !hoja.cancelada && todas !== i ? { puesto: todas + 1, total: m.hojas.length } : null,
         });
         // Una modificación puede haberse vuelto a guardar delante ese día: segundo sitio donde mirar.
         if (hoja.modificada) {
-          const j = m.hojas.filter((h) => h.id !== hoja.id && h.noche > noche(hoja.modificada)).length;
+          const j = pila.filter((h) => h.id !== hoja.id && h.noche > noche(hoja.modificada)).length;
           if (j !== i) out.puestoSiModificada = j + 1;
         }
       }

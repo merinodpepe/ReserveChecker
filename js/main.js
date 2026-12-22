@@ -9,7 +9,7 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'listados', 'reservas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
@@ -248,6 +248,12 @@
     window.scrollTo(0, 0);
   }
   T.irA = irA;
+
+  function abrirDesplegable(id) {
+    const el = document.getElementById(id);
+    el.open = true;
+    el.scrollIntoView({ block: 'start' });
+  }
 
   // ---------------------------------------------------------------- carga de informes
   function decodificarTexto(buffer) {
@@ -500,6 +506,8 @@
           break;
         case 'ir-ancla': { const el = document.getElementById(b.dataset.ancla); if (el) el.scrollIntoView({ block: 'start' }); break; }
         case 'abrir-carga': abrirCarga(); break;
+        case 'abrir-marta': abrirDesplegable('cambios-marta'); break;
+        case 'abrir-listado': abrirDesplegable(`listado-${b.dataset.listado}`); break;
         case 'quitar-informe': quitarInforme(b.dataset.informe); break;
         case 'copiar': ui.copiar(b.dataset.texto); break;
         case 'imprimir': ui.imprimir(b.dataset.variante); break;

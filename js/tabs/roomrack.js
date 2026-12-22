@@ -12,6 +12,10 @@
   const hayNoRef = (a, T) => a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
   const hayDes = (a, T) => a.desayuno || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'desayuno');
 
+  // Color del brillo: manda el canal, no la forma de pago (una P.D de Booking va en azul).
+  const CANALES_BRILLO = { booking: 'Booking', hotelbeds: 'Hotelbeds', expedia: 'Expedia', directo: 'Directa', corteingles: 'Corte Inglés' };
+  const claseCanal = (r) => `canal-brillo-${r.canal && CANALES_BRILLO[r.canal.id] ? r.canal.id : 'otro'}`;
+
   const diaCorto = (iso) => f.fechaCorta(iso).slice(0, 5);
 
   function rotuloRecencia(a) {
@@ -28,7 +32,7 @@
     const n = entradas.length;
     const habs = entradas.map((a) => {
       const rev = T.marcas.welcome.has(a.r.loc);
-      return `<button type="button" class="entradas-hab${rev ? ' es-revisada' : ''}" data-act="ir-hab" data-hab="${esc(a.r.habitacion)}" title="${rev ? 'Welcome ya revisado' : 'Ir a la habitación'}">${esc(a.r.habitacion || '—')}${rev ? ' ✓' : ''}</button>`;
+      return `<button type="button" class="entradas-hab ${claseCanal(a.r)}${rev ? ' es-revisada' : ''}" data-act="ir-hab" data-hab="${esc(a.r.habitacion)}" title="${esc(CANALES_BRILLO[a.r.canal && a.r.canal.id] || 'Otro canal')}${rev ? ' · welcome ya revisado' : ''}">${esc(a.r.habitacion || '—')}${rev ? ' ✓' : ''}</button>`;
     }).join('');
     const sinRevisar = entradas.filter((a) => !T.marcas.welcome.has(a.r.loc)).length;
     const interruptor = (id, texto, hay) => `<label class="switch"><input type="checkbox" data-act="filtro" data-filtro="${id}"${filtros[id] ? ' checked' : ''}${hay || filtros[id] ? '' : ' disabled'}> <span>${texto}</span></label>`;
@@ -37,6 +41,8 @@
       ${n ? `<div class="entradas-habs">${habs}</div>` : ''}
       <div class="entradas-opciones">${interruptor('entradasPrimero', 'Las más recientes primero', an.some((a) => a.nivel !== null))}${interruptor('soloEntradas', 'Ver solo las del día', n)}
         <label class="entradas-dia">Día en que entraste al turno <input type="date" data-act="dia-inhouse" value="${esc(dia)}"></label></div>
+      <p class="entradas-leyenda">Color:
+        ${Object.entries(CANALES_BRILLO).concat([['otro', 'Empresa u otro']]).map(([id, t]) => `<span class="muestra-canal canal-brillo-${id}">${t}</span>`).join('')}</p>
       <p class="entradas-leyenda">Cuanto más brilla, más reciente:
         ${['entró ese día', '1 noche', '2', '3'].map((t, i) => `<span class="muestra reciente-${i}">${t}</span>`).join('')}
         <span class="muestra">4 o más</span></p>
@@ -62,7 +68,7 @@
       ? `<p class="enlaces">Va con ${a.enlazadas.map((h) => `<button type="button" class="btn-link" data-act="ir-hab" data-hab="${esc(h)}">hab. ${esc(h)}</button>`).join(', ')}</p>` : '';
     const pend = a.pendiente && (a.pago.texto.includes('P.D'))
       ? `<span class="pend ${a.pendiente.valor > 0.004 ? 'pend-rojo' : 'pend-ok'}" title="Según ${esc(a.pendiente.fuente)}">Pendiente ${f.moneda(a.pendiente.valor)}</span>` : '';
-    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}${a.nivel === null ? '' : ` reciente reciente-${a.nivel}`}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
+    return `<article class="rack ${rojo ? 'con-rojo' : a.avisos.length ? 'con-ambar' : ''}${rev ? ' es-revisada' : ''}${a.nivel === null ? '' : ` reciente reciente-${a.nivel} ${claseCanal(r)}`}" id="hab-${esc(r.habitacion)}" data-hab="${esc(r.habitacion)}">
       ${rotuloRecencia(a)}
       <header class="rack-cab">
         <span class="rack-num">${esc(r.habitacion || '—')}</span>

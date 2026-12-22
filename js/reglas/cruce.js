@@ -83,6 +83,7 @@
         habitaciones: hab,
         reservadaEn: hab.map((h) => h.reservadaEn).filter(Boolean).sort()[0] || '',
         modificadaEn: hab.map((h) => h.modificadaEn).filter(Boolean).sort().pop() || '',
+        canceladaEn: hab.map((h) => h.canceladaEn).filter(Boolean).sort().pop() || '',
       };
       if (hab.length) {
         e.tipos = hab.map((h) => tipoDeTexto(h.habitacion));

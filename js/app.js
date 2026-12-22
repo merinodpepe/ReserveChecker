@@ -23,6 +23,7 @@
     abiertos: new Set(),
     cerrados: new Set(),
     verTodo: true,
+    orden: 'llegada', // 'llegada' | 'antiguas' | 'nuevas' (las dos últimas, por hora de entrada)
     filtros: Object.assign({}, FILTROS_INICIALES),
     vista: window.matchMedia('(min-width: 900px)').matches ? 'tabla' : 'tarjetas',
     tema: 'auto',
@@ -85,6 +86,7 @@
     estado.halladas.clear();
     estado.hechos.clear();
     estado.abiertos.clear();
+    estado.orden = 'llegada';
     estado.filtros = Object.assign({}, FILTROS_INICIALES);
     sincronizarControles();
     limpiarMensajes();
@@ -269,6 +271,27 @@
     if (estado.halladas.get(loc) === valor) estado.halladas.delete(loc); else estado.halladas.set(loc, valor);
   }
 
+  /**
+   * Cuándo entró la reserva: «Booked At» de SiteMinder y, si no está, la creación en Ulysses (unos minutos después).
+   * Sirve de orden aproximado de la bandeja de correo.
+   */
+  function entrada(r) {
+    const it = itemCruce(r);
+    if (it && it.e.reservadaEn) return { momento: it.e.reservadaEn, fuente: 'SiteMinder' };
+    return { momento: r.creacion ? `${r.creacion} ${r.creacionHora || ''}`.trim() : '', fuente: 'Ulysses' };
+  }
+
+  function htmlEntrada(r) {
+    const corto = (m) => `${m.slice(8, 10)}/${m.slice(5, 7)} <b>${m.slice(11, 16)}</b>`;
+    const { momento, fuente } = entrada(r);
+    const e = itemCruce(r) ? itemCruce(r).e : {};
+    const partes = [];
+    if (momento) partes.push(`Entró ${corto(momento)}${fuente === 'Ulysses' ? ' (Ulysses)' : ''}`);
+    if (e.modificadaEn) partes.push(`modificada ${corto(e.modificadaEn)}`);
+    if (e.canceladaEn) partes.push(`cancelada ${corto(e.canceladaEn)}`);
+    return partes.length ? `<span class="entrada"><span aria-hidden="true">🕒</span> ${partes.join(' · ')}</span>` : '';
+  }
+
   function htmlDetalle(r) {
     const filas = [
       ['Localizador', esc(r.loc)],
@@ -308,6 +331,25 @@
   }
 
   // ---------------------------------------------------------------- render: lista
+  /** Ordenadas por hora de entrada y agrupadas por el día en que entraron; las que no tienen hora, al final. */
+  function agruparPorEntrada(lista) {
+    const sentido = estado.orden === 'nuevas' ? -1 : 1;
+    const conHora = lista.map((r) => ({ r, m: entrada(r).momento }))
+      .sort((a, b) => (!a.m || !b.m ? (a.m ? -1 : b.m ? 1 : 0) : a.m.localeCompare(b.m) * sentido));
+    const dias = [];
+    for (const { r, m } of conHora) {
+      const fecha = m.slice(0, 10);
+      if (!dias.length || dias[dias.length - 1].fecha !== fecha) dias.push({ fecha, reservas: [] });
+      dias[dias.length - 1].reservas.push(r);
+    }
+    return dias;
+  }
+
+  function cabeceraEntrada(dia) {
+    const titulo = dia.fecha ? `Entraron el ${f.etiquetaDia(dia.fecha)}` : 'Sin hora de entrada';
+    return `${titulo} <span class="cuenta">${plural(dia.reservas.length, 'reserva', 'reservas')}</span>`;
+  }
+
   function agrupar(lista) {
     const meses = [];
     let mes = null;
@@ -337,7 +379,7 @@
     const abierto = estaAbierto(r);
     let h = `<tr class="reserva ${clasesFila(r)}" data-fila="${esc(r.loc)}">
       <td class="c-rev"><div class="marcas">${htmlRevisada(r)}${htmlHallada(r)}</div></td>
-      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
+      <td class="c-titular"><span class="titular">${esc(r.titular || '(sin titular)')}</span>${chipEstado(r)}${htmlEntrada(r)}<span class="sub">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</span></td>
       <td class="c-fechas">${htmlFechas(r)}</td>
       <td class="c-hab">${htmlHabitacion(r)}</td>
       <td class="c-pers">${htmlPersonas(r)}</td>
@@ -362,6 +404,7 @@
       </div>
       ${htmlAlertas(r)}${verSM() ? htmlCruce(r) : ''}
       <div class="t-fechas">${htmlFechas(r)}</div>
+      ${htmlEntrada(r)}
       <div class="t-grid">
         <div><span class="t-label">Habitación</span>${htmlHabitacion(r)}</div>
         <div><span class="t-label">Personas</span>${htmlPersonas(r)}</div>
@@ -379,10 +422,12 @@
       cont.innerHTML = `<div class="sin-resultados"><p>No hay reservas con estos filtros.</p><button type="button" class="btn btn-secundario" data-accion="quitar-filtros">Quitar filtros</button></div>`;
       return lista;
     }
-    const grupos = agrupar(lista);
+    const porEntrada = estado.orden !== 'llegada';
+    const grupos = porEntrada ? [{ clave: null, dias: agruparPorEntrada(lista) }] : agrupar(lista);
+    const cabecera = porEntrada ? cabeceraEntrada : cabeceraDia;
     let h = '';
     if (estado.vista === 'tabla') {
-      h += `<table class="tabla"><caption class="sr-only">Reservas ordenadas por llegada</caption>
+      h += `<table class="tabla"><caption class="sr-only">Reservas ordenadas por ${porEntrada ? 'hora de entrada' : 'llegada'}</caption>
         <thead><tr>
           <th scope="col" class="c-rev"><span class="sr-only">Revisada</span>✓</th>
           <th scope="col">Titular</th><th scope="col">Estancia</th><th scope="col">Habitación</th>
@@ -391,9 +436,10 @@
         </tr></thead>`;
       for (const mes of grupos) {
         const n = mes.dias.reduce((s, d) => s + d.reservas.length, 0);
-        h += `<tbody><tr class="fila-mes"><th colspan="9" scope="colgroup"><h2>${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2></th></tr>`;
+        h += '<tbody>';
+        if (!porEntrada) h += `<tr class="fila-mes"><th colspan="9" scope="colgroup"><h2>${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2></th></tr>`;
         for (const dia of mes.dias) {
-          h += `<tr class="fila-dia"><th colspan="9" scope="rowgroup"><h3>${cabeceraDia(dia)}</h3></th></tr>`;
+          h += `<tr class="fila-dia"><th colspan="9" scope="rowgroup"><h3>${cabecera(dia)}</h3></th></tr>`;
           h += dia.reservas.map(filaTabla).join('');
         }
         h += '</tbody>';
@@ -402,9 +448,10 @@
     } else {
       for (const mes of grupos) {
         const n = mes.dias.reduce((s, d) => s + d.reservas.length, 0);
-        h += `<section class="grupo-mes"><h2 class="cab-mes">${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2>`;
+        h += '<section class="grupo-mes">';
+        if (!porEntrada) h += `<h2 class="cab-mes">${f.etiquetaMes(mes.clave)} <span class="cuenta">${plural(n, 'reserva', 'reservas')}</span></h2>`;
         for (const dia of mes.dias) {
-          h += `<h3 class="cab-dia">${cabeceraDia(dia)}</h3><div class="tarjetas">${dia.reservas.map(tarjeta).join('')}</div>`;
+          h += `<h3 class="cab-dia">${cabecera(dia)}</h3><div class="tarjetas">${dia.reservas.map(tarjeta).join('')}</div>`;
         }
         h += '</section>';
       }
@@ -507,6 +554,7 @@
     $('#vista-tabla').setAttribute('aria-pressed', String(estado.vista === 'tabla'));
     $('#vista-tarjetas').setAttribute('aria-pressed', String(estado.vista === 'tarjetas'));
     document.body.dataset.vista = estado.vista;
+    $('#orden').value = estado.orden;
     renderArchivos();
     renderPanel();
     renderMeses();
@@ -622,6 +670,7 @@
       sincronizarControles();
       render();
     });
+    $('#orden').addEventListener('change', (e) => { estado.orden = e.target.value; render(); });
     $('#vista-tabla').addEventListener('click', () => { estado.vista = 'tabla'; render(); });
     $('#vista-tarjetas').addEventListener('click', () => { estado.vista = 'tarjetas'; render(); });
 

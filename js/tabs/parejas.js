@@ -24,6 +24,7 @@
       };
     }
     const s = r.locBase ? RC.reservasTab.sitio(r.locBase) : null;
+    if (s && s.mes) return { clase: 'pila', titulo: `Montón de ${f.etiquetaMes(s.mes)}: nº ${s.n} de ${s.total}`, sub: 'Ya la ordenaste por mes' };
     if (s && s.separada) return { clase: 'pila', titulo: 'Separadas', sub: 'La sacaste del pilón' };
     if (s && s.enCasa) return { clase: 'pila', titulo: 'In house', sub: `Entró ${momento(r.entrada)}` };
     if (s && s.n) return { clase: 'pila', titulo: `Pila: nº ${s.n} de ${s.total}`, sub: `Hacia el ${s.zona} · entró ${momento(r.entrada)}` };

@@ -4,7 +4,7 @@ const P = require('../js/progreso.js');
 
 const vacia = () => ({
   turno: { checklist: [], welcome: [], ticks: [], ordenados: [], noEncontrados: [], depositos: [], alertas: [], cerradas: [], facturas: [], observaciones: '' },
-  reservas: { revisadas: [], halladas: [], separadas: [], hechos: [], arriba: null },
+  reservas: { revisadas: [], halladas: [], separadas: [], hechos: [], ordenadas: [], arriba: null },
   grapadas: [], dia: null, diaInHouse: null, avisos: [],
 });
 const fila = (extra) => Object.assign({ loc: 'WIL/00900001/1', llegada: '2026-12-22', salida: '2026-12-23', habitacion: '102', total: 95, estado: 'Reservada', huesped: 'Ana Inventada' }, extra);

@@ -180,10 +180,19 @@
   }
 
   // ---------------------------------------------------------------- filtros
+  /** Las otras formas del nombre de una reserva, según el summary, las llegadas y SiteMinder. */
+  function otrasFormas(r) {
+    const it = itemCruce(r);
+    const lle = llegadas.get(baseLoc(r.loc));
+    return window.RC.reglas.nombres.deReserva({ nombre: r.titular, loc: r.loc }, { summary: estado.reservas, llegadas: lle ? [lle] : [], sm: it && it.e });
+  }
+  const htmlOtrosNombres = (r) => window.RC.ui.otrosNombres(otrasFormas(r).alternativas, (n) => `data-accion="copiar-ref" data-ref="${esc(n)}"`);
+
   function coincideBusqueda(r, q) {
     if (!q) return true;
     const k = f.clave(q);
-    return r.claveTitular.includes(k) || f.clave(r.loc).includes(k) || r.habitaciones.some((h) => h.toLowerCase() === k);
+    return r.claveTitular.includes(k) || f.clave(r.loc).includes(k) || r.habitaciones.some((h) => h.toLowerCase() === k)
+      || window.RC.reglas.nombres.coincide(q, [r.titular].concat(otrasFormas(r).alternativas));
   }
 
   /** opciones.ignorar: lista de filtros a no aplicar (para contadores de pestañas). */
@@ -640,6 +649,7 @@
       <div class="ti-rev">${htmlRevisada(r)}</div>
       <div class="ti-titular">
         <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
+        ${htmlOtrosNombres(r)}
         <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
         <div class="ti-enlaces">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</div>
       </div>
@@ -659,6 +669,7 @@
       <div class="t-arriba">
         <header class="t-cab">
           <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
+          ${htmlOtrosNombres(r)}
           <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
         </header>
         <div class="t-lado">${htmlPuesto(r)}${htmlHallada(r)}</div>

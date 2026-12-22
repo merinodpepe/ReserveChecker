@@ -16,6 +16,13 @@
     toastTimer = setTimeout(() => t.classList.remove('visible'), 2800);
   }
 
+  /** «También puede estar como…»: las otras formas del nombre, para copiar. «atributos» decide quién atiende el clic. */
+  function otrosNombres(alternativas, atributos) {
+    if (!alternativas.length) return '';
+    const boton = (n) => `<button type="button" class="loc loc-nombre" ${(atributos || ((t) => `data-act="copiar" data-texto="${esc(t)}"`))(n)} title="Copiar este nombre"><span>${esc(n)}</span> <span aria-hidden="true">⧉</span></button>`;
+    return `<p class="otros-nombres"><span>También puede estar como:</span> ${alternativas.slice(0, 4).map(boton).join(' ')}</p>`;
+  }
+
   async function copiar(texto, aviso) {
     try {
       if (navigator.clipboard && window.isSecureContext) {
@@ -98,7 +105,7 @@
   const idSeguro = (s) => String(s).replace(/[^\w-]/g, '_');
 
   window.RC.ui = {
-    $, esc, toast, copiar, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas,
+    $, esc, toast, copiar, otrosNombres, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas,
     personas, vacio, imprimir, idSeguro,
   };
 })();

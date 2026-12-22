@@ -27,14 +27,12 @@
     const alReves = limpio(window.RC.reglas.orden.apellidoPrimero(nombres));
     const [apellidos, nombre] = alReves.split(', ');
     const copias = Array.from(new Set([nombre ? `${nombre} ${apellidos}` : alReves, alReves])).filter(Boolean);
-    const mismos = new Set([limpio(nombres[0]).toLowerCase()]);
-    const otros = nombres.slice(1).map(limpio).filter((n) => !mismos.has(n.toLowerCase()) && mismos.add(n.toLowerCase()));
+    const otros = window.RC.reglas.nombres.opciones({ principal: alReves, sm: nombres }).alternativas;
     const boton = (texto, que) => `<button type="button" class="loc loc-copia" data-act="copiar" data-texto="${esc(texto)}" title="Copiar ${que} para buscarlo en el email"><span>${esc(texto)}</span> <span aria-hidden="true">⧉</span></button>`;
     const momento = (m) => `${f.fechaCorta(m.slice(0, 10))} ${m.slice(11, 16)}`.trim();
     const habs = e ? e.habitaciones.map((h) => h.habitacion).filter(Boolean) : [];
     const noches = sm.llegada && sm.salida ? f.diasEntre(sm.llegada, sm.salida) : 0;
     const datos = [
-      otros.length ? `También: ${otros.join(', ')}` : '',
       [sm.canalSM, sm.afiliado !== sm.canalSM ? sm.afiliado : ''].filter(Boolean).join(' · '),
       `${fechaSM(sm)}${noches ? ` · ${noches} ${noches === 1 ? 'noche' : 'noches'}` : ''}`,
       habs.join(' + '),
@@ -46,6 +44,7 @@
     const titulo = copias.pop();
     return `<div class="lado lado-sm lado-canc">${titulo ? `<h4 class="canc-nombre">${boton(titulo, 'el nombre')}</h4>` : ''}<span class="lado-titulo">SiteMinder</span>
       <div class="copias">${sm.ref ? boton(sm.ref, 'la referencia') : ''}${copias.map((n) => boton(n, 'el nombre')).join('')}</div>
+      ${ui.otrosNombres(otros)}
       <span class="sub">${datos.map(esc).join(' · ')}</span>
       <span class="importe">${f.moneda(sm.total)}</span></div>`;
   }
@@ -280,6 +279,20 @@
     return `<button type="button" class="btn orden-deshacer" data-act="orden-deshacer"${ultimo ? '' : ' disabled'}><b><span aria-hidden="true">↶</span> Deshacer</b>${que}</button>`;
   }
 
+  /** Las otras formas del nombre de una hoja y, si cambian la inicial, en qué letra mirar además. */
+  function formas(T, h) {
+    const fu = T.fuentesFicha();
+    const sm = h.ref ? window.RC.reglas.cruce.entradasSM(fu.sm, fu.rooms).find((e) => e.ref === h.ref) : null;
+    // Cancelada que solo está en SiteMinder: el orden apellido/nombre se ha deducido.
+    return window.RC.reglas.nombres.deReserva({ nombre: h.nombre.replace(/\s+,/g, ','), loc: h.id.startsWith('sm:') ? '' : h.id, adivinado: h.id.startsWith('sm:') },
+      { summary: fu.summary, llegadas: fu.llegadas, sm });
+  }
+  function formasHtml(T, h) {
+    const { alternativas, letras } = formas(T, h);
+    const letra = letras.length ? `<p class="sub">Puede que esté en la letra ${letras.join(' o en la ')}.</p>` : '';
+    return ui.otrosNombres(alternativas) + letra;
+  }
+
   function sitioHtml(s) {
     if (!s.monton) return '<p class="orden-sitio">No sé dónde está: sube las habitaciones de SiteMinder para saber cuándo entró.</p>';
     const lados = [s.delante && `detrás de <b>${quien(s.delante)}</b>`, s.detras && `delante de <b>${quien(s.detras)}</b>`].filter(Boolean);
@@ -311,6 +324,7 @@
     return `<section class="orden-sig" aria-label="Siguiente por orden alfabético">
       <p class="sub">Siguiente por orden alfabético</p>
       <h3 class="orden-nombre">${quien(s.hoja)}</h3>
+      ${formasHtml(T, s.hoja)}
       ${varias ? `<p><b>Tiene ${s.hojas.length} hojas</b> con las mismas fechas de llegada.</p>` : ''}
       ${s.hojas.map((x) => hojaSiguiente(T, x, varias)).join('')}
       ${sigue}</section>`;
@@ -335,6 +349,7 @@
           <b class="orden-n">${h.cancelada ? '–' : activas}${aprox}</b><span class="orden-quien">${quien(h)}</span>
           <span class="orden-cuando">${esc(cuando(h))}${h.modificada ? ' · modif.' : ''}${h.cancelada ? ' · <b class="orden-canc">cancelada</b>' : ''}</span></button>
         ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-no-fila', h.id, 'No está')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
+        ${abierta && !fichaEn(h.id, 'fila') ? formasHtml(T, h) : ''}
         ${fichaHtml(T, h, 'fila')}
       </li>`;
     }).join('');

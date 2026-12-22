@@ -5,8 +5,8 @@
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
   const deps = isNode
-    ? { format: require('../format.js'), comun: require('../informes/comun.js'), cruce: require('./cruce.js'), pagos: require('./pagos.js') }
-    : Object.assign({ cruce: root.RC.reglas.cruce }, root.RC);
+    ? { format: require('../format.js'), comun: require('../informes/comun.js'), cruce: require('./cruce.js'), pagos: require('./pagos.js'), nombres: require('./nombres.js') }
+    : Object.assign({ cruce: root.RC.reglas.cruce, nombres: root.RC.reglas.nombres }, root.RC);
   const api = factory(deps);
   if (isNode) module.exports = api;
   else ((root.RC = root.RC || {}).reglas = root.RC.reglas || {}).ficha = api;
@@ -62,6 +62,9 @@
 
     const datos = [
       ['Huésped', hoja.nombre],
+      ['También puede estar como', juntar(deps.nombres.deReserva(
+        { nombre: hoja.nombre.replace(/\s+,/g, ','), loc: hoja.id.startsWith('sm:') ? '' : hoja.id, adivinado: hoja.id.startsWith('sm:') },
+        { summary: o.summary, llegadas: o.llegadas, sm }).alternativas)],
       ['Acompañantes (SiteMinder)', sm ? juntar(sm.nombres, ', ') : ''],
       ['Localizador Ulysses', juntar(hoja.locs.filter((l) => !l.startsWith('sm:')))],
       ['Referencia del canal', juntar([hoja.ref, primero(res, 'refOta'), primero(res, 'refCm'), primero(lle, 'otaRef')])],

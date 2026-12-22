@@ -213,6 +213,11 @@
       const j = porLoc.get(r.loc);
       if (j === undefined) { porLoc.set(r.loc, reservas.length); reservas.push(r); }
       else if (!reservas[j].titularOriginal && r.titularOriginal) reservas[j] = r;
+      // Los demás huéspedes de la misma línea: la hoja puede estar apuntada con cualquiera de ellos.
+      else if (r.titularOriginal && f.clave(r.titularOriginal) !== reservas[j].claveTitular) {
+        const otros = reservas[j].otrosNombres || [];
+        if (!otros.includes(r.titularOriginal)) reservas[j].otrosNombres = otros.concat(r.titularOriginal);
+      }
     }
     if (!reservas.length && !avisos.length) {
       avisos.push(`"${archivo}" solo tiene la cabecera, sin reservas.`);
@@ -287,6 +292,8 @@
       if (!lineas) { salida.set(e.loc, e); continue; }
       for (const x of lineas) {
         const r = Object.assign({}, x.r, { refOta: x.r.refOta || e.refOta, refCm: x.r.refCm || e.refCm });
+        // El titular del summary de estancia puede no ser el huésped del otro: se guarda para buscar por él.
+        if (e.titularOriginal && e.claveTitular !== r.claveTitular) r.nombreEstancia = e.titularOriginal;
         if (orden > x.orden) Object.assign(r, { estado: e.estado, tipo: e.tipo }); // el estado, del export más reciente
         if (lineas.length === 1) {
           Object.assign(r, { estancia: e.estancia, nochesHab: e.nochesHab });

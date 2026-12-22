@@ -23,6 +23,8 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 | Listado de Servicios (`.csv`) | Ulysses · listados | Hojas para imprimir |
 | Listado de Servicios por Fecha (`.csv`) | Ulysses · listados | Hojas para imprimir |
 
+La pestaña **Guía de listados** de la web tiene, para cada informe, de dónde sale y sus columnas en orden. Es texto fijo en `index.html`: si cambian las columnas que lee la web, hay que cambiarlo también.
+
 Los CSV de Ulysses no llevan cabecera: se reconocen por la forma de las columnas. Si uno no se reconoce, la web lo dice.
 
 ### Cruce con SiteMinder (pestaña Reservas del día)

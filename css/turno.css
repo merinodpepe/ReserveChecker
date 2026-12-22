@@ -243,6 +243,23 @@ body:not(.sin-informes) .dropzone-global h1 { font-size: 1.05rem; margin: 0; }
 .cambios-marta p { margin: .3rem 0; }
 .cambios-ojo { color: var(--ambar); }
 @media print { .cambios-marta { display: none; } }
+.listados { max-width: 980px; }
+.listados h1 { font-size: 1.25rem; margin: 0 0 .3rem; }
+.ficha { margin: .45rem 0; padding: .5rem .8rem; border: 1px solid var(--borde); border-radius: 10px; background: var(--superficie); overflow-wrap: anywhere; scroll-margin-top: var(--alto-top, 6rem); }
+.ficha summary { cursor: pointer; }
+.ficha-prog { display: inline-block; min-width: 5.6rem; text-align: center; font-size: .75rem; font-weight: 700; padding: .1rem .4rem; border: 1px solid var(--borde); border-radius: 6px; }
+.ficha-sm { border-color: var(--ambar-borde); }
+.ficha-que { color: var(--texto-2); }
+.ficha dl { margin: .6rem 0 0; }
+.ficha dt { font-weight: 700; margin-top: .5rem; }
+.ficha dd { margin: .1rem 0 0; }
+.ficha dd p { margin: .3rem 0; }
+.cols { columns: 15rem; margin: .3rem 0; padding-left: 2rem; }
+.cols li { break-inside: avoid; }
+.cols-extra { font-weight: 700; }
+.listados-pie { color: var(--texto-2); }
+.cambios-marta { scroll-margin-top: var(--alto-top, 6rem); }
+.enlace { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
 .checklist-cab { display: flex; flex-wrap: wrap; gap: .6rem 1.2rem; align-items: center; justify-content: space-between; }
 .checklist-cab h2 { margin: 0; }
 .proximo-aviso { color: var(--texto-2); margin: .5rem 0; font-weight: 600; }

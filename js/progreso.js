@@ -29,6 +29,7 @@
     // «Ordenado» y «No encontrado» se excluyen.
     const tocadas = new Set([].concat(t.ordenados, t.noEncontrados));
     for (const k of ['ordenados', 'noEncontrados']) turno[k] = unir(t[k], (a[k] || []).filter((x) => !tocadas.has(x)));
+    turno.orden = Object.assign({}, a.orden, t.orden);
     turno.facturas = Array.from(new Map([].concat(a.facturas || [], t.facturas)));
     const obs = [t.observaciones, a.observaciones].map((x) => String(x || ''));
     turno.observaciones = !obs[0] || obs[1].includes(obs[0]) ? obs[1] || obs[0]

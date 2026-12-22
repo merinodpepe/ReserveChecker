@@ -1,0 +1,209 @@
+/*
+ * Turno de noche · Ordenar: por dónde está cada hoja de las llegadas de mañana. Funciones puras.
+ *
+ * Cómo se llena el carpetero (comprobado con la pila real el 22/12): cada noche se reparte la bandeja hoja a hoja,
+ * de arriba (la más nueva) abajo, poniendo cada una delante en su día. Así las noches van en descendente y, dentro
+ * de una misma noche, la más antigua queda delante. Las entradas hoy siguen aparte, como en la bandeja (la más
+ * nueva arriba), hasta que se guardan. Las hechas a mano puede que no tengan hoja: no se cuentan en el carpetero.
+ * El orden de entrada lo da el número del localizador de Ulysses (crece con la fecha de creación), así que
+ * basta el Listado de Llegadas; las fechas salen de SiteMinder («Booked At») y del summary.
+ */
+(function (root, factory) {
+  const isNode = typeof module === 'object' && module.exports;
+  const deps = isNode
+    ? { format: require('../format.js'), comun: require('../informes/comun.js'), llegadas: require('./llegadas.js'), cruce: require('./cruce.js') }
+    : Object.assign({ llegadas: root.RC.reglas.llegadas, cruce: root.RC.reglas.cruce }, root.RC);
+  const api = factory(deps);
+  if (isNode) module.exports = api;
+  else ((root.RC = root.RC || {}).reglas = root.RC.reglas || {}).orden = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (deps) {
+  'use strict';
+  const f = deps.format;
+  const c = deps.comun;
+  const L = deps.llegadas;
+  const X = deps.cruce;
+
+  /** 'WIL/00121279/…' → 121279. Los grupos (GWIL) llevan otra numeración: null. */
+  function numero(loc) {
+    const m = String(loc || '').match(/^(?!G)[A-Z]{2,4}\/(\d+)/);
+    return m ? Number(m[1]) : null;
+  }
+
+  const diaAntes = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  };
+
+  /** La noche en que se revisa una entrada: hasta las 3 de la madrugada cuenta como la noche anterior. */
+  function noche(momento) {
+    if (!momento) return '';
+    const dia = momento.slice(0, 10);
+    return momento.slice(11, 13) && Number(momento.slice(11, 13)) < 3 ? diaAntes(dia) : dia;
+  }
+
+  /** Canales que siempre entran por SiteMinder: si no casan, no es que se hicieran a mano. */
+  const POR_SITEMINDER = ['booking', 'expedia', 'hotelbeds', 'corteingles'];
+
+  /** El mismo orden que la hoja Arrivals: por huésped, como lo escribe Ulysses. */
+  const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }) || (a.id < b.id ? -1 : 1);
+
+  /**
+   * @param {{llegadas: Array, summary?: Array, sm?: Array, rooms?: Array, dia: string}} o  dia = fecha de llegada
+   * @returns {Array} una hoja por reserva (varias habitaciones = una), sin orden particular
+   */
+  function hojas(o) {
+    const filas = (o.llegadas || []).filter((r) => !o.dia || r.llegada === o.dia);
+    const grupos = L.gruposDeLlegadas(filas);
+
+    const entradas = X.entradasSM(o.sm, o.rooms).filter((e) => e.estado !== 'cancelled');
+    const exactos = new Map(filas.filter((r) => r.otaRef).map((r) => [r.otaRef, r.locBase]).concat(c.refsDeSummary(o.summary)));
+    const smDe = new Map();
+    for (const [i, g] of L.emparejar(entradas, grupos, null, exactos)) smDe.set(g.locBase, entradas[i]);
+
+    const creada = new Map();
+    for (const s of o.summary || []) {
+      if (!s.creacion) continue;
+      const base = c.partirLoc(s.loc).locBase;
+      const m = `${s.creacion} ${s.creacionHora || ''}`.trim();
+      if (!creada.has(base) || m < creada.get(base)) creada.set(base, m);
+    }
+    const momentoDe = (locBase) => {
+      const e = smDe.get(locBase);
+      return (e && e.reservadaEn) || creada.get(locBase) || '';
+    };
+
+    // Pares (número, momento) conocidos: sirven para fechar por aproximación las que no traen hora.
+    const pares = new Map();
+    for (const base of new Set([...creada.keys(), ...smDe.keys()])) {
+      const n = numero(base);
+      const m = momentoDe(base);
+      if (n !== null && m) pares.set(n, m);
+    }
+    const conocidos = Array.from(pares).sort((a, b) => a[0] - b[0]);
+    const corte = o.dia ? diaAntes(o.dia) : '';
+    const haySM = entradas.some((e) => e.llegada === o.dia);
+
+    return grupos.map((g) => {
+      const e = smDe.get(g.locBase);
+      let n = numero(g.locBase);
+      const momento = momentoDe(g.locBase);
+      let antes = '';
+      let despues = '';
+      if (!momento && n !== null) {
+        for (const [k, m] of conocidos) {
+          if (k < n) antes = m;
+          else if (k > n) { despues = m; break; }
+        }
+      }
+      // Sin número (grupo) pero con hora: se coloca entre las de su hora.
+      if (n === null && momento) {
+        const previas = conocidos.filter((p) => p[1] <= momento);
+        n = previas.length ? previas[previas.length - 1][0] + 0.5 : 0;
+      }
+      // La noche se sabe por la hora de creación (o la de SiteMinder); sin ella, solo si las vecinas coinciden.
+      const suNoche = noche(creada.get(g.locBase) || momento) || (noche(antes) === noche(despues) ? noche(antes) : '');
+      let deHoy = null; // null = no se sabe cuándo entró
+      if (corte && suNoche) deHoy = suNoche >= corte;
+      else if (corte && noche(antes) >= corte) deHoy = true;
+      else if (corte && despues && noche(despues) < corte) deHoy = false;
+      return {
+        id: g.locBase,
+        locs: g.filas.map((r) => r.loc),
+        nombre: g.filas[0].huespedOriginal || g.huesped,
+        llegada: g.llegada,
+        salida: g.salida,
+        noches: g.filas[0].noches,
+        habitaciones: g.habitaciones,
+        n,
+        momento,
+        antes,
+        despues,
+        modificada: (e && e.modificadaEn) || '',
+        noche: suNoche,
+        aMano: haySM && !e && !POR_SITEMINDER.includes(g.canalId),
+        deHoy,
+      };
+    });
+  }
+
+  /** La que entró más tarde, primero. */
+  const masNueva = (a, b) => b.n - a.n || (b.momento || '').localeCompare(a.momento || '') || porNombre(a, b);
+
+  /** Noches en descendente y, dentro de cada una, la más antigua delante (o la más nueva, si se pide). */
+  function porNoches(suyas, nuevaDelante) {
+    const bloques = [];
+    for (const h of suyas.slice().sort(masNueva)) {
+      const ultimo = bloques[bloques.length - 1];
+      if (ultimo && h.noche && ultimo[0].noche === h.noche) ultimo.push(h);
+      else bloques.push([h]);
+    }
+    return bloques.flatMap((b) => (nuevaDelante ? b : b.reverse()));
+  }
+
+  /** ¿Está en el montón de las de hoy? (o ya dentro de él, si se cambió a mano). */
+  const esDeHoy = (h, a) => (h.deHoy === true) !== (a.otro || []).includes(h.id);
+
+  /** ¿Se cuenta esta hoja? Las hechas a mano del carpetero, solo si se dice que están. */
+  function cuenta(h, ajustes) {
+    const a = ajustes || {};
+    if ((a.con || []).includes(h.id)) return true;
+    if ((a.sin || []).includes(h.id)) return false;
+    return !(h.aMano && !esDeHoy(h, a));
+  }
+
+  /**
+   * Cómo están los montones ahora, de delante atrás.
+   * @param {Array} lista  lo que devuelve hojas()
+   * @param {{juntas?: ''|'una'|'monton', nocheNuevaDelante?, vueltaHoy?, vueltaCarpetero?, arribaHoy?, arribaCarpetero?,
+   *          arribaJuntas?, otro?: string[], con?: string[], sin?: string[]}} ajustes
+   *          juntas: las de hoy ya guardadas, una a una (quedan al revés) o el montón entero delante.
+   * @param {Set<string>} fuera  ids ya sacadas (o que no están)
+   * @returns {Array<{id: 'hoy'|'carpetero'|'juntas', hojas: Array}>}  las sin número quedan fuera
+   */
+  function montones(lista, ajustes, fuera) {
+    const a = ajustes || {};
+    const vuelta = (pila, si) => (si ? pila.slice().reverse() : pila);
+    const conSitio = lista.filter((h) => h.n !== null && cuenta(h, a));
+    const nuevas = conSitio.filter((h) => esDeHoy(h, a)).sort(masNueva);
+    const hoy = vuelta(a.juntas === 'una' ? nuevas.slice().reverse() : nuevas, a.vueltaHoy);
+    const carpetero = vuelta(porNoches(conSitio.filter((h) => !esDeHoy(h, a)), a.nocheNuevaDelante), a.vueltaCarpetero);
+    // Barajando: la marcada pasa a estar delante y las que iban antes se van detrás, en el mismo orden.
+    const cortar = (pila, arriba) => {
+      const i = pila.findIndex((h) => h.id === arriba);
+      return i > 0 ? pila.slice(i).concat(pila.slice(0, i)) : pila;
+    };
+    const quedan = (pila) => pila.filter((h) => !(fuera && fuera.has(h.id)));
+    if (a.juntas) return [{ id: 'juntas', hojas: quedan(cortar(hoy.concat(carpetero), a.arribaJuntas)) }];
+    return [
+      { id: 'hoy', hojas: quedan(cortar(hoy, a.arribaHoy)) },
+      { id: 'carpetero', hojas: quedan(cortar(carpetero, a.arribaCarpetero)) },
+    ];
+  }
+
+  const ZONAS = ['principio', 'centro', 'final'];
+  const zona = (n, total) => ZONAS[Math.floor(((n - 1) * 3) / total)];
+
+  /** La siguiente por orden alfabético y dónde está: puesto, zona y las hojas de al lado. */
+  function siguiente(lista, ajustes, fuera) {
+    const quedan = lista.filter((h) => cuenta(h, ajustes) && !(fuera && fuera.has(h.id))).sort(porNombre);
+    if (!quedan.length) return null;
+    const hoja = quedan[0];
+    const out = { hoja, despues: quedan.slice(1, 4), monton: null };
+    for (const m of montones(lista, ajustes, fuera)) {
+      const i = m.hojas.findIndex((h) => h.id === hoja.id);
+      if (i === -1) continue;
+      Object.assign(out, {
+        monton: m.id, puesto: i + 1, total: m.hojas.length, zona: zona(i + 1, m.hojas.length),
+        delante: m.hojas[i - 1] || null, detras: m.hojas[i + 1] || null,
+      });
+      // Una modificación puede haberse vuelto a guardar delante ese día: segundo sitio donde mirar.
+      if (hoja.modificada) {
+        const j = m.hojas.filter((h) => h.id !== hoja.id && h.noche > noche(hoja.modificada)).length;
+        if (j !== i) out.puestoSiModificada = j + 1;
+      }
+    }
+    return out;
+  }
+
+  return { numero, noche, hojas, cuenta, montones, siguiente, porNombre, zona };
+});

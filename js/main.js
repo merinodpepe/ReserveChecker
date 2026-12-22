@@ -27,7 +27,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '',
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '', orden: {},
     };
   }
   T.marcas = marcasVacias();
@@ -87,6 +87,8 @@
     T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.diaRoomRack() });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
+    const delTurno = T.llegadasDelTurno();
+    T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.dia }) : [];
     T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.dia });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
@@ -145,6 +147,7 @@
     for (const k of CONJUNTOS) turno[k] = Array.from(T.marcas[k]);
     turno.facturas = Array.from(T.marcas.facturas);
     turno.observaciones = T.marcas.observaciones;
+    turno.orden = Object.assign({}, T.marcas.orden);
     return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
   }
   /** ¿Hay algo marcado a mano? (las fechas y los avisos cerrados no cuentan). */
@@ -156,7 +159,7 @@
     $('#btn-borrar-marcas').hidden = !hay;
     $('#btn-guardar-progreso').hidden = !hay;
     try {
-      if (hay || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(Object.assign({ huellas: huellasPendientes }, foto)));
+      if (hay || Object.keys(foto.turno.orden).length || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(Object.assign({ huellas: huellasPendientes }, foto)));
       else sessionStorage.removeItem(CLAVE_MARCAS);
     } catch (e) { /* sin almacenamiento */ }
   }
@@ -165,6 +168,7 @@
     for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k]);
     T.marcas.facturas = new Map(foto.turno.facturas);
     T.marcas.observaciones = foto.turno.observaciones || '';
+    T.marcas.orden = Object.assign({}, foto.turno.orden);
     RC.reservasTab.restaurarMarcas(foto.reservas);
     RC.tabs.parejas.restaurarMarcas(foto.grapadas);
     if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }

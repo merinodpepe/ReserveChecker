@@ -1,11 +1,12 @@
 /*
- * Turno de noche · Pestaña Llegadas de mañana (§6, §7): comparación SiteMinder ↔ Ulysses y arrivals.
+ * Turno de noche · Pestaña Llegadas de mañana (§6, §7): comparación SiteMinder ↔ Ulysses, arrivals y ordenar las hojas en papel.
  */
 (function () {
   'use strict';
   const { format: f, ui } = window.RC;
   const esc = ui.esc;
-  const vista = { modo: 'comparacion' };
+  const vista = { modo: 'comparacion', abierta: null, detalles: {} };
+  const historial = []; // lo sacado en «Ordenar», para deshacer
 
   const fechaSM = (sm) => `${f.fechaCorta(sm.llegada).slice(0, 5)} → ${sm.salida ? f.fechaCorta(sm.salida).slice(0, 5) : '¿?'}`;
 
@@ -159,6 +160,178 @@
     return h;
   }
 
+  // ---------------------------------------------------------------- C · Ordenar (las hojas en papel, por alfabeto)
+  const MONTONES = {
+    hoy: { titulo: 'Las de hoy', en: 'En las de hoy', clave: 'Hoy' },
+    carpetero: { titulo: 'Carpetero', en: 'En el carpetero', clave: 'Carpetero' },
+    juntas: { titulo: 'La pila', en: 'En la pila', clave: 'Juntas' },
+  };
+  const orden = () => window.RC.reglas.orden;
+
+  const tiene = (conjunto, h) => h.locs.some((l) => conjunto.has(l));
+  const fueraDe = (T) => new Set(T.calc.orden.filter((h) => tiene(T.marcas.ordenados, h) || tiene(T.marcas.noEncontrados, h)).map((h) => h.id));
+  const cuenta = (T, h) => orden().cuenta(h, T.marcas.orden);
+  /** «Bakka , Adel» → «Bakka, Adel» (solo al enseñarlo: el orden usa el nombre tal cual, como la hoja Arrivals). */
+  const quien = (h) => esc(h.nombre.replace(/\s+,/g, ','));
+
+  const diaMes = (m) => `${m.slice(8, 10)}/${m.slice(5, 7)}`;
+  /** «20/12 07:25», o «hacia el 17/12» cuando solo se sabe por el número del localizador. */
+  function cuando(h) {
+    if (h.momento) return `${diaMes(h.momento)} ${h.momento.slice(11, 16)}`;
+    if (h.antes && h.despues) return h.antes.slice(0, 10) === h.despues.slice(0, 10) ? `hacia el ${diaMes(h.antes)}` : `entre el ${diaMes(h.antes)} y el ${diaMes(h.despues)}`;
+    if (h.antes) return `después del ${diaMes(h.antes)}`;
+    if (h.despues) return `antes del ${diaMes(h.despues)}`;
+    return '';
+  }
+  const entro = (h) => (cuando(h) ? `entró ${h.momento ? 'el ' : ''}${cuando(h)}` : 'sin fecha de entrada');
+
+  const botonOrden = (act, id, texto, clase) => `<button type="button" class="${clase || 'btn btn-secundario btn-mini'}" data-act="${act}" data-id="${esc(id)}">${texto}</button>`;
+
+  function tarjetaSiguiente(T, s) {
+    if (!s) return '<p class="todo-ok orden-fin">✓ No queda ninguna hoja por sacar.</p>';
+    const h = s.hoja;
+    let donde = '<p class="orden-sitio">No sé dónde está: no tiene número ni fecha.</p>';
+    if (s.monton) {
+      const lados = [s.delante && `detrás de <b>${quien(s.delante)}</b>`, s.detras && `delante de <b>${quien(s.detras)}</b>`].filter(Boolean);
+      donde = `<p class="orden-sitio"><span class="orden-monton">${MONTONES[s.monton].en}</span> <span class="orden-puesto">puesto <b>${s.puesto}</b> de ${s.total}</span> <span class="orden-zona">${s.zona}</span></p>
+        <p class="orden-lados">${lados.length ? lados.join(' y ') : 'Es la única que queda ahí'}</p>`;
+    }
+    const mod = h.modificada
+      ? `<p class="orden-ojo">Modificada el ${diaMes(h.modificada)}${s.puestoSiModificada ? `: si no está ahí, mira hacia el puesto ${s.puestoSiModificada}` : ''}.</p>` : '';
+    const sigue = s.despues.length ? `<p class="sub">Después: ${s.despues.map((x) => quien(x)).join(' · ')}</p>` : '';
+    return `<section class="orden-sig" aria-label="Siguiente por orden alfabético">
+      <p class="sub">Siguiente por orden alfabético</p>
+      <h3 class="orden-nombre">${quien(h)}</h3>
+      ${donde}
+      <p class="sub">${entro(h)} · ${ui.plural(h.noches, 'noche', 'noches')}${h.habitaciones > 1 ? ` · ${h.habitaciones} habitaciones` : ''} · ${esc(h.id)}</p>
+      ${mod}
+      <div class="orden-botones">${botonOrden('orden-sacar', h.id, 'Ya la tengo', 'btn btn-primario')}${botonOrden('orden-no', h.id, 'No la encuentro', 'btn btn-secundario')}</div>
+      ${sigue}</section>`;
+  }
+
+  function montonHtml(T, m, s) {
+    const info = MONTONES[m.id];
+    const juntas = m.id === 'juntas';
+    const nocheNueva = !!T.marcas.orden.nocheNuevaDelante;
+    const deNoche = m.id === 'hoy' ? '' : `<p class="sub">Por noches, la última delante; dentro de cada noche, la más ${nocheNueva ? 'nueva' : 'antigua'} delante.
+      <button type="button" class="btn-link" data-act="orden-noche" data-id="${m.id}">Cambiar</button></p>`;
+    const filas = m.hojas.map((h, i) => {
+      const abierta = vista.abierta === h.id;
+      const toca = s && s.hoja.id === h.id;
+      return `<li class="orden-hoja${toca ? ' es-siguiente' : ''}">
+        <button type="button" class="orden-fila" data-act="orden-elegir" data-id="${esc(h.id)}" aria-expanded="${abierta}">
+          <b class="orden-n">${i + 1}</b><span class="orden-quien">${quien(h)}</span>
+          <span class="orden-cuando">${esc(cuando(h))}${h.modificada ? ' · modif.' : ''}</span></button>
+        ${abierta ? `<div class="orden-acciones">${botonOrden('orden-sacar', h.id, 'Ya la tengo')}${botonOrden('orden-delante', h.id, 'La tengo delante')}${juntas ? '' : botonOrden('orden-otro', h.id, `Está en ${m.id === 'hoy' ? 'el carpetero' : 'las de hoy'}`)}${h.aMano ? botonOrden('orden-hoja', h.id, 'No tiene hoja') : ''}</div>` : ''}
+      </li>`;
+    }).join('');
+    const vueltas = juntas ? '' : `<button type="button" class="btn-link" data-act="orden-vuelta" data-id="${m.id}" aria-pressed="${!!T.marcas.orden[`vuelta${info.clave}`]}">Dar la vuelta</button>`;
+    const cortada = T.marcas.orden[`arriba${info.clave}`] ? ` <button type="button" class="btn-link" data-act="orden-sincorte" data-id="${m.id}">Volver al orden inicial</button>` : '';
+    return `<section class="orden-pila" aria-label="${info.titulo}">
+      <div class="orden-pila-cab"><h4>${info.titulo} <span class="cuenta">${m.hojas.length}</span></h4><span>${vueltas}${cortada}</span></div>
+      <p class="sub">La 1 es la de delante${juntas || !T.marcas.orden[`vuelta${info.clave}`] ? '' : ' (dado la vuelta)'}</p>${deNoche}
+      ${m.hojas.length ? `<ol class="orden-lista">${filas}</ol>` : '<p class="sub">Nada aquí.</p>'}</section>`;
+  }
+
+  /** Las que no se cuentan: hechas a mano (o marcadas «No tiene hoja»). */
+  function sinHoja(T) {
+    const lista = T.calc.orden.filter((h) => !cuenta(T, h)).sort(orden().porNombre);
+    if (!lista.length) return '';
+    return `<div class="orden-sinhoja"><p><b>Sin contar, puede que no tengan hoja</b> (hechas a mano):</p>
+      <ul>${lista.map((h) => `<li><span>${quien(h)} <span class="sub">${esc(cuando(h))}</span></span> ${botonOrden('orden-hoja', h.id, 'Sí la tengo: contarla')}</li>`).join('')}</ul></div>`;
+  }
+
+  function apartadas(T, conjunto, id, titulo) {
+    const lista = T.calc.orden.filter((h) => tiene(conjunto, h)).sort(orden().porNombre);
+    if (!lista.length) return '';
+    return `<details class="orden-apartadas" data-detalles="${id}"${vista.detalles[id] ? ' open' : ''}><summary>${titulo} <span class="cuenta">${lista.length}</span></summary>
+      <ul>${lista.map((h) => `<li><span>${quien(h)}</span> ${botonOrden('orden-devolver', h.id, 'Devolver')}</li>`).join('')}</ul></details>`;
+  }
+
+  function renderOrdenar(T) {
+    const lista = T.calc.orden;
+    if (!lista.length) {
+      return ui.vacio('Ordenar las hojas', 'Sube el <b>Listado de Llegadas</b> de mañana (Ulysses). Con las <b>habitaciones de SiteMinder</b> (por check-in de mañana) y el <b>summary</b> salen además las fechas de entrada.');
+    }
+    const ajustes = T.marcas.orden;
+    const fuera = fueraDe(T);
+    const s = orden().siguiente(lista, ajustes, fuera);
+    const montones = orden().montones(lista, ajustes, fuera);
+    const dia = lista[0].llegada;
+    const seg = (v, texto) => `<button type="button" class="btn-seg" data-act="orden-juntas" data-id="${v}" aria-pressed="${(ajustes.juntas || 'no') === v}">${texto}</button>`;
+    const contadas = lista.filter((h) => cuenta(T, h));
+    const fueraN = contadas.filter((h) => fuera.has(h.id)).length;
+    const conFecha = lista.some((h) => h.deHoy !== null);
+    return `<div class="orden impr-no">
+      <p class="sub">Hojas de las llegadas del ${esc(f.etiquetaDia(dia))}: ${contadas.length}. El puesto es aproximado.</p>
+      <div class="orden-cab">
+        <span>Las de hoy:</span> <div class="vista" role="group" aria-label="¿Has guardado las de hoy en el carpetero?">${seg('no', 'Aparte')}${seg('una', 'Guardadas una a una')}${seg('monton', 'Montón puesto delante')}</div>
+        <span class="orden-hechas"><b>${fueraN}</b> de ${contadas.length} fuera</span>
+        <button type="button" class="btn btn-secundario btn-mini" data-act="orden-deshacer"${historial.length ? '' : ' disabled'}>Deshacer</button>
+      </div>
+      ${conFecha ? '' : '<p class="orden-ojo">No sé cuáles han entrado hoy: sube el summary o las habitaciones de SiteMinder. De momento van todas en el carpetero.</p>'}
+      <div class="orden-cuerpo">
+        <div>${tarjetaSiguiente(T, s)}
+          ${sinHoja(T)}
+          ${apartadas(T, T.marcas.ordenados, 'sacadas', 'Sacadas')}
+          ${apartadas(T, T.marcas.noEncontrados, 'no', 'No encontradas')}</div>
+        <div class="orden-montones">${montones.map((m) => montonHtml(T, m, s)).join('')}</div>
+      </div></div>`;
+  }
+
+  /** Acciones de «Ordenar». Devuelve el selector que debe recuperar el foco, o null si no era una. */
+  function accionOrdenar(T, act, id) {
+    const a = T.marcas.orden;
+    const hoja = (T.calc.orden || []).find((h) => h.id === id);
+    const sel = (x, i) => `#tab-llegadas [data-act="${x}"]${i ? `[data-id="${CSS.escape(i)}"]` : ''}`;
+    const apartar = (conjunto) => { for (const l of hoja.locs) conjunto.add(l); historial.push(id); vista.abierta = null; };
+    const devolver = (h) => { for (const l of h.locs) { T.marcas.ordenados.delete(l); T.marcas.noEncontrados.delete(l); } };
+    const montonDe = () => orden().montones(T.calc.orden, a, new Set()).find((m) => m.hojas.some((h) => h.id === id));
+    switch (act) {
+      case 'orden-sacar': apartar(T.marcas.ordenados); return sel('orden-sacar');
+      case 'orden-no': apartar(T.marcas.noEncontrados); return sel('orden-sacar');
+      case 'orden-devolver': devolver(hoja); return sel('orden-devolver');
+      case 'orden-deshacer': {
+        const anterior = historial.pop();
+        const ultima = T.calc.orden.find((h) => h.id === anterior);
+        if (ultima) devolver(ultima);
+        return sel('orden-deshacer');
+      }
+      case 'orden-elegir': vista.abierta = vista.abierta === id ? null : id; return sel('orden-elegir', id);
+      case 'orden-delante': {
+        const m = montonDe();
+        if (m) a[`arriba${MONTONES[m.id].clave}`] = id;
+        vista.abierta = null;
+        return sel('orden-elegir', id);
+      }
+      case 'orden-otro': {
+        const otro = new Set(a.otro || []);
+        if (!otro.delete(id)) otro.add(id);
+        a.otro = Array.from(otro);
+        if (a.arribaHoy === id) delete a.arribaHoy;
+        if (a.arribaCarpetero === id) delete a.arribaCarpetero;
+        return sel('orden-elegir', id);
+      }
+      case 'orden-vuelta':
+        a[`vuelta${MONTONES[id].clave}`] = !a[`vuelta${MONTONES[id].clave}`];
+        delete a[`arriba${MONTONES[id].clave}`];
+        delete a.arribaJuntas;
+        return sel('orden-vuelta', id);
+      case 'orden-sincorte': delete a[`arriba${MONTONES[id].clave}`]; return sel('orden-vuelta', id);
+      case 'orden-juntas': a.juntas = id === 'no' ? '' : id; delete a.arribaJuntas; return sel('orden-juntas', id);
+      case 'orden-noche': a.nocheNuevaDelante = !a.nocheNuevaDelante; delete a.arribaCarpetero; delete a.arribaJuntas; return sel('orden-noche', id);
+      case 'orden-hoja': {
+        const estaba = cuenta(T, hoja);
+        a.con = (a.con || []).filter((x) => x !== id);
+        a.sin = (a.sin || []).filter((x) => x !== id);
+        if (cuenta(T, hoja) === estaba) (estaba ? a.sin : a.con).push(id);
+        vista.abierta = null;
+        return sel('orden-sacar');
+      }
+      default: return null;
+    }
+  }
+
   function render(T) {
     const cont = document.getElementById('tab-llegadas');
     const conDatos = T.informes.siteminder.length || T.informes.llegadas.size;
@@ -171,10 +344,11 @@
         <div class="vista" role="group" aria-label="Vista de llegadas">
           <button type="button" class="btn-seg" data-act="modo" data-modo="comparacion" aria-pressed="${vista.modo === 'comparacion'}">A · SiteMinder ↔ Ulysses</button>
           <button type="button" class="btn-seg" data-act="modo" data-modo="arrivals" aria-pressed="${vista.modo === 'arrivals'}">B · Arrivals</button>
+          <button type="button" class="btn-seg" data-act="modo" data-modo="ordenar" aria-pressed="${vista.modo === 'ordenar'}">C · Ordenar</button>
         </div>
         <div class="tab-botones">${vista.modo === 'arrivals' && T.informes.llegadas.size ? '<button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="arrivals">Imprimir arrivals</button>' : ''}</div>
       </div>
-      ${vista.modo === 'comparacion' ? renderComparacion(T) : renderArrivals(T)}`;
+      ${{ comparacion: renderComparacion, arrivals: renderArrivals, ordenar: renderOrdenar }[vista.modo](T)}`;
   }
 
   function enlazar(T) {
@@ -188,6 +362,12 @@
         T.cambioMarcas('llegadas', `[data-act="papel"][data-tipo="${p.dataset.tipo}"][data-loc="${CSS.escape(loc)}"]`);
         return;
       }
+      const o = e.target.closest('[data-act^="orden-"]');
+      if (o) {
+        const foco = accionOrdenar(T, o.dataset.act, o.dataset.id);
+        if (foco) T.cambioMarcas('llegadas', foco);
+        return;
+      }
       const b = e.target.closest('[data-act="modo"]');
       if (!b) return;
       vista.modo = b.dataset.modo;
@@ -195,6 +375,8 @@
       const nuevo = cont.querySelector(`[data-modo="${b.dataset.modo}"]`);
       if (nuevo) nuevo.focus();
     });
+    // Que las listas plegadas sigan como estaban al repintar.
+    cont.addEventListener('toggle', (e) => { if (e.target.dataset.detalles) vista.detalles[e.target.dataset.detalles] = e.target.open; }, true);
     cont.addEventListener('change', (e) => {
       const c = e.target;
       const conjunto = c.dataset.act === 'tick' ? T.marcas.ticks : c.dataset.act === 'deposito' ? T.marcas.depositos : null;
@@ -204,7 +386,7 @@
     });
   }
 
-  /** Para que la checklist pueda abrir directamente una de las dos vistas. */
+  /** Para que la checklist pueda abrir directamente una de las vistas. */
   function modo(m) { vista.modo = m; }
 
   window.RC.tabs = window.RC.tabs || {};

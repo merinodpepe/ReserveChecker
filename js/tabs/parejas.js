@@ -8,7 +8,7 @@
   const esc = ui.esc;
 
   const vista = { buscar: '' };
-  let grapadas = new Set(); // solo en memoria
+  let grapadas = new Set(); // por referencia; main.js las guarda en la pestaña
 
   const dm = (iso) => (iso ? f.fechaCorta(iso).slice(0, 5) : '¿?');
   const momento = (m) => (m ? `${dm(m.slice(0, 10))}${m.length > 10 ? ` ${m.slice(11, 16)}` : ''}` : '');
@@ -97,8 +97,10 @@
     });
   }
 
-  function borrar() { grapadas = new Set(); vista.buscar = ''; }
+  function borrar() { vista.buscar = ''; }
+  const marcas = () => Array.from(grapadas);
+  function restaurarMarcas(m) { grapadas = new Set(m); }
 
   RC.tabs = RC.tabs || {};
-  RC.tabs.parejas = { render, enlazar, borrar };
+  RC.tabs.parejas = { render, enlazar, borrar, marcas, restaurarMarcas };
 })();

@@ -1,6 +1,7 @@
 /*
  * Turno de noche · Arranque: pestañas, zona de carga común, detección de informes, avisos de hora,
- * tema y «Borrar datos». Todo vive en memoria: recargar la página lo borra todo.
+ * tema, «Borrar datos» y «Borrar marcas».
+ * Los informes viven solo en memoria: al recargar hay que volver a subirlos. Lo marcado a mano se guarda en la pestaña.
  */
 (function () {
   'use strict';
@@ -116,6 +117,58 @@
     if (id === 'siteminder') return T.informes.siteminder.length > 0;
     if (id === 'smrooms') return T.informes.smrooms.length > 0;
     return !!T.informes[id];
+  }
+
+  // ---------------------------------------------------------------- marcas: sobreviven a recargar, hasta cerrar la pestaña
+  // Solo localizadores, pasos, números de factura y las observaciones; de los informes no se guarda nada.
+  const CLAVE_MARCAS = 'turno.marcas';
+  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos'];
+  const avisosCerrados = new Set();
+
+  function fotoMarcas() {
+    const turno = {};
+    for (const k of CONJUNTOS) turno[k] = Array.from(T.marcas[k]);
+    turno.facturas = Array.from(T.marcas.facturas);
+    turno.observaciones = T.marcas.observaciones;
+    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
+  }
+  /** ¿Hay algo marcado a mano? (las fechas y los avisos cerrados no cuentan). */
+  const hayMarcas = (foto) => Object.values(foto.turno).concat(Object.values(foto.reservas), [foto.grapadas]).some((v) => v && v.length);
+
+  function guardarMarcas() {
+    const foto = fotoMarcas();
+    const hay = hayMarcas(foto);
+    $('#btn-borrar-marcas').hidden = !hay;
+    try {
+      if (hay || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(foto));
+      else sessionStorage.removeItem(CLAVE_MARCAS);
+    } catch (e) { /* sin almacenamiento */ }
+  }
+
+  function recuperarMarcas() {
+    try {
+      const foto = JSON.parse(sessionStorage.getItem(CLAVE_MARCAS));
+      if (!foto) return false;
+      for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k]);
+      T.marcas.facturas = new Map(foto.turno.facturas);
+      T.marcas.observaciones = foto.turno.observaciones || '';
+      RC.reservasTab.restaurarMarcas(foto.reservas);
+      RC.tabs.parejas.restaurarMarcas(foto.grapadas);
+      if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }
+      T.diaInHouse = foto.diaInHouse || null;
+      for (const a of foto.avisos) avisosCerrados.add(a);
+      return hayMarcas(foto);
+    } catch (e) { return false; /* sin almacenamiento o dato ilegible */ }
+  }
+
+  function borrarMarcas() {
+    T.marcas = marcasVacias();
+    RC.reservasTab.borrarMarcas();
+    RC.tabs.parejas.restaurarMarcas([]);
+    recalcular();
+    renderTodo();
+    guardarMarcas();
+    ui.toast('Marcas borradas');
   }
 
   // ---------------------------------------------------------------- render
@@ -358,7 +411,6 @@
 
   function borrarTodo() {
     T.informes = { llegadas: new Map(), salidas: null, inhouse: null, siteminder: [], smrooms: [], summary: [], servicios: null, serviciosfecha: null };
-    T.marcas = marcasVacias();
     T.diaManual = false;
     T.diaInHouse = null;
     columnasQuitadas = false;
@@ -369,28 +421,21 @@
     $('#input-archivos').value = '';
     recalcular();
     renderTodo();
-    ui.toast('Datos borrados de la memoria');
+    ui.toast(hayMarcas(fotoMarcas()) ? 'Informes borrados. Lo marcado se conserva' : 'Datos borrados de la memoria');
   }
 
-  const TEXTO_BORRAR = 'Borrar<span class="largo">datos</span>';
-  let borrarArmado = null;
-  function pulsarBorrar() {
-    const b = $('#btn-borrar');
-    if (borrarArmado) {
-      clearTimeout(borrarArmado);
-      borrarArmado = null;
-      b.innerHTML = TEXTO_BORRAR;
-      b.classList.remove('armado');
-      borrarTodo();
-      return;
-    }
-    b.textContent = '¿Seguro? Otra vez';
-    b.classList.add('armado');
-    borrarArmado = setTimeout(() => {
-      borrarArmado = null;
-      b.innerHTML = TEXTO_BORRAR;
-      b.classList.remove('armado');
-    }, 4000);
+  /** Botón que borra al segundo clic: el primero pide confirmación durante 4 s. */
+  function conConfirmacion(boton, accion) {
+    const b = $(boton);
+    const texto = b.innerHTML;
+    let armado = null;
+    const desarmar = () => { clearTimeout(armado); armado = null; b.innerHTML = texto; b.classList.remove('armado'); };
+    b.addEventListener('click', () => {
+      if (armado) { desarmar(); accion(); return; }
+      b.textContent = '¿Seguro? Otra vez';
+      b.classList.add('armado');
+      armado = setTimeout(desarmar, 4000);
+    });
   }
 
   // ---------------------------------------------------------------- tema (se recuerda: no es un dato personal)
@@ -415,7 +460,6 @@
   }
 
   // ---------------------------------------------------------------- avisos de hora (23:00 y 2:00)
-  const avisosCerrados = new Set();
   const notificados = new Set();
   function avisoActivo() {
     const ahora = new Date();
@@ -466,7 +510,8 @@
     $('#btn-cargar').addEventListener('click', abrirCarga);
     $('#btn-anadir-global').addEventListener('click', abrirCarga);
     $('#btn-ejemplo-turno').addEventListener('click', cargarEjemplo);
-    $('#btn-borrar').addEventListener('click', pulsarBorrar);
+    conConfirmacion('#btn-borrar', borrarTodo);
+    conConfirmacion('#btn-borrar-marcas', borrarMarcas);
     $('#btn-tema').addEventListener('click', () => aplicarTema(TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length], true));
     const dz = $('#dropzone-global');
     dz.addEventListener('click', abrirCarga);
@@ -547,6 +592,8 @@
 
     for (const id of PESTANAS) if (RC.tabs[id] && RC.tabs[id].enlazar) RC.tabs[id].enlazar(T);
     setInterval(comprobarAvisos, 20000);
+    // En «window» llegan después de que cada pestaña haya apuntado su marca.
+    for (const ev of ['click', 'change', 'input', 'pagehide']) window.addEventListener(ev, guardarMarcas);
   }
 
   // ---------------------------------------------------------------- arranque
@@ -554,8 +601,11 @@
   try { temaGuardado = localStorage.getItem('turno.tema') || 'auto'; } catch (e) { /* sin almacenamiento */ }
   aplicarTema(temaGuardado, false);
   enlazar();
+  const recuperadas = recuperarMarcas();
   recalcular();
   renderTodo();
+  guardarMarcas();
+  if (recuperadas) ui.toast('Tus marcas siguen aquí: vuelve a subir los informes');
   botonNotificaciones();
   comprobarAvisos();
   medirTopbar();

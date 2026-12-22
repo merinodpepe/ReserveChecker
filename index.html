@@ -58,7 +58,7 @@
       <svg class="marca-logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6"/><path class="luna" d="M20.5 7.5a9 9 0 1 0 4 12.6 7 7 0 0 1-4-12.6z"/></svg>
       <span>Turno de noche</span>
     </div>
-    <p class="privacidad" title="Todo se procesa en este navegador. Al cerrar o recargar la pestaña, los datos desaparecen. Solo la pestaña Mossos busca códigos postales en internet.">
+    <p class="privacidad" title="Todo se procesa en este navegador. Al recargar hay que volver a subir los informes; lo marcado se conserva hasta que cierres la pestaña. Solo la pestaña Mossos busca códigos postales en internet.">
       <span aria-hidden="true">🔒</span> Los datos no salen de tu navegador
     </p>
     <div class="acciones-top">
@@ -91,6 +91,7 @@
     <div class="informes-lista" id="informes-lista"></div>
     <div class="informes-acciones">
       <label class="dia-turno" title="Día de las salidas y las llegadas que se preparan (se deduce de los informes)">Día del turno <input type="date" id="dia-turno"></label>
+      <button type="button" class="btn btn-secundario btn-pequeno" id="btn-borrar-marcas" hidden>Borrar marcas</button>
       <button type="button" class="btn btn-secundario btn-pequeno" id="btn-anadir-global">+ Añadir informes</button>
       <button type="button" class="btn btn-secundario btn-pequeno" id="btn-ejemplo-turno">Probar con datos ficticios</button>
     </div>

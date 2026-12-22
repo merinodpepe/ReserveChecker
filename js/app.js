@@ -789,7 +789,26 @@
     return r ? ` · Arriba del pilón: <b>${esc(r.titular || r.loc)}</b> <button type="button" class="btn-link" data-accion="quitar-arriba">volver al orden inicial</button>` : '';
   }
 
+  /** Cuadra lo que trae el summary con las tarjetas que hay de verdad en pantalla, y dice cuáles no están y por qué. */
+  function renderRecuento() {
+    const enPantalla = new Set(Array.from(document.querySelectorAll('#lista [data-fila]'), (e) => e.dataset.fila));
+    const fuera = estado.reservas.filter((r) => !enPantalla.has(r.loc));
+    const canceladas = fuera.filter(esCancelada);
+    const faltan = fuera.filter((r) => !esCancelada(r));
+    const sinLeer = estado.lotes.flatMap((l) => l.avisos).filter((a) => a.includes('se ignora'));
+    const plegadas = estado.reservas.filter((r) => enPantalla.has(r.loc) && enCasa(r)).length;
+    const quien = (r) => `${esc(r.titular || r.loc)} (llega ${f.fechaCorta(r.llegada).slice(0, 5)})`;
+    let h = `<p><b>${estado.reservas.length}</b> en el informe · <b>${enPantalla.size}</b> en pantalla`;
+    if (plegadas) h += ` (${plegadas} dentro de «In house»)`;
+    if (canceladas.length) h += ` · ${plural(canceladas.length, 'cancelada oculta', 'canceladas ocultas')}`;
+    h += '</p>';
+    if (faltan.length) h += `<p class="recuento-ojo">⚠ No se ven ${faltan.length} por los filtros: ${faltan.map(quien).join(' · ')} <button type="button" class="btn-link" data-accion="quitar-filtros">Quitar filtros</button></p>`;
+    if (sinLeer.length) h += `<p class="recuento-ojo">⚠ ${plural(sinLeer.length, 'fila del informe no se ha podido leer', 'filas del informe no se han podido leer')}: ${sinLeer.map(esc).join(' · ')}</p>`;
+    $('#recuento').innerHTML = h;
+  }
+
   function renderContadores(lista) {
+    renderRecuento();
     const conAlertas = lista.filter((r) => alertasDe(r).length).length;
     const rev = lista.filter((r) => estado.revisadas.has(r.loc)).length;
     const F = estado.filtros;

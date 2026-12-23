@@ -42,3 +42,32 @@ test('el buscador encuentra en cualquier orden y por cualquiera de los nombres',
   assert.ok(N.coincide('rossi', ['Zucca, Ana', 'Rossi, Carlo']));
   assert.ok(!N.coincide('ana rossi', ['Zucca, Ana', 'Rossi, Carlo']));
 });
+
+test('«Unknown» se cambia por el nombre de verdad, venga de donde venga, y se puede rehacer', () => {
+  const summary = [
+    { loc: 'WIL/00100800/1', titularOriginal: 'Unknown, Unknown', titular: 'Unknown, Unknown', claveTitular: 'unknown, unknown', refOta: 'REF-U' },
+    { loc: 'WIL/00100801/1', titularOriginal: 'UNKNOWN', titular: 'Unknown', claveTitular: 'unknown', otrosNombres: ['DOS , BEA'] },
+    { loc: 'WIL/00100802/1', titularOriginal: 'PEREZ , UNKNOWN', titular: 'Perez, Unknown', claveTitular: 'perez , unknown' },
+    { loc: 'WIL/00100803/1', titularOriginal: 'Unknown', titular: 'Unknown', claveTitular: 'unknown' },
+  ];
+  const listados = [{ loc: 'WIL/00100800/1', huespedOriginal: 'UNKNOWN , UNKNOWN', huesped: 'Unknown, Unknown', tokens: [], claveNombre: '', otaRef: 'REF-U' }];
+  const sm = [{ ref: 'REF-U', nombres: ['Unknown Unknown'], titular: 'Unknown Unknown', tokens: [] },
+    { ref: 'REF-V', nombres: ['unknown', 'Luna Inventada'], titular: 'unknown', tokens: [] }];
+  const rooms = [{ ref: 'REF-U', huespedes: ['Carlo Rossi'] }];
+  N.ponerReales({ summary, listados, sm, rooms });
+  assert.equal(summary[0].titular, 'Rossi, Carlo');
+  assert.equal(listados[0].huesped, 'Rossi, Carlo');
+  assert.equal(summary[1].titular, 'Dos, Bea');
+  assert.equal(summary[2].titular, 'Perez');
+  assert.equal(summary[3].titular, 'Unknown'); // nadie sabe más
+  assert.equal(sm[0].titular, 'Carlo Rossi');
+  assert.deepEqual(sm[1].nombres, ['Luna Inventada']);
+  // Al quitar los informes que sabían el nombre, vuelve a lo que decía cada uno.
+  N.ponerReales({ summary, listados, sm: [], rooms: [] });
+  assert.equal(summary[0].titular, 'Unknown, Unknown');
+});
+
+test('«Unknown» no sale nunca como alternativa', () => {
+  const o = N.opciones({ principal: 'Zucca, Ana', titulares: ['Unknown, Unknown'], sm: ['Unknown Zucca', 'unknown'], otros: ['UNKNOWN'] });
+  assert.ok(!/unknown/i.test(JSON.stringify(o)));
+});

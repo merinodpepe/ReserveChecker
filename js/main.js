@@ -90,8 +90,22 @@
   /** «Hoy» del In House del room rack (se hace antes del cierre): el día de entrada al turno, salvo que se cambie. */
   T.diaRoomRack = () => T.diaInHouse || diaEntradaTurno();
 
+  /** Donde un informe dice «Unknown» y otro sabe el nombre, se usa ese en todas las pestañas (y para ordenar). */
+  function ponerNombresReales() {
+    const filas = (id) => (T.informes[id] && T.informes[id].filas) || [];
+    const deVarios = (lista) => Array.from(lista).flatMap((l) => l.filas);
+    reglas.nombres.ponerReales({
+      summary: T.reservas(),
+      listados: deVarios(T.informes.llegadas.values()).concat(filas('salidas'), filas('inhouse'), filas('servicios')),
+      sm: deVarios(T.informes.siteminder),
+      rooms: deVarios(T.informes.smrooms),
+    });
+    if (RC.reservasTab && RC.reservasTab.reordenar) RC.reservasTab.reordenar();
+  }
+
   function recalcular() {
     T.dia = deducirDia();
+    ponerNombresReales();
     const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
     const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
     const llegadas = llegadasDeUnDia();

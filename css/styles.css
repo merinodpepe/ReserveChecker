@@ -502,6 +502,7 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .lista .chip { max-width: 100%; }
 .lista .canal { display: inline-block; }
 .lista .ref-canal { white-space: nowrap; }
+.sin-ref { font-size: .78rem; color: var(--texto-3); }
 .lista .loc-ref { display: inline-block; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .lista .loc-ref > span { margin-right: .3rem; }
 .ti-pago .importe-sub, .t-pago .importe-sub { display: block; white-space: normal; max-width: 100%; }

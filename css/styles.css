@@ -537,6 +537,9 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 .inhouse > summary { cursor: pointer; padding: .75rem 1rem; font-size: 1.1rem; }
 .inhouse[open] { padding: 0 .5rem .5rem; }
 .inhouse[open] > summary { padding-left: .5rem; }
+.archivo-lista { list-style: none; margin: 0; padding: 0 .5rem; }
+.archivo-lista li { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: center; justify-content: space-between; padding: .4rem 0; border-top: 1px solid var(--borde); }
+@media print { #archivo-papel { display: none; } }
 
 .sin-resultados { text-align: center; padding: 2rem; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; color: var(--texto-2); }
 

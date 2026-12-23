@@ -199,6 +199,7 @@
   function pasaFiltros(r, ignorar) {
     const F = estado.filtros;
     const no = (k) => !(ignorar && ignorar.includes(k));
+    if (sinPapel(r.loc)) return false; // sin hoja en papel: al archivo
     if (!F.canceladas && esCancelada(r)) return false;
     if (no('mes') && F.mes !== 'todos' && r.llegada.slice(0, 7) !== F.mes) return false;
     if (F.ocultarHoy && r.llegada === estado.hoy) return false;
@@ -213,6 +214,8 @@
     }
     return true;
   }
+  /** Las que cuentan para la revisión: las marcadas «No hay papel» están archivadas. */
+  const activas = () => estado.reservas.filter((r) => !sinPapel(r.loc));
   const visibles = () => estado.reservas.filter((r) => pasaFiltros(r));
 
   // ---------------------------------------------------------------- render: piezas
@@ -475,14 +478,14 @@
 
   const ZONAS = ['principio', 'centro', 'final'];
   const zonaDe = (p) => ZONAS[Math.floor(((p.n - 1) * 3) / p.total)];
-  const separable = (r) => !sinPapel(r.loc) && !estado.ordenadas.has(r.loc) && (estado.separadas.has(r.loc) || (r.llegada === estado.dia && !esCancelada(r)));
+  const separable = (r) => !estado.ordenadas.has(r.loc) && (estado.separadas.has(r.loc) || (r.llegada === estado.dia && !esCancelada(r)));
   const botonSeparar = (r) => (separable(r)
     ? `<button type="button" class="puesto-separar" data-accion="separar" data-loc="${esc(r.loc)}" aria-pressed="${estado.separadas.has(r.loc)}" title="${estado.separadas.has(r.loc) ? 'Devolverla al pilón' : 'Ya la has sacado del pilón: deja de contar'}">${estado.separadas.has(r.loc) ? '✓ Separada' : 'Separar'}</button>` : '');
   const botonArriba = (r) => `<button type="button" class="puesto-arriba" data-accion="arriba" data-loc="${esc(r.loc)}" aria-pressed="${estado.arriba === r.loc}" title="Marcar que ahora tienes esta hoja arriba del todo">${estado.arriba === r.loc ? '⤒ Arriba' : '⤒ La tengo arriba'}</button>`;
 
   const botonOrdenada = (r) => {
     const si = estado.ordenadas.has(r.loc);
-    if (sinPapel(r.loc) || (!si && estado.separadas.has(r.loc))) return '';
+    if (!si && estado.separadas.has(r.loc)) return '';
     return `<button type="button" class="puesto-ordenada" data-accion="ordenada" data-loc="${esc(r.loc)}" aria-pressed="${si}" title="${si ? 'Devolverla a su sitio en la bandeja' : `Ya la has puesto en el montón de ${f.etiquetaMes(r.llegada.slice(0, 7))}`}">${si ? '✓' : '☐'} Ordenada</button>`;
   };
 
@@ -490,8 +493,7 @@
     const m = enMonton.get(r.loc);
     const p = pilon.get(r.loc);
     let sitio = '';
-    if (sinPapel(r.loc)) sitio = '<span class="puesto-zona">no cuenta</span>';
-    else if (m) sitio = `<span class="puesto-n"><b>${m.n}</b> de ${m.total}</span><span class="puesto-zona">montón ${mesCorto(m.mes)}</span>`;
+    if (m) sitio = `<span class="puesto-n"><b>${m.n}</b> de ${m.total}</span><span class="puesto-zona">montón ${mesCorto(m.mes)}</span>`;
     else if (p) sitio = `<span class="puesto-n"><b>${p.n}</b> de ${p.total}</span><span class="puesto-zona">${zonaDe(p)}</span><span class="puesto-mes">va a ${mesCorto(r.llegada.slice(0, 7))}</span>`;
     const h = sitio + botonOrdenada(r) + (p ? botonArriba(r) : '') + botonSeparar(r);
     return h ? `<div class="puesto" title="Puesto aproximado en el pilón de la bandeja">${h}</div>` : '';
@@ -534,11 +536,9 @@
     const faltan = estado.reservas.filter((r) => r.llegada === estado.dia && !esCancelada(r) && !estado.separadas.has(r.loc) && !estado.ordenadas.has(r.loc) && !sinPapel(r.loc)).length;
     let h = '';
     if (faltan) h += `<button type="button" class="btn btn-secundario btn-pequeno" data-accion="separar-todas">Separar las ${faltan} que llegan el ${f.fechaCorta(estado.dia).slice(0, 5)}</button>`;
-    const fuera = estado.reservas.filter((r) => estado.separadas.has(r.loc)).length;
+    const fuera = activas().filter((r) => estado.separadas.has(r.loc)).length;
     if (fuera) h += `<span>${plural(fuera, 'separada', 'separadas')}, fuera del pilón</span> <button type="button" class="btn-link" data-accion="devolver-todas">deshacer</button>`;
     if (montones.length) h += `<span class="montones-resumen">Montones: ${montones.map((m) => `<b>${mesCorto(m.mes)}</b> ${m.reservas.length}`).join(' · ')}</span>`;
-    const faltaPapel = estado.reservas.filter((r) => sinPapel(r.loc)).length;
-    if (faltaPapel) h += `<span>${faltaPapel} sin papel, no ${faltaPapel === 1 ? 'cuenta' : 'cuentan'}</span>`;
     $('#separar-barra').innerHTML = h;
   }
 
@@ -608,11 +608,11 @@
   // ---------------------------------------------------------------- render: lista
   /** Ordenadas por hora de entrada y agrupadas por el día en que entraron; las que no tienen hora, al final. */
   function agruparPorEntrada(lista) {
-    const puesto = (r) => (pilon.has(r.loc) ? pilon.get(r.loc).n : enMonton.has(r.loc) ? 1e7 : sinPapel(r.loc) ? 3e7 : 2e7);
+    const puesto = (r) => (pilon.has(r.loc) ? pilon.get(r.loc).n : enMonton.has(r.loc) ? 1e7 : 2e7);
     const conHora = lista.slice().sort((a, b) => puesto(a) - puesto(b) || 0).map((r) => ({ r, m: entrada(r).momento }));
     const dias = [];
     for (const { r, m } of conHora) {
-      const fecha = sinPapel(r.loc) ? 'sinpapel' : enMonton.has(r.loc) ? 'ordenadas' : estado.separadas.has(r.loc) ? 'separadas' : m.slice(0, 10);
+      const fecha = enMonton.has(r.loc) ? 'ordenadas' : estado.separadas.has(r.loc) ? 'separadas' : m.slice(0, 10);
       if (!dias.length || dias[dias.length - 1].fecha !== fecha) dias.push({ fecha, reservas: [] });
       dias[dias.length - 1].reservas.push(r);
     }
@@ -623,7 +623,6 @@
     let titulo = 'Sin hora de entrada';
     if (dia.fecha === 'separadas') titulo = 'Separadas';
     else if (dia.fecha === 'ordenadas') titulo = 'Ordenadas';
-    else if (dia.fecha === 'sinpapel') titulo = 'Sin papel';
     else if (dia.fecha) titulo = `Entraron el ${f.etiquetaDia(dia.fecha)}`;
     return `${titulo} <span class="cuenta">${plural(dia.reservas.length, 'reserva', 'reservas')}</span>`;
   }
@@ -756,7 +755,7 @@
   function renderPanel() {
     const cuenta = new Map();
     let desayunos = 0;
-    for (const r of estado.reservas) {
+    for (const r of activas()) {
       for (const a of alertasDe(r)) {
         if (!cuenta.has(a.id)) cuenta.set(a.id, { n: 0, hechos: 0 });
         const c = cuenta.get(a.id);
@@ -788,7 +787,7 @@
   }
 
   function renderProgreso() {
-    const base = estado.reservas.filter((r) => !esCancelada(r));
+    const base = activas().filter((r) => !esCancelada(r));
     const hechas = base.filter((r) => estado.revisadas.has(r.loc)).length;
     const pct = base.length ? Math.round((hechas / base.length) * 100) : 0;
     $('#progreso').innerHTML = `<span class="progreso-txt">Revisadas <b>${hechas}</b> / ${base.length}</span>
@@ -797,13 +796,13 @@
 
   function renderMeses() {
     const cuenta = new Map();
-    for (const r of estado.reservas) {
+    for (const r of activas()) {
       if (!pasaFiltros(r, ['mes'])) continue;
       const k = r.llegada.slice(0, 7);
       cuenta.set(k, (cuenta.get(k) || 0) + 1);
     }
     const total = Array.from(cuenta.values()).reduce((s, n) => s + n, 0);
-    const meses = Array.from(new Set(estado.reservas.map((r) => r.llegada.slice(0, 7)))).sort();
+    const meses = Array.from(new Set(activas().map((r) => r.llegada.slice(0, 7)))).sort();
     const F = estado.filtros;
     let h = `<button type="button" class="btn-mes" data-mes="todos" aria-pressed="${F.mes === 'todos'}">Todos <span class="cuenta">${total}</span></button>`;
     for (const m of meses) {
@@ -820,7 +819,8 @@
   /** Cuadra lo que trae el summary con las tarjetas que hay de verdad en pantalla, y dice cuáles no están y por qué. */
   function renderRecuento() {
     const enPantalla = new Set(Array.from(document.querySelectorAll('#lista [data-fila]'), (e) => e.dataset.fila));
-    const fuera = estado.reservas.filter((r) => !enPantalla.has(r.loc));
+    const archivadas = estado.reservas.length - activas().length;
+    const fuera = activas().filter((r) => !enPantalla.has(r.loc));
     const canceladas = fuera.filter(esCancelada);
     const faltan = fuera.filter((r) => !esCancelada(r));
     const sinLeer = estado.lotes.flatMap((l) => l.avisos).filter((a) => a.includes('se ignora'));
@@ -829,16 +829,28 @@
     let h = `<p><b>${estado.reservas.length}</b> en el informe · <b>${enPantalla.size}</b> en pantalla`;
     if (plegadas) h += ` (${plegadas} dentro de «In house»)`;
     if (canceladas.length) h += ` · ${plural(canceladas.length, 'cancelada oculta', 'canceladas ocultas')}`;
+    if (archivadas) h += ` · ${archivadas} en el archivo (sin papel)`;
     h += '</p>';
-    const aMano = estado.reservas.filter(fueraDelListado).length;
+    const aMano = activas().filter(fueraDelListado).length;
     if (aMano) h += `<p>${aMano === 1 ? '1 llega' : `${aMano} llegan`} después del ${f.fechaCorta(hasta)}, fuera del listado de Llegadas: revisar a mano.</p>`;
     if (faltan.length) h += `<p class="recuento-ojo">⚠ No se ven ${faltan.length} por los filtros: ${faltan.map(quien).join(' · ')} <button type="button" class="btn-link" data-accion="quitar-filtros">Quitar filtros</button></p>`;
     if (sinLeer.length) h += `<p class="recuento-ojo">⚠ ${plural(sinLeer.length, 'fila del informe no se ha podido leer', 'filas del informe no se han podido leer')}: ${sinLeer.map(esc).join(' · ')}</p>`;
     $('#recuento').innerHTML = h;
   }
 
+  /** Las marcadas «No hay papel», plegadas aparte para poder recuperarlas. */
+  function renderArchivoPapel() {
+    const caja = $('#archivo-papel');
+    const lista = estado.reservas.filter((r) => sinPapel(r.loc));
+    const abierta = !!caja.querySelector('details[open]');
+    caja.innerHTML = lista.length ? `<details class="inhouse"${abierta ? ' open' : ''}><summary><b>Archivo: no hay papel</b> <span class="cuenta">${lista.length}</span></summary><ul class="archivo-lista">${lista.map((r) =>
+      `<li><span><b>${esc(r.titular || r.loc)}</b> · ${esc(r.loc)} · llega ${f.fechaCorta(r.llegada).slice(0, 5)}</span>` +
+      `<button type="button" class="btn btn-secundario btn-pequeno" data-accion="recuperar" data-loc="${esc(r.loc)}">Recuperar</button></li>`).join('')}</ul></details>` : '';
+  }
+
   function renderContadores(lista) {
     renderRecuento();
+    renderArchivoPapel();
     const conAlertas = lista.filter((r) => alertasDe(r).length).length;
     const rev = lista.filter((r) => estado.revisadas.has(r.loc)).length;
     const F = estado.filtros;
@@ -1085,6 +1097,9 @@
           estado.filtros.alerta = null;
           render();
           break;
+        case 'recuperar':
+          marcarHallada(b.dataset.loc, 'no'); // volver a marcar lo quita
+          break;
         case 'quitar-archivo':
           estado.lotes.splice(Number(b.dataset.indice), 1);
           recalcular();
@@ -1163,7 +1178,7 @@
 
   /** Reservas sin revisar, la más reciente primero (canceladas antiguas fuera). */
   function pendientes() {
-    return estado.reservas
+    return activas()
       .filter((r) => !estado.revisadas.has(r.loc) && (!esCancelada(r) || alertasDe(r).length))
       .sort((a, b) => `${b.creacion || ''} ${b.creacionHora || ''}`.localeCompare(`${a.creacion || ''} ${a.creacionHora || ''}`));
   }
@@ -1183,7 +1198,7 @@
   /** Rojos pendientes (para el contador de la pestaña). */
   function contarRojos() {
     let n = 0;
-    for (const r of estado.reservas) {
+    for (const r of activas()) {
       for (const a of alertasDe(r)) if (a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc))) n++;
     }
     return n;
@@ -1200,7 +1215,7 @@
     render,
     contarRojos,
     // Para la pestaña Alertas: los rojos de cada reserva y si es P.D con tarifa no reembolsable.
-    graves: () => estado.reservas.map((r) => ({
+    graves: () => activas().map((r) => ({
       r,
       alertas: alertasDe(r).filter((a) => a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc))),
       choca: !esCancelada(r) && !!reembolsoDe(r).choca,
@@ -1234,7 +1249,7 @@
       return null;
     },
     progreso: () => {
-      const base = estado.reservas.filter((r) => !esCancelada(r));
+      const base = activas().filter((r) => !esCancelada(r));
       return { revisadas: base.filter((r) => estado.revisadas.has(r.loc)).length, total: base.length };
     },
   };

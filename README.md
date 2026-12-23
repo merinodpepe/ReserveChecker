@@ -28,6 +28,8 @@ Automatizador del turno de noche de recepción. Subes los informes del PMS (Ulys
 | Listado de Servicios (`.csv`) | Ulysses · listados | Hojas para imprimir |
 | Listado de Servicios por Fecha (`.csv`) | Ulysses · listados | Hojas para imprimir |
 
+**«Unknown»**: si un informe no sabe el nombre y otro sí, se usa el de verdad en todas las pestañas y para ordenar.
+
 **Varios nombres**: en Reservas del día, Ordenar y las canceladas de SiteMinder, «También puede estar como» recoge las otras formas (titular y huéspedes de Ulysses y SiteMinder, y apellido y nombre girados si no está claro cuál es cuál). El buscador de Reservas del día encuentra por cualquiera.
 
 **Llegadas de mañana → Comparación**, en las canceladas en SiteMinder que ya no están en Ulysses: la referencia del canal y el nombre en los dos órdenes, para copiar con un clic y buscar el email.

@@ -1198,6 +1198,11 @@
     htmlHallada,
     marcarHallada,
     setCruce: (c) => { cruce = c; render(); },
+    /** Tras cambiar nombres: vuelve a ordenar y a revisar los avisos. No pinta (lo hace setCruce). */
+    reordenar: () => {
+      estado.reservas = parser.ordenar(estado.reservas);
+      estado.alertas = rules.evaluar(estado.reservas, { hoy: estado.hoy });
+    },
     setDia: (d) => { estado.dia = d; },
     setLlegadas: (filas) => { llegadas = new Map(filas.map((x) => [baseLoc(x.loc), x])); },
     setHasta: (d) => { hasta = d; },

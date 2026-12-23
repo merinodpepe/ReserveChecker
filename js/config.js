@@ -207,7 +207,7 @@
     'el corte ingles': 'corteingles',
   };
   /** Nombres de relleno de SiteMinder que no cuentan como huésped. */
-  const NOMBRES_RELLENO = /^tbaa\w*$/i;
+  const NOMBRES_RELLENO = /^(tbaa\w*|unknown|unknow|unkown|desconocido)$/i;
 
   /** Depósitos rápidos «crédito Booking» (§6): canales a los que se les hace. */
   const DEPOSITOS = { canales: ['booking'] };

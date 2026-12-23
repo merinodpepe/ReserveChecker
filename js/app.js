@@ -375,9 +375,15 @@
   function botonRef(ref, canal) {
     return `<button type="button" class="loc loc-ref" data-accion="copiar-ref" data-ref="${esc(ref)}" title="Copiar la referencia del canal para buscarla en el email"><span class="ref-canal">${esc(canal || 'Canal')}</span><span>${esc(ref)}</span><span class="loc-icono" aria-hidden="true">⧉</span><span class="sr-only"> (copiar)</span></button>`;
   }
-  function htmlRefSM(r) {
+  /** La referencia del canal, de donde salga: SiteMinder, el summary (Localizador OTA o CM) o los listados de Ulysses. */
+  function htmlRef(r) {
     const it = itemCruce(r);
-    return it ? botonRef(it.ref, it.e.canalSM) : '';
+    if (it) return botonRef(it.ref, it.e.canalSM);
+    const l = filaConNotas(r);
+    const ref = r.refOta || (l && l.otaRef) || r.refCm;
+    if (ref) return botonRef(ref, r.canal.id === 'directo' ? 'Ref.' : r.canal.etiqueta);
+    return r.canal.id === 'directo' || r.canal.id === 'sin' ? ''
+      : '<span class="sin-ref" title="Sale al subir el informe de SiteMinder que la incluya">Ref. del canal: no sale en los informes</span>';
   }
   function htmlAvisosCruce(avisos) {
     return `<ul class="alertas alertas-cruce">${avisos.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>`;
@@ -655,7 +661,7 @@
         <h4 class="titular">${esc(r.titular || '(sin titular)')}</h4>
         ${htmlOtrosNombres(r)}
         <div class="t-chips">${chipEstado(r)}${chipCanal(r)}${chipsExtra(r)}</div>
-        <div class="ti-enlaces">${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}</div>
+        <div class="ti-enlaces">${htmlLocalizador(r)}${htmlEnlace(r)}${htmlRef(r)}</div>
       </div>
       <div class="ti-fechas">${htmlFechas(r)}${htmlEntrada(r)}</div>
       <div class="ti-hab"><span class="t-label">Habitación</span>${htmlHabitacion(r)}</div>
@@ -686,7 +692,7 @@
         <div><span class="t-label">Personas</span>${htmlPersonas(r)}</div>
         <div class="t-pago"><span class="t-label">Pago</span>${htmlPago(r)}</div>
       </div>
-      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${htmlEnlace(r)}${verSM() ? htmlRefSM(r) : ''}${botonDetalle(r)}</footer>
+      <footer class="t-pie">${htmlRevisada(r)}${htmlLocalizador(r)}${htmlEnlace(r)}${htmlRef(r)}${botonDetalle(r)}</footer>
       ${abierto ? htmlDetalle(r) : ''}
     </article>`;
   }

@@ -407,7 +407,7 @@
     const id = `hal-${r.loc.replace(/[^\w-]/g, '_')}`;
     const valor = estado.halladas.get(r.loc);
     const boton = (v, signo, texto) => `<button type="button" class="hallada-${v}" id="${id}-${v}" data-accion="hallada" data-act="hallada" data-valor="${v}" data-loc="${esc(r.loc)}" aria-pressed="${valor === v}"><span aria-hidden="true">${signo}</span> <span class="hallada-texto">${texto}</span></button>`;
-    return `<div class="hallada" role="group" aria-label="¿Encontrada? ${esc(r.loc)}">${boton('si', '✓', 'Encontrada')}${boton('no', '✗', 'No encontrada')}</div>`;
+    return `<div class="hallada" role="group" aria-label="¿Está la hoja? ${esc(r.loc)}">${boton('si', '✓', 'Encontrada')}${boton('no', '✗', 'No hay papel')}</div>`;
   }
 
   function alternarHallada(loc, valor) {
@@ -443,12 +443,15 @@
   let enMonton = new Map(); // loc → { n, total, mes }
   const mesCorto = (mes) => `${f.MESES[Number(mes.slice(5, 7)) - 1].slice(0, 3)} ${mes.slice(2, 4)}`;
 
+  // «No hay papel»: sale en los informes pero no existe la hoja, así que no cuenta en la bandeja ni en los montones.
+  const sinPapel = (loc) => estado.halladas.get(loc) === 'no';
+
   function calcularMontones() {
     const porLoc = new Map(estado.reservas.map((r) => [r.loc, r]));
     const porMes = new Map();
     for (const loc of estado.ordenadas) {
       const r = porLoc.get(loc);
-      if (!r) continue;
+      if (!r || sinPapel(loc)) continue;
       const mes = r.llegada.slice(0, 7);
       if (!porMes.has(mes)) porMes.set(mes, []);
       porMes.get(mes).push(r);
@@ -466,20 +469,20 @@
     const i = orden.findIndex((x) => x.loc === estado.arriba);
     if (i > 0) orden.push(...orden.splice(0, i));
     const fuera = new Set(estado.sinInhouse ? estado.reservas.filter(enCasa).map((r) => r.loc) : []);
-    const quedan = orden.filter((x) => !estado.separadas.has(x.loc) && !estado.ordenadas.has(x.loc) && !fuera.has(x.loc));
+    const quedan = orden.filter((x) => !estado.separadas.has(x.loc) && !estado.ordenadas.has(x.loc) && !sinPapel(x.loc) && !fuera.has(x.loc));
     pilon = new Map(quedan.map((x, k) => [x.loc, { n: k + 1, total: quedan.length }]));
   }
 
   const ZONAS = ['principio', 'centro', 'final'];
   const zonaDe = (p) => ZONAS[Math.floor(((p.n - 1) * 3) / p.total)];
-  const separable = (r) => !estado.ordenadas.has(r.loc) && (estado.separadas.has(r.loc) || (r.llegada === estado.dia && !esCancelada(r)));
+  const separable = (r) => !sinPapel(r.loc) && !estado.ordenadas.has(r.loc) && (estado.separadas.has(r.loc) || (r.llegada === estado.dia && !esCancelada(r)));
   const botonSeparar = (r) => (separable(r)
     ? `<button type="button" class="puesto-separar" data-accion="separar" data-loc="${esc(r.loc)}" aria-pressed="${estado.separadas.has(r.loc)}" title="${estado.separadas.has(r.loc) ? 'Devolverla al pilón' : 'Ya la has sacado del pilón: deja de contar'}">${estado.separadas.has(r.loc) ? '✓ Separada' : 'Separar'}</button>` : '');
   const botonArriba = (r) => `<button type="button" class="puesto-arriba" data-accion="arriba" data-loc="${esc(r.loc)}" aria-pressed="${estado.arriba === r.loc}" title="Marcar que ahora tienes esta hoja arriba del todo">${estado.arriba === r.loc ? '⤒ Arriba' : '⤒ La tengo arriba'}</button>`;
 
   const botonOrdenada = (r) => {
     const si = estado.ordenadas.has(r.loc);
-    if (!si && estado.separadas.has(r.loc)) return '';
+    if (sinPapel(r.loc) || (!si && estado.separadas.has(r.loc))) return '';
     return `<button type="button" class="puesto-ordenada" data-accion="ordenada" data-loc="${esc(r.loc)}" aria-pressed="${si}" title="${si ? 'Devolverla a su sitio en la bandeja' : `Ya la has puesto en el montón de ${f.etiquetaMes(r.llegada.slice(0, 7))}`}">${si ? '✓' : '☐'} Ordenada</button>`;
   };
 
@@ -487,7 +490,8 @@
     const m = enMonton.get(r.loc);
     const p = pilon.get(r.loc);
     let sitio = '';
-    if (m) sitio = `<span class="puesto-n"><b>${m.n}</b> de ${m.total}</span><span class="puesto-zona">montón ${mesCorto(m.mes)}</span>`;
+    if (sinPapel(r.loc)) sitio = '<span class="puesto-zona">no cuenta</span>';
+    else if (m) sitio = `<span class="puesto-n"><b>${m.n}</b> de ${m.total}</span><span class="puesto-zona">montón ${mesCorto(m.mes)}</span>`;
     else if (p) sitio = `<span class="puesto-n"><b>${p.n}</b> de ${p.total}</span><span class="puesto-zona">${zonaDe(p)}</span><span class="puesto-mes">va a ${mesCorto(r.llegada.slice(0, 7))}</span>`;
     const h = sitio + botonOrdenada(r) + (p ? botonArriba(r) : '') + botonSeparar(r);
     return h ? `<div class="puesto" title="Puesto aproximado en el pilón de la bandeja">${h}</div>` : '';
@@ -527,12 +531,14 @@
 
   /** Separar de golpe las que llegan el día del turno, o devolverlas. */
   function renderSeparar() {
-    const faltan = estado.reservas.filter((r) => r.llegada === estado.dia && !esCancelada(r) && !estado.separadas.has(r.loc) && !estado.ordenadas.has(r.loc)).length;
+    const faltan = estado.reservas.filter((r) => r.llegada === estado.dia && !esCancelada(r) && !estado.separadas.has(r.loc) && !estado.ordenadas.has(r.loc) && !sinPapel(r.loc)).length;
     let h = '';
     if (faltan) h += `<button type="button" class="btn btn-secundario btn-pequeno" data-accion="separar-todas">Separar las ${faltan} que llegan el ${f.fechaCorta(estado.dia).slice(0, 5)}</button>`;
     const fuera = estado.reservas.filter((r) => estado.separadas.has(r.loc)).length;
     if (fuera) h += `<span>${plural(fuera, 'separada', 'separadas')}, fuera del pilón</span> <button type="button" class="btn-link" data-accion="devolver-todas">deshacer</button>`;
     if (montones.length) h += `<span class="montones-resumen">Montones: ${montones.map((m) => `<b>${mesCorto(m.mes)}</b> ${m.reservas.length}`).join(' · ')}</span>`;
+    const faltaPapel = estado.reservas.filter((r) => sinPapel(r.loc)).length;
+    if (faltaPapel) h += `<span>${faltaPapel} sin papel, no ${faltaPapel === 1 ? 'cuenta' : 'cuentan'}</span>`;
     $('#separar-barra').innerHTML = h;
   }
 
@@ -602,11 +608,11 @@
   // ---------------------------------------------------------------- render: lista
   /** Ordenadas por hora de entrada y agrupadas por el día en que entraron; las que no tienen hora, al final. */
   function agruparPorEntrada(lista) {
-    const puesto = (r) => (pilon.has(r.loc) ? pilon.get(r.loc).n : enMonton.has(r.loc) ? 1e7 : 2e7);
+    const puesto = (r) => (pilon.has(r.loc) ? pilon.get(r.loc).n : enMonton.has(r.loc) ? 1e7 : sinPapel(r.loc) ? 3e7 : 2e7);
     const conHora = lista.slice().sort((a, b) => puesto(a) - puesto(b) || 0).map((r) => ({ r, m: entrada(r).momento }));
     const dias = [];
     for (const { r, m } of conHora) {
-      const fecha = enMonton.has(r.loc) ? 'ordenadas' : estado.separadas.has(r.loc) ? 'separadas' : m.slice(0, 10);
+      const fecha = sinPapel(r.loc) ? 'sinpapel' : enMonton.has(r.loc) ? 'ordenadas' : estado.separadas.has(r.loc) ? 'separadas' : m.slice(0, 10);
       if (!dias.length || dias[dias.length - 1].fecha !== fecha) dias.push({ fecha, reservas: [] });
       dias[dias.length - 1].reservas.push(r);
     }
@@ -617,6 +623,7 @@
     let titulo = 'Sin hora de entrada';
     if (dia.fecha === 'separadas') titulo = 'Separadas';
     else if (dia.fecha === 'ordenadas') titulo = 'Ordenadas';
+    else if (dia.fecha === 'sinpapel') titulo = 'Sin papel';
     else if (dia.fecha) titulo = `Entraron el ${f.etiquetaDia(dia.fecha)}`;
     return `${titulo} <span class="cuenta">${plural(dia.reservas.length, 'reserva', 'reservas')}</span>`;
   }
@@ -806,7 +813,7 @@
   }
 
   function htmlArriba() {
-    const r = estado.reservas.find((x) => x.loc === estado.arriba && !estado.ordenadas.has(x.loc));
+    const r = estado.reservas.find((x) => x.loc === estado.arriba && !estado.ordenadas.has(x.loc) && !sinPapel(x.loc));
     return r ? ` · Arriba del pilón: <b>${esc(r.titular || r.loc)}</b> <button type="button" class="btn-link" data-accion="quitar-arriba">volver al orden inicial</button>` : '';
   }
 
@@ -1039,7 +1046,7 @@
           preferir('montones', estado.montones === 'ultima' ? 'primera' : 'ultima');
           break;
         case 'separar-todas':
-          for (const r of estado.reservas) if (r.llegada === estado.dia && !esCancelada(r) && !estado.ordenadas.has(r.loc)) estado.separadas.add(r.loc);
+          for (const r of estado.reservas) if (r.llegada === estado.dia && !esCancelada(r) && !estado.ordenadas.has(r.loc) && !sinPapel(r.loc)) estado.separadas.add(r.loc);
           render();
           break;
         case 'devolver-todas':
@@ -1222,6 +1229,7 @@
       const m = suyas.find((x) => enMonton.has(x.loc));
       if (m) return Object.assign({}, enMonton.get(m.loc));
       if (suyas.some((x) => estado.separadas.has(x.loc))) return { separada: true };
+      if (suyas.length && suyas.every((x) => sinPapel(x.loc))) return { sinPapel: true };
       if (estado.sinInhouse && suyas.some(enCasa)) return { enCasa: true };
       return null;
     },

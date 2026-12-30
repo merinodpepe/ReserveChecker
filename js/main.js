@@ -38,7 +38,7 @@
   function diaPorDefecto() {
     const ahora = new Date();
     const hoy = f.isoHoy(ahora);
-    return ahora.getHours() >= 12 ? ui.sumarDias(hoy, 1) : hoy; // por la noche se prepara el día siguiente
+    return ahora.getHours() >= 9 ? ui.sumarDias(hoy, 1) : hoy; // por la noche se prepara el día siguiente
   }
   function deducirDia() {
     if (T.diaManual && T.dia) return T.dia;
@@ -81,11 +81,11 @@
     return comun.combinarPorRef(T.informes.smrooms);
   }
 
-  /** Día en que se entró al turno: de madrugada (antes de las 12) es ayer; el resto, hoy. */
+  /** Día en que se entró al turno: de madrugada (antes de las 9) es ayer; el resto, hoy. */
   const diaEntradaTurno = () => {
     const ahora = new Date();
     const hoy = f.isoHoy(ahora);
-    return ahora.getHours() < 12 ? ui.sumarDias(hoy, -1) : hoy;
+    return ahora.getHours() < 9 ? ui.sumarDias(hoy, -1) : hoy;
   };
   /** «Hoy» del In House del room rack (se hace antes del cierre): el día de entrada al turno, salvo que se cambie. */
   T.diaRoomRack = () => T.diaInHouse || diaEntradaTurno();
@@ -353,11 +353,7 @@
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
     $('#dia-turno').value = T.dia || '';
-    const rango = T.rangoLlegadas();
-    for (const el of document.querySelectorAll('[data-rango]')) {
-      el.textContent = rango[el.dataset.rango];
-      el.dataset.texto = rango[el.dataset.rango];
-    }
+    actualizarFechasGuia();
     document.body.classList.toggle('sin-informes', n === 0 && !T.informes.servicios && !T.informes.serviciosfecha);
   }
 
@@ -490,14 +486,31 @@
     inf.avisos = avisos.concat(inf.avisos);
   }
 
+  /** Suma meses naturales, usando el último día si el mes de destino es más corto. */
+  function sumarMeses(iso, n) {
+    const [y, m, d] = iso.split('-').map(Number);
+    const ultimo = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+    return new Date(Date.UTC(y, m + n - 1, Math.min(d, ultimo))).toISOString().slice(0, 10);
+  }
+
   /** Fechas para exportar las Llegadas: desde el Día del turno hasta dos meses después. */
   T.rangoLlegadas = () => {
     const desde = T.dia || diaPorDefecto();
-    const [y, m, d] = desde.split('-').map(Number);
-    const ultimo = new Date(Date.UTC(y, m + 2, 0)).getUTCDate();
-    const hasta = new Date(Date.UTC(y, m + 1, Math.min(d, ultimo))).toISOString().slice(0, 10);
-    return { desde: f.fechaCorta(desde), hasta: f.fechaCorta(hasta) };
+    return { desde: f.fechaCorta(desde), hasta: f.fechaCorta(sumarMeses(desde, 2)) };
   };
+
+  /** Fechas de descarga recomendadas, independientes de los informes cargados. */
+  function actualizarFechasGuia() {
+    const trabajo = diaEntradaTurno();
+    const siguiente = ui.sumarDias(trabajo, 1);
+    const fechas = {
+      trabajo, siguiente, summaryDesde: ui.sumarDias(trabajo, -1), summaryHasta: f.isoHoy(),
+      llegadasHasta: sumarMeses(siguiente, 2), serviciosHasta: sumarMeses(siguiente, 1),
+    };
+    for (const el of document.querySelectorAll('[data-fecha-guia]')) {
+      el.textContent = el.dataset.texto = f.fechaCorta(fechas[el.dataset.fechaGuia]);
+    }
+  }
 
   function mensajes(lista, tipo) {
     if (!lista.length) return;
@@ -637,6 +650,7 @@
     return null;
   }
   function comprobarAvisos() {
+    actualizarFechasGuia();
     const act = avisoActivo();
     const el = $('#aviso-hora');
     if (!act) { el.hidden = true; el.innerHTML = ''; }

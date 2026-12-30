@@ -40,7 +40,7 @@
       case 'g-salidas':
         for (const a of c.salidas || []) {
           for (const x of a.alertas) {
-            if (x.id === 'pendiente') out.push(aviso('rojo', `${hab(a.r)} · ${a.r.huesped}: ${x.texto}`));
+            if (x.id === 'pendiente' && !T.alertaGestionada('pendiente', a.r.loc)) out.push(aviso('rojo', `${hab(a.r)} · ${a.r.huesped}: ${x.texto}`));
             else if (x.id === 'folio' || x.id === 'folio0') out.push(aviso('ambar', `${hab(a.r)} · ${a.r.huesped}: ${x.texto}`));
           }
         }
@@ -48,7 +48,7 @@
       case 'g-roomrack': {
         const rr = c.roomrack || [];
         for (const a of rr) for (const x of a.avisos) {
-          if (x.nivel === 'rojo' || x.id === 'pagoDesconocido' || x.id === 'fechas') out.push(aviso(x.nivel === 'rojo' ? 'rojo' : 'ambar', `${hab(a.r)} · ${a.r.huesped}: ${x.id === 'pagoDesconocido' ? 'forma de pago «?»' : x.texto}`));
+          if ((x.nivel === 'rojo' || x.id === 'pagoDesconocido' || x.id === 'fechas') && !T.alertaGestionada(x.id === 'pendiente' ? 'pendiente' : 'otra|' + (x.id || 'roomrack'), a.r.loc)) out.push(aviso(x.nivel === 'rojo' ? 'rojo' : 'ambar', `${hab(a.r)} · ${a.r.huesped}: ${x.id === 'pagoDesconocido' ? 'forma de pago «?»' : x.texto}`));
         }
         if (rr.length) progreso = `Welcomes ${rr.filter((a) => T.marcas.welcome.has(a.r.loc)).length}/${rr.length}`;
         break;
@@ -56,9 +56,9 @@
       case 'g-siteminder':
         for (const d of (c.comparacion && c.comparacion.fechas) || []) {
           const dia = f.etiquetaDia ? f.etiquetaDia(d.fecha) : d.fecha;
-          d.faltanEnUlysses.forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} (${x.sm.canalSM}, ${f.moneda(x.sm.total)}) está en SiteMinder y no en Ulysses`)));
-          d.canceladas.filter((x) => x.activaEnUlysses).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} cancelada en SiteMinder pero activa en Ulysses`)));
-          d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} con precio distinto`)));
+          d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} (${x.sm.canalSM}, ${f.moneda(x.sm.total)}) está en SiteMinder y no en Ulysses`)));
+          d.canceladas.filter((x) => x.activaEnUlysses && !T.alertaGestionada('cancelada', x.g.locBase)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} cancelada en SiteMinder pero activa en Ulysses`)));
+          d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto && !T.alertaGestionada('precio', x.g.locBase)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} con precio distinto`)));
           if (d.faltanEnSiteMinder.length) out.push(aviso('ambar', `${dia}: ${ui.plural(d.faltanEnSiteMinder.length, 'reserva', 'reservas')} de Ulysses sin SiteMinder (manuales o sin canal)`));
           const mod = d.modificadas.filter((x) => !x.precio.distinto).length;
           if (mod) out.push(aviso('ambar', `${dia}: ${ui.plural(mod, 'modificación', 'modificaciones')}: mirar su email`));
@@ -66,8 +66,8 @@
         break;
       case 'g-arrivals': {
         const an = c.arrivals || [];
-        an.filter((a) => a.especialSinAsignar).forEach((a) => out.push(aviso('rojo', `${a.r.huesped}: ${a.r.productoNombre || a.r.producto} sin asignar`)));
-        an.filter((a) => a.twin1).forEach((a) => out.push(aviso('ambar', `${a.r.huesped}: Twin con 1 persona`)));
+        an.filter((a) => a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)).forEach((a) => out.push(aviso('rojo', `${a.r.huesped}: ${a.r.productoNombre || a.r.producto} sin asignar`)));
+        an.filter((a) => a.twin1 && !T.alertaGestionada('twin', a.r.loc)).forEach((a) => out.push(aviso('ambar', `${a.r.huesped}: Twin con 1 persona`)));
         const deps = an.filter((a) => a.deposito);
         const depPend = deps.filter((a) => !T.marcas.depositos.has(a.r.loc)).length;
         if (depPend) out.push(aviso('ambar', `${ui.plural(depPend, 'depósito', 'depósitos')} sin marcar`));

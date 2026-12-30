@@ -85,25 +85,25 @@
     // 3) Salidas, room rack y arrivals: sus rojos.
     for (const a of d.salidas || []) {
       for (const x of a.alertas.filter((y) => y.nivel === 'rojo')) {
-        add('pendiente', base(a.r.loc), { titulo: 'Sin cobrar', quien: a.r.huesped, loc: a.r.loc, hab: a.r.habitacion, fecha: a.r.salida, sale: true, tab: 'salidas', texto: x.texto });
+        add(x.id === 'pendiente' ? 'pendiente' : 'otra', x.id === 'pendiente' ? a.r.loc : `${x.id || 'salidas'}|${a.r.loc}`, { titulo: 'Sin cobrar', quien: a.r.huesped, loc: a.r.loc, hab: a.r.habitacion, fecha: a.r.salida, sale: true, tab: 'salidas', texto: x.texto });
       }
     }
     for (const a of d.roomrack || []) {
       for (const x of a.avisos.filter((y) => y.nivel === 'rojo')) {
-        add(x.id === 'pendiente' ? 'pendiente' : 'otra', base(a.r.loc), { titulo: x.id === 'pendiente' ? 'Sin cobrar' : 'Room rack', quien: a.r.huesped, loc: a.r.loc, hab: a.r.habitacion, fecha: a.r.salida, sale: true, tab: 'roomrack', ancla: `hab-${a.r.habitacion}`, texto: x.texto });
+        add(x.id === 'pendiente' ? 'pendiente' : 'otra', x.id === 'pendiente' ? a.r.loc : `${x.id || 'roomrack'}|${a.r.loc}`, { titulo: x.id === 'pendiente' ? 'Sin cobrar' : 'Room rack', quien: a.r.huesped, loc: a.r.loc, hab: a.r.habitacion, fecha: a.r.salida, sale: true, tab: 'roomrack', ancla: `hab-${a.r.habitacion}`, texto: x.texto });
       }
     }
     for (const a of d.arrivals || []) {
       const comun = { quien: a.r.huesped, loc: a.r.loc, hab: a.r.habitacion, fecha: a.r.llegada, tab: 'llegadas', modo: 'arrivals' };
-      if (a.especialSinAsignar) add('sinAsignar', base(a.r.loc), Object.assign({ titulo: 'Sin habitación asignada', texto: `${a.r.productoNombre}: asignar habitación.` }, comun));
-      if (a.twin1) add('twin', base(a.r.loc), Object.assign({ titulo: 'Twin con 1 persona', texto: 'Cambiar a Doble sin cambiar el precio.' }, comun));
+      if (a.especialSinAsignar) add('sinAsignar', a.r.loc, Object.assign({ titulo: 'Sin habitación asignada', texto: `${a.r.productoNombre}: asignar habitación.` }, comun));
+      if (a.twin1) add('twin', a.r.loc, Object.assign({ titulo: 'Twin con 1 persona', texto: 'Cambiar a Doble sin cambiar el precio.' }, comun));
     }
 
     // 4) Reservas del día: sus rojos.
     for (const x of d.reservas || []) {
       for (const a of x.alertas) {
         const tipo = RESERVAS[a.id] || 'otra';
-        add(tipo, tipo === 'otra' ? `${a.id}|${x.r.loc}` : base(x.r.loc), { titulo: a.titulo, quien: x.r.titular, loc: x.r.loc, fecha: x.r.llegada, tab: 'reservas', texto: a.texto });
+        add(tipo, tipo === 'otra' ? `${a.id}|${x.r.loc}` : x.r.loc, { titulo: a.titulo, quien: x.r.titular, loc: x.r.loc, fecha: x.r.llegada, tab: 'reservas', texto: a.texto });
       }
     }
 

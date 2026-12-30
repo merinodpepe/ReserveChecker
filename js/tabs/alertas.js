@@ -16,14 +16,20 @@
   };
   const copiar = (texto, etiqueta, clase) => `<button type="button" class="loc ${clase || ''}" data-act="copiar" data-texto="${esc(texto)}" title="Copiar ${esc(etiqueta)}"><span>${esc(clase === 'loc-enlace' ? 'Enlace' : texto)}</span> <span aria-hidden="true">⧉</span></button>`;
 
-  function item(a, resuelta) {
+  function botones(T, id) {
+    const estado = T.estadoAlerta(id);
+    const boton = (valor, texto) => `<button type="button" class="btn btn-secundario btn-mini" data-act="gestionar-alerta" data-id="${esc(id)}" data-estado="${valor}">${texto}</button>`;
+    return estado ? `<span class="sub">${estado === 'corregido' ? '✓ Corregido' : 'No solucionable'} ${boton('', 'Reabrir')}</span>` : `<span class="al-enlaces">${boton('corregido', 'Corregido')}${boton('no-solucionable', 'No solucionable')}</span>`;
+  }
+
+  function item(T, a, resuelta) {
     const url = a.loc && config.enlaceUlysses(a.loc);
     return `<li class="al-item${resuelta ? ' es-resuelta' : ''}">
       <div class="al-cab"><b class="al-tipo">${esc(a.titulo)}</b>${a.fecha ? `<span class="al-cuando">${esc(cuando(a))}</span>` : ''}</div>
       <p class="al-quien"><strong>${esc(a.quien || '(sin nombre)')}</strong>${a.hab ? ` · hab. ${esc(a.hab)}` : ''}</p>
       <p class="al-texto">${esc(a.texto)}</p>
       <div class="al-pie">
-        <label class="revisada"><input type="checkbox" data-act="alerta-resuelta" data-id="${esc(a.id)}"${resuelta ? ' checked' : ''}><span class="revisada-texto">Resuelta</span></label>
+        ${botones(T, a.id)}
         <span class="al-enlaces">${a.loc ? copiar(a.loc, 'localizador') : ''}${url ? copiar(url, 'el enlace de Ulysses', 'loc-enlace') : ''}${a.ref ? copiar(a.ref, 'la referencia del canal', 'loc-ref') : ''}
         <button type="button" class="btn btn-secundario btn-mini" data-act="ir" data-tab="${a.tab}"${a.modo ? ` data-modo="${a.modo}"` : ''}${a.ancla ? ` data-ancla="${esc(a.ancla)}"` : ''}>Ir →</button></span>
       </div>
@@ -33,8 +39,8 @@
   function render(T) {
     const cont = document.getElementById('tab-alertas');
     const { lista, sinComprobar } = T.calc.alertas;
-    const pendientes = lista.filter((a) => !T.marcas.alertas.has(a.id));
-    const resueltas = lista.filter((a) => T.marcas.alertas.has(a.id));
+    const pendientes = lista.filter((a) => !T.estadoAlerta(a.id));
+    const resueltas = lista.filter((a) => T.estadoAlerta(a.id));
     const hayDatos = ['summary', 'llegadas', 'salidas', 'inhouse', 'siteminder', 'smrooms'].some((id) => T.hayInforme(id));
     if (!hayDatos) {
       cont.innerHTML = ui.vacio('Alertas', 'Carga los informes y aquí sale lo que hay que mirar sí o sí.');
@@ -51,20 +57,11 @@
     cont.innerHTML = `
       <div class="tab-cab"><h2>Alertas <span class="cuenta">${ui.plural(pendientes.length, 'pendiente', 'pendientes')}</span></h2></div>
       ${falta.length ? `<ul class="al-falta">${falta.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-      ${pendientes.length ? `<ul class="al-lista">${pendientes.map((a) => item(a, false)).join('')}</ul>`
-    : `<p class="todo-ok">✓ ${resueltas.length ? 'Todas resueltas.' : 'Ninguna alerta con los informes subidos.'}</p>`}
-      ${resueltas.length ? `<details class="al-resueltas"><summary>${ui.plural(resueltas.length, 'resuelta', 'resueltas')}</summary><ul class="al-lista">${resueltas.map((a) => item(a, true)).join('')}</ul></details>` : ''}`;
-  }
-
-  function enlazar(T) {
-    document.getElementById('tab-alertas').addEventListener('change', (e) => {
-      const c = e.target.closest('[data-act="alerta-resuelta"]');
-      if (!c) return;
-      if (c.checked) T.marcas.alertas.add(c.dataset.id); else T.marcas.alertas.delete(c.dataset.id);
-      T.cambioMarcas('alertas', `[data-act="alerta-resuelta"][data-id="${CSS.escape(c.dataset.id)}"]`);
-    });
+      ${pendientes.length ? `<ul class="al-lista">${pendientes.map((a) => item(T, a, false)).join('')}</ul>`
+    : `<p class="todo-ok">✓ ${resueltas.length ? 'Todas gestionadas.' : 'Ninguna alerta con los informes subidos.'}</p>`}
+      ${resueltas.length ? `<details class="al-resueltas"><summary>${ui.plural(resueltas.length, 'gestionada', 'gestionadas')}</summary><ul class="al-lista">${resueltas.map((a) => item(T, a, true)).join('')}</ul></details>` : ''}`;
   }
 
   window.RC.tabs = window.RC.tabs || {};
-  window.RC.tabs.alertas = { render, enlazar };
+  window.RC.tabs.alertas = { render, botones };
 })();

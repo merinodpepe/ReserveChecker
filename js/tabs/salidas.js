@@ -33,11 +33,12 @@
 
   function render(T) {
     const cont = document.getElementById('tab-salidas');
-    const lote = T.informes.salidas;
+    const lote = T.salidasDelTurno();
     if (!lote) {
       cont.innerHTML = ui.vacio('Salidas', 'Sube el <b>Listado de Salidas</b> (Ulysses → Informes → favoritos → Salidas → exportar CSV; ej. <code>Listado de Salidas - Wilson Barcelona - 21122026.csv</code>). Antes del cierre la fecha es <b>tomorrow</b>; después, <b>today</b>.');
       return;
     }
+    if (!lote.filas.length) { cont.innerHTML = ui.vacio('Salidas', 'No hay filas del ' + f.fechaCorta(T.diaOperativo()) + '. Revisa la fecha del listado.'); return; }
     const an = T.calc.salidas;
     const creditos = T.calc.creditos;
     const cuenta = {};

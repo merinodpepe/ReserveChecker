@@ -101,7 +101,7 @@
       C.vaciar(r.filas, ajuste.vacios);
       r.avisos = ajuste.avisos.concat(r.avisos);
     }
-    return Object.assign({ id, nombre: inf.NOMBRE, pestana: PESTANA[id], archivo }, r);
+    return Object.assign({ id, nombre: inf.NOMBRE, pestana: PESTANA[id], archivo, diagnostico: { columnas: filasConDatos.reduce((n, fila) => Math.max(n, fila.length), 0), columnasAjustadas: !!ajuste } }, r);
   }
 
   const leerTexto = (texto, archivo) => leerMatriz(matrizDeTexto(texto), archivo);

@@ -30,7 +30,10 @@
               <button type="button" data-hoja-girar="${def.id}" data-orientacion="${o}" aria-pressed="${hoja.orientacion === o}">${o === 'vertical' ? 'Vertical' : 'Horizontal'}</button>`).join('')}</span>` : '');
 
   function lote(T, def) {
-    return def.informe === 'llegadas' ? T.llegadasDelTurno() : T.informes[def.informe];
+    if (def.informe === 'llegadas') return T.llegadasDelTurno();
+    if (def.informe === 'salidas') return T.salidasDelTurno();
+    const l = T.informes[def.informe];
+    return def.informe === 'servicios' && l ? Object.assign({}, l, { fecha: T.diaOperativo(), filas: l.filas.filter((r) => r.fecha === T.diaOperativo()) }) : l;
   }
 
   function render(T) {

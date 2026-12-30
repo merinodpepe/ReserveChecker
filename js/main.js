@@ -27,7 +27,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '', orden: {},
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), noSolucionables: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '', orden: {},
     };
   }
   T.marcas = marcasVacias();
@@ -35,20 +35,10 @@
   T.pestanaActiva = () => T.activa;
 
   // ---------------------------------------------------------------- día del turno
-  function diaPorDefecto() {
-    const ahora = new Date();
-    const hoy = f.isoHoy(ahora);
-    return ahora.getHours() >= 9 ? ui.sumarDias(hoy, 1) : hoy; // por la noche se prepara el día siguiente
-  }
-  function deducirDia() {
-    if (T.diaManual && T.dia) return T.dia;
-    // Un listado de varios días no dice qué día se está preparando.
-    const lle = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango).sort((a, b) => b.orden - a.orden)[0];
-    if (lle && lle.fecha) return lle.fecha;
-    if (T.informes.salidas && T.informes.salidas.fecha) return T.informes.salidas.fecha;
-    if (T.informes.inhouse) return T.informes.inhouse.fecha || reglas.roomrack.diaReferencia(T.informes.inhouse.filas);
-    return diaPorDefecto();
-  }
+  function diaPorDefecto() { return diaEntradaTurno(); }
+  function deducirDia() { return T.diaManual && T.dia ? T.dia : diaPorDefecto(); }
+  // La fecha que se prepara (llegadas/salidas) siempre es la siguiente a la de entrada.
+  T.diaOperativo = () => ui.sumarDias(T.dia || diaPorDefecto(), 1);
 
   // ---------------------------------------------------------------- cálculo
   function todasLlegadas() {
@@ -57,16 +47,15 @@
   }
   /**
    * Las de las pestañas que trabajan un día (comparar, Arrivals, depósitos, alertas): los listados de un día enteros
-   * y, de un listado de varios días, solo el Día del turno.
+   * y, de un listado de varios días, solo el día posterior al cierre.
    */
   function llegadasDeUnDia() {
-    const filas = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango || l.fecha === T.dia).flatMap((l) => l.filas);
+    const filas = Array.from(T.informes.llegadas.values()).filter((l) => l.fecha === T.diaOperativo()).flatMap((l) => l.filas);
     return RC.informes.llegadas.completar(filas, T.reservas());
   }
   /** Llegadas del día del turno (o el último listado de un día subido), completadas con el summary. */
   T.llegadasDelTurno = () => {
-    const lotes = Array.from(T.informes.llegadas.values()).filter((l) => !l.rango);
-    const l = T.informes.llegadas.get(T.dia) || lotes.sort((a, b) => b.orden - a.orden)[0];
+    const l = T.informes.llegadas.get(T.diaOperativo());
     return l ? Object.assign({}, l, { filas: RC.informes.llegadas.completar(l.filas, T.reservas()) }) : null;
   };
   /** Las filas de cada informe, para la ficha de una hoja que no aparece. */
@@ -88,7 +77,7 @@
     return ahora.getHours() < 9 ? ui.sumarDias(hoy, -1) : hoy;
   };
   /** «Hoy» del In House del room rack (se hace antes del cierre): el día de entrada al turno, salvo que se cambie. */
-  T.diaRoomRack = () => T.diaInHouse || diaEntradaTurno();
+  T.diaRoomRack = () => T.diaInHouse || T.dia || diaEntradaTurno();
 
   /** Donde un informe dice «Unknown» y otro sabe el nombre, se usa ese en todas las pestañas (y para ordenar). */
   function ponerNombresReales() {
@@ -103,10 +92,15 @@
     if (RC.reservasTab && RC.reservasTab.reordenar) RC.reservasTab.reordenar();
   }
 
+  T.salidasDelTurno = () => {
+    const l = T.informes.salidas;
+    return l ? Object.assign({}, l, { fecha: T.diaOperativo(), filas: l.filas.filter((r) => r.salida === T.diaOperativo()) }) : null;
+  };
+
   function recalcular() {
     T.dia = deducirDia();
     ponerNombresReales();
-    const salidas = T.informes.salidas ? T.informes.salidas.filas : [];
+    const salidas = T.salidasDelTurno()?.filas || [];
     const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
     const llegadas = llegadasDeUnDia();
     const summary = T.reservas();
@@ -116,10 +110,10 @@
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     const delTurno = T.llegadasDelTurno();
-    T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.dia }) : [];
-    T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.dia });
+    T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.diaOperativo() }) : [];
+    T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.diaOperativo() });
     T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
-    if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.dia);
+    if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.diaOperativo());
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(todasLlegadas());
     if (RC.reservasTab && RC.reservasTab.setHasta) {
       RC.reservasTab.setHasta(Array.from(T.informes.llegadas.values()).filter((l) => l.rango).map((l) => l.rango.hasta).sort().pop() || null);
@@ -141,15 +135,27 @@
       arrivals: T.calc.arrivals,
       reservas: RC.reservasTab && RC.reservasTab.graves ? RC.reservasTab.graves() : [],
     });
-    T.calc.alertas = { lista: reglas.alertas.ordenar(juntas.lista, T.dia), sinComprobar: juntas.sinComprobar };
+    T.calc.alertas = { lista: reglas.alertas.ordenar(juntas.lista, T.diaOperativo()), sinComprobar: juntas.sinComprobar };
   }
+
+  T.estadoAlerta = (id) => T.marcas.noSolucionables.has(id) ? 'no-solucionable' : T.marcas.alertas.has(id) ? 'corregido' : '';
+  T.alertaGestionada = (tipo, loc) => !!T.estadoAlerta(tipo + '|' + loc);
+  T.gestionarAlerta = (id, estado) => {
+    T.marcas.alertas.delete(id);
+    T.marcas.noSolucionables.delete(id);
+    if (estado === 'corregido') T.marcas.alertas.add(id);
+    if (estado === 'no-solucionable') T.marcas.noSolucionables.add(id);
+    recalcularNota();
+    for (const tab of ['alertas', 'checklist', 'llegadas', 'nota']) renderTab(tab);
+    guardarMarcas();
+  };
 
   function recalcularNota() {
     const pasos = RC.checklistDatos.todosLosPasos();
     const pendientes = pasos.filter((p) => !T.marcas.checklist.has(p.id));
     const faltan = Object.keys(NOMBRES_INFORME).filter((id) => !hayInforme(id)).map((id) => NOMBRES_INFORME[id]);
     T.calc.nota = reglas.nota.generar({
-      fecha: T.dia, salidas: T.calc.salidas, roomrack: T.calc.roomrack, comparacion: T.calc.comparacion, arrivals: T.calc.arrivals,
+      fecha: T.dia, salidas: T.calc.salidas, roomrack: T.calc.roomrack, comparacion: T.calc.comparacion, arrivals: T.calc.arrivals.map((a) => Object.assign({}, a, { especialSinAsignar: a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc), twin1: a.twin1 && !T.alertaGestionada('twin', a.r.loc) })),
       depositosHechos: T.marcas.depositos,
       checklist: { total: pasos.length, hechos: pasos.length - pendientes.length, pendientes: pendientes.map((p) => `${p.seccion} · ${p.titulo}`) },
       faltan, observaciones: T.marcas.observaciones,
@@ -171,7 +177,7 @@
   // ---------------------------------------------------------------- marcas: sobreviven a recargar, hasta cerrar la pestaña
   // Solo localizadores, pasos, números de factura y las observaciones; de los informes no se guarda nada.
   const CLAVE_MARCAS = 'turno.marcas';
-  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos', 'alertas', 'cerradas'];
+  const CONJUNTOS = ['checklist', 'welcome', 'ticks', 'ordenados', 'noEncontrados', 'depositos', 'alertas', 'noSolucionables', 'cerradas'];
   const avisosCerrados = new Set();
 
   function fotoMarcas() {
@@ -180,7 +186,7 @@
     turno.facturas = Array.from(T.marcas.facturas);
     turno.observaciones = T.marcas.observaciones;
     turno.orden = Object.assign({}, T.marcas.orden);
-    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
+    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaVersion: 2, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
   }
   /** ¿Hay algo marcado a mano? (las fechas y los avisos cerrados no cuentan). */
   const hayMarcas = (foto) => Object.values(foto.turno).concat(Object.values(foto.reservas), [foto.grapadas]).some((v) => v && v.length);
@@ -197,13 +203,13 @@
   }
 
   function aplicarFoto(foto) {
-    for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k]);
+    for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k] || []);
     T.marcas.facturas = new Map(foto.turno.facturas);
     T.marcas.observaciones = foto.turno.observaciones || '';
     T.marcas.orden = Object.assign({}, foto.turno.orden);
     RC.reservasTab.restaurarMarcas(foto.reservas);
     RC.tabs.parejas.restaurarMarcas(foto.grapadas);
-    if (foto.dia) { T.diaManual = true; T.dia = foto.dia; }
+    if (foto.dia) { T.diaManual = true; T.dia = foto.diaVersion === 2 ? foto.dia : ui.sumarDias(foto.dia, -1); }
     T.diaInHouse = foto.diaInHouse || null;
     for (const a of foto.avisos) avisosCerrados.add(a);
   }
@@ -245,6 +251,25 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     ui.toast('Progreso guardado en Descargas');
+  }
+
+  function exportarDiagnostico() {
+    const fuentes = Object.assign(filasDeInformes(), {
+      servicios: T.informes.servicios?.filas, serviciosfecha: T.informes.serviciosfecha?.filas,
+    });
+    const datos = RC.diagnostico.generar({
+      versionWeb: document.querySelector('script[src^="js/main.js?"]').getAttribute('src').split('?v=')[1],
+      dia: T.dia, operativo: T.diaOperativo(), inhouse: T.diaRoomRack(), manual: T.diaManual,
+      fuentes, cargas: cargasDiagnostico, alertas: T.calc.alertas?.lista, sinComprobar: T.calc.alertas?.sinComprobar,
+      estadoAlerta: T.estadoAlerta, comparacion: T.calc.comparacion?.fechas,
+      conteos: { arrivals: T.calc.arrivals?.length, salidas: T.calc.salidas?.length, roomrack: T.calc.roomrack?.length, orden: T.calc.orden?.length, cruces: T.calc.cruce?.items?.length },
+    });
+    const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = `diagnostico-turno-${T.dia}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    ui.toast('Diagnóstico sin nombres ni referencias reales guardado');
   }
 
   function recuperarProgreso(nombre, texto) {
@@ -291,23 +316,23 @@
   }
   function renderBadges() {
     const c = T.calc;
-    badge('alertas', c.alertas ? c.alertas.lista.filter((a) => !T.marcas.alertas.has(a.id)).length : 0, 'rojo');
+    badge('alertas', c.alertas ? c.alertas.lista.filter((a) => !T.estadoAlerta(a.id)).length : 0, 'rojo');
     badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
     const cr = c.cruce && c.cruce.hay ? c.cruce.resumen : null;
     badge('parejas', c.parejas ? c.parejas.items.length : 0, 'ambar');
     badge('cruce', cr ? (cr.rojos || cr.ambar) : 0, cr && cr.rojos ? 'rojo' : 'ambar');
-    const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo')).length;
-    const salA = (c.salidas || []).filter((a) => a.alertas.length).length;
+    const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo' && !T.alertaGestionada(x.id === 'pendiente' ? 'pendiente' : 'otra|' + (x.id || 'salidas'), a.r.loc))).length;
+    const salA = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel !== 'rojo')).length;
     badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
-    const rrR = (c.roomrack || []).filter((a) => a.avisos.some((x) => x.nivel === 'rojo')).length;
+    const rrR = (c.roomrack || []).filter((a) => a.avisos.some((x) => x.nivel === 'rojo' && !T.alertaGestionada(x.id === 'pendiente' ? 'pendiente' : 'otra|' + (x.id || 'roomrack'), a.r.loc))).length;
     const rrPend = (c.roomrack || []).filter((a) => !T.marcas.welcome.has(a.r.loc)).length;
     badge('roomrack', rrR || rrPend, rrR ? 'rojo' : 'gris');
     let lleR = 0;
     for (const d of (c.comparacion && c.comparacion.fechas) || []) {
-      lleR += d.faltanEnUlysses.length + d.canceladas.filter((x) => x.activaEnUlysses).length
-        + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
+      lleR += d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses && !T.alertaGestionada('cancelada', x.g.locBase)).length
+        + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto && !T.alertaGestionada('precio', x.g.locBase)).length;
     }
-    lleR += (c.arrivals || []).filter((a) => a.especialSinAsignar || a.twin1).length;
+    lleR += (c.arrivals || []).filter((a) => (a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)) || (a.twin1 && !T.alertaGestionada('twin', a.r.loc))).length;
     badge('llegadas', lleR, 'rojo');
     badge('nota', c.nota ? c.nota.total : 0, 'gris');
   }
@@ -353,6 +378,15 @@
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
     $('#informes-lista').innerHTML = `<span class="inf-titulo">Informes <b>${n}</b>/5</span>${chips.join('')}`;
     $('#dia-turno').value = T.dia || '';
+    $('#dia-operativo').textContent = f.fechaCorta(T.diaOperativo());
+    const fechasAviso = [];
+    const l = T.informes.salidas;
+    if (l && l.filas.some((r) => r.salida !== T.diaOperativo())) fechasAviso.push('Salidas: hay filas de otra fecha. Solo se usan las del ' + f.fechaCorta(T.diaOperativo()) + '.');
+    if (T.informes.llegadas.size && !T.llegadasDelTurno()) fechasAviso.push('Llegadas: no hay listado con filas del ' + f.fechaCorta(T.diaOperativo()) + '.');
+    const ih = T.informes.inhouse;
+    if (ih?.fecha && ih.fecha !== T.diaRoomRack()) fechasAviso.push('In House: la fecha del nombre del fichero no coincide con la fecha de trabajo. Compruébala.');
+    const aviso = $('#aviso-fechas');
+    aviso.hidden = !fechasAviso.length; aviso.textContent = fechasAviso.join(' ');
     actualizarFechasGuia();
     document.body.classList.toggle('sin-informes', n === 0 && !T.informes.servicios && !T.informes.serviciosfecha);
   }
@@ -446,6 +480,8 @@
   }
 
   let orden = 0;
+  const cargasDiagnostico = [];
+  const registroCarga = (c) => { cargasDiagnostico.push(c); if (cargasDiagnostico.length > 200) cargasDiagnostico.shift(); };
   /** Guarda un informe ya leído en su sitio. Devuelve texto para el resumen. */
   function guardar(inf) {
     orden++;
@@ -473,7 +509,8 @@
   function guardarLlegadas(inf) {
     const dias = Array.from(new Set(inf.filas.map((r) => r.llegada).filter(Boolean))).sort();
     if (dias.length <= 1) {
-      T.informes.llegadas.set(inf.fecha || `?${orden}`, Object.assign({ orden }, inf));
+      const fecha = dias[0] || inf.fecha;
+      T.informes.llegadas.set(fecha || `?${orden}`, Object.assign({ orden }, inf, { fecha }));
       return;
     }
     const rango = { desde: dias[0], hasta: dias[dias.length - 1] };
@@ -481,7 +518,7 @@
     for (const dia of dias) T.informes.llegadas.set(dia, Object.assign({ orden }, inf, { filas: inf.filas.filter((r) => r.llegada === dia), fecha: dia, rango }));
     const sinFecha = inf.filas.filter((r) => !r.llegada).length;
     const corta = (d) => f.fechaCorta(d).slice(0, 5);
-    const avisos = [`trae varios días (${corta(rango.desde)} a ${corta(rango.hasta)}). Las pestañas de un día usan solo el del Día del turno.`];
+    const avisos = [`trae varios días (${corta(rango.desde)} a ${corta(rango.hasta)}). Las pestañas de un día usan solo el del día posterior al cierre.`];
     if (sinFecha) avisos.push(`${ui.plural(sinFecha, 'fila', 'filas')} sin fecha de llegada válida: no se usan.`);
     inf.avisos = avisos.concat(inf.avisos);
   }
@@ -495,13 +532,13 @@
 
   /** Fechas para exportar las Llegadas: desde el Día del turno hasta dos meses después. */
   T.rangoLlegadas = () => {
-    const desde = T.dia || diaPorDefecto();
+    const desde = T.diaOperativo();
     return { desde: f.fechaCorta(desde), hasta: f.fechaCorta(sumarMeses(desde, 2)) };
   };
 
   /** Fechas de descarga recomendadas, independientes de los informes cargados. */
   function actualizarFechasGuia() {
-    const trabajo = diaEntradaTurno();
+    const trabajo = T.dia || diaEntradaTurno();
     const siguiente = ui.sumarDias(trabajo, 1);
     const fechas = {
       trabajo, siguiente, summaryDesde: ui.sumarDias(trabajo, -1), summaryHasta: f.isoHoy(),
@@ -528,9 +565,11 @@
       try {
         const inf = a.xlsx ? registro.leerXlsx(a.buffer, a.nombre, window.XLSX) : registro.leerTexto(a.texto, a.nombre);
         ok.push(guardar(inf));
+        registroCarga({ tipo: inf.id, resultado: "ok", filas: inf.filas.length, avisos: inf.avisos.length, fecha: inf.fecha, ...inf.diagnostico });
         destinos.add(inf.pestana);
         if (inf.id !== 'summary') avisos.push(...inf.avisos.slice(0, 5).map((x) => `${a.nombre}: ${x}`));
       } catch (e) {
+        registroCarga({ resultado: e instanceof registro.InformeNoReconocido ? "no-reconocido" : e instanceof RC.parser.ErrorImportacion ? "importacion" : "error" });
         errores.push(e instanceof registro.InformeNoReconocido || e instanceof RC.parser.ErrorImportacion
           ? e.message : `No se pudo leer "${a.nombre}": ${e.message}`);
         if (!(e instanceof registro.InformeNoReconocido || e instanceof RC.parser.ErrorImportacion)) console.error(e);
@@ -551,6 +590,7 @@
       const ext = String(archivo.name).toLowerCase().split('.').pop();
       if (ext === 'json') { progresos.push({ nombre: archivo.name, texto: decodificarTexto(await archivo.arrayBuffer()) }); continue; }
       if (!['tsv', 'csv', 'txt', 'xlsx', 'xls'].includes(ext)) {
+        registroCarga({ resultado: "formato" });
         mensajes([`"${archivo.name}": formato no reconocido. Usa .csv, .tsv o .xlsx.`], 'error');
         continue;
       }
@@ -568,6 +608,8 @@
   function cargarEjemplo() {
     if (!RC.ejemplo) return;
     procesar(RC.ejemplo.archivos.map((a) => ({ nombre: a.nombre, texto: a.texto })));
+    const ejemplo = Array.from(T.informes.llegadas.values()).find((l) => l.fecha);
+    if (ejemplo) { T.dia = ui.sumarDias(ejemplo.fecha, -1); T.diaManual = true; recalcular(); renderTodo(); guardarMarcas(); }
     ui.toast('Cargados los informes de ejemplo (datos ficticios)');
   }
 
@@ -689,6 +731,7 @@
     conConfirmacion('#btn-borrar', borrarTodo);
     conConfirmacion('#btn-borrar-marcas', borrarMarcas);
     $('#btn-guardar-progreso').addEventListener('click', guardarProgreso);
+    $('#btn-diagnostico').addEventListener('click', exportarDiagnostico);
     const inputProgreso = $('#input-progreso');
     $('#btn-recuperar-progreso').addEventListener('click', () => inputProgreso.click());
     inputProgreso.addEventListener('change', () => { $('#mensajes-globales').innerHTML = ''; procesarArchivos(inputProgreso.files); inputProgreso.value = ''; });
@@ -738,6 +781,7 @@
         case 'abrir-listado': abrirDesplegable(`listado-${b.dataset.listado}`); break;
         case 'quitar-informe': quitarInforme(b.dataset.informe); break;
         case 'copiar': ui.copiar(b.dataset.texto); break;
+        case 'gestionar-alerta': T.gestionarAlerta(b.dataset.id, b.dataset.estado); break;
         case 'imprimir': ui.imprimir(b.dataset.variante); break;
         case 'cambios-vistos': huellasPendientes = {}; renderCambios(); break;
         case 'columnas-quitadas': columnasQuitadas = true; renderColumnas(); break;

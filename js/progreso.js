@@ -26,6 +26,10 @@
     const ar = archivo.reservas || {};
     const turno = {};
     for (const k of ['checklist', 'welcome', 'ticks', 'depositos', 'alertas', 'cerradas']) turno[k] = unir(t[k], a[k]);
+    // Estados exclusivos: los estados de pantalla prevalecen sobre los guardados.
+    const gestionadas = new Set([].concat(t.alertas || [], t.noSolucionables || []));
+    turno.alertas = unir(t.alertas, (a.alertas || []).filter((id) => !gestionadas.has(id)));
+    turno.noSolucionables = unir(t.noSolucionables, (a.noSolucionables || []).filter((id) => !gestionadas.has(id)));
     // «Ordenado» y «No encontrado» se excluyen.
     const tocadas = new Set([].concat(t.ordenados, t.noEncontrados));
     for (const k of ['ordenados', 'noEncontrados']) turno[k] = unir(t[k], (a[k] || []).filter((x) => !tocadas.has(x)));
@@ -46,6 +50,7 @@
       },
       grapadas: unir(pantalla.grapadas, archivo.grapadas),
       dia: pantalla.dia || archivo.dia || null,
+      diaVersion: pantalla.dia ? pantalla.diaVersion : archivo.diaVersion,
       diaInHouse: pantalla.diaInHouse || archivo.diaInHouse || null,
       avisos: unir(pantalla.avisos, archivo.avisos),
     };
@@ -56,7 +61,7 @@
     const t = foto.turno;
     const r = foto.reservas;
     return unir([].concat(t.cerradas || [], t.welcome, t.ticks, t.ordenados, t.noEncontrados, t.depositos,
-      t.facturas.map((x) => x[0]), t.alertas.map((id) => id.split('|').pop())),
+      t.facturas.map((x) => x[0]), [].concat(t.alertas || [], t.noSolucionables || []).map((id) => id.split('|').pop())),
     [].concat(r.revisadas, r.halladas.map((x) => x[0]), r.separadas, r.hechos, r.ordenadas || [], foto.grapadas));
   }
 

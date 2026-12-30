@@ -43,3 +43,11 @@ test('P.D no reembolsable sale una sola vez; los avisos pequeños no entran; lo 
   });
   assert.deepStrictEqual(A.ordenar(lista, '2030-01-10').map((a) => a.id), ['falta|11111-0001', 'pdNoRef|WIL/00999998', 'falta|x']);
 });
+
+test('alertas de asignación de varias habitaciones se gestionan por separado', () => {
+  const r1 = Object.assign({}, otra, {habitacion:''});
+  const r2 = Object.assign({}, r1, {loc:'WIL/00999999/2'});
+  const out = reunir([], {llegadas:[]}, {arrivals:[{r:r1,especialSinAsignar:true},{r:r2,especialSinAsignar:true}]}).lista;
+  assert.equal(out.length,2);
+  assert.notEqual(out[0].id,out[1].id);
+});

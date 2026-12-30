@@ -130,6 +130,14 @@
     return url ? ` <button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de pagos de Ulysses para añadir el pago de Booking"><span>Enlace pagos</span> <span aria-hidden="true">⧉</span></button>` : '';
   }
 
+  function sitioPapel(r) {
+    const rt = window.RC.reservasTab;
+    const sitio = rt && rt.sitio(r.locBase);
+    if (!sitio) return '';
+    const texto = sitio.mes ? `Carpetero ${sitio.mes}: ${sitio.n}/${sitio.total}` : sitio.n ? `Pilón: ${sitio.n}/${sitio.total}` : sitio.separada ? 'Separada' : sitio.sinPapel ? 'Sin papel' : sitio.enCasa ? 'In house' : '';
+    return texto ? `<span class="sub">${esc(texto)}</span>` : '';
+  }
+
   function renderArrivals(T) {
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
@@ -138,8 +146,9 @@
     }
     const an = T.calc.arrivals;
     if (!an.length) {
-      return ui.vacio('Arrivals', `El listado de Llegadas subido no trae ninguna del <b>${ui.esc(f.fechaCorta(T.dia))}</b>. Cambia el Día del turno o súbelo desde ese día.`);
+      return ui.vacio('Arrivals', `El listado de Llegadas subido no trae ninguna del <b>${ui.esc(f.fechaCorta(T.diaOperativo()))}</b>. Comprueba el Día del turno o sube las llegadas de esa fecha.`);
     }
+    const pendientes = (a) => a.alertas.filter((x) => !T.alertaGestionada(x.id === 'especial' ? 'sinAsignar' : x.id === 'twin1' ? 'twin' : x.id, a.r.loc));
     const fechas = Array.from(new Set(an.map((a) => a.r.llegada))).sort();
     const ticks = an.filter((a) => T.marcas.ticks.has(a.r.loc)).length;
     const deps = an.filter((a) => a.deposito);
@@ -148,8 +157,8 @@
     let h = `<div class="resumen-chips">
       <span class="progreso"><span class="progreso-txt">Tick <b>${ticks}</b> / ${an.length}</span>
       <span class="barra" role="progressbar" aria-label="Llegadas tickeadas" aria-valuemin="0" aria-valuemax="${an.length}" aria-valuenow="${ticks}"><span class="barra-relleno w-${Math.round(pct / 5) * 5}"></span></span></span>
-      <span class="chip ${an.some((a) => a.especialSinAsignar) ? 'chip-rojo' : 'chip-verde'}">Especiales sin asignar <b>${an.filter((a) => a.especialSinAsignar).length}</b></span>
-      <span class="chip ${an.some((a) => a.twin1) ? 'chip-rojo' : 'chip-verde'}">Twin con 1 persona <b>${an.filter((a) => a.twin1).length}</b></span>
+      <span class="chip ${an.some((a) => a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)) ? 'chip-rojo' : 'chip-verde'}">Especiales sin asignar <b>${an.filter((a) => a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)).length}</b></span>
+      <span class="chip ${an.some((a) => a.twin1 && !T.alertaGestionada('twin', a.r.loc)) ? 'chip-rojo' : 'chip-verde'}">Twin con 1 persona <b>${an.filter((a) => a.twin1 && !T.alertaGestionada('twin', a.r.loc)).length}</b></span>
       <span class="chip ${depHechos < deps.length ? 'chip-ambar' : 'chip-verde'}">Depósitos <b>${depHechos} / ${deps.length}</b></span>
       <span class="chip chip-noref">No ref <b>${an.filter((a) => a.noRef).length}</b></span>
       <span class="chip chip-des">Des+ <b>${an.filter((a) => a.desayuno).length}</b></span>
@@ -175,7 +184,7 @@
           const hab = r.habitacion
             ? `<span class="num-hab">${esc(r.habitacion)}</span>`
             : a.especialSinAsignar ? '<span class="sin-hab">SIN ASIGNAR</span>' : '<span class="hab-libre">sin nº</span>';
-          return `<tr class="${a.alertas.some((x) => x.nivel === 'rojo') ? 'con-rojo' : ''}${tick ? ' es-revisada' : ''}">
+          return `<tr class="${pendientes(a).some((x) => x.nivel === 'rojo') ? 'con-rojo' : ''}${tick ? ' es-revisada' : ''}">
             <td class="c-rev"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="tick" data-loc="${esc(r.loc)}"${tick ? ' checked' : ''}><span class="sr-only">Tick</span></label></td>
             <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>${botonesCopia(r, refSM.get(r.locBase))}</span></td>
             <td><span class="tipo-hab">${esc(r.productoNombre || '¿tipo?')}</span> ${hab}</td>
@@ -183,8 +192,8 @@
             <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')} · ${f.moneda(r.total)}</span></td>
             <td class="c-fp">${ui.chipPago(a.pago, false, a.r.canal)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>
             <td>${esc(r.horaLlegada || '')}</td>
-            <td class="c-alertas">${ui.listaAlertas(a.alertas)}</td>
-            <td class="c-papel">${botonesPapel(T, r.loc)}</td>
+            <td class="c-alertas">${ui.listaAlertas(pendientes(a))}${['sinAsignar', 'twin'].filter((tipo) => tipo === 'sinAsignar' ? a.especialSinAsignar : a.twin1).map((tipo) => window.RC.tabs.alertas.botones(T, tipo + '|' + r.loc)).join('')}</td>
+            <td class="c-papel">${sitioPapel(r)}${botonesPapel(T, r.loc)}</td>
           </tr>`;
         }).join('')}</tbody></table></div></section>`;
     }

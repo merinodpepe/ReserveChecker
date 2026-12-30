@@ -53,3 +53,12 @@ test('las cerradas del room rack entran en el progreso, y un archivo antiguo sin
   assert.deepStrictEqual(P.claves(p), ['L1']);
   assert.deepStrictEqual(P.claves(antiguo), []);
 });
+
+test('el estado de incidencia de pantalla prevalece sobre el de un progreso anterior', () => {
+  const p = vacia(), a = vacia();
+  p.turno.noSolucionables = ['sinAsignar|L1']; a.turno.alertas = ['sinAsignar|L1','twin|L1'];
+  const r = P.fusionar(p,a);
+  assert.deepStrictEqual(r.turno.noSolucionables,['sinAsignar|L1']);
+  assert.deepStrictEqual(r.turno.alertas,['twin|L1']);
+  assert.deepStrictEqual(P.leer(P.escribir(r,{},new Date())).marcas.turno.noSolucionables,['sinAsignar|L1']);
+});

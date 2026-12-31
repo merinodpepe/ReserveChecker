@@ -113,7 +113,7 @@
   function render(T) {
     const cont = document.getElementById('tab-roomrack');
     if (!T.informes.inhouse) {
-      cont.innerHTML = ui.vacio('Room rack', 'Sube el <b>Listado de Huéspedes Alojados</b> (In House) de Ulysses (ej. <code>Listado de Huespedes Alojados - Wilson Barcelona - 21122026.csv</code>). Si subes también las <b>Salidas</b> o el <b>summary</b>, se añade el pendiente de cada P.D.');
+      cont.innerHTML = ui.vacio('Room rack', `Sube el <b>Listado de Huéspedes Alojados</b> (In House) de Ulysses del <b>${f.fechaCorta(T.diaRoomRack())}</b> (ej. <code>Listado de Huespedes Alojados - Wilson Barcelona - ${f.fechaCorta(T.diaRoomRack()).replace(/\//g, '')}.csv</code>). Si subes también las <b>Salidas</b> o el <b>summary</b>, se añade el pendiente de cada P.D.`);
       return;
     }
     const an = T.calc.roomrack;

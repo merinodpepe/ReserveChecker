@@ -546,14 +546,17 @@
 
   /** Fechas de descarga recomendadas, independientes de los informes cargados. */
   function actualizarFechasGuia() {
-    const trabajo = T.dia || diaEntradaTurno();
+    const trabajo = deducirDia();
     const siguiente = ui.sumarDias(trabajo, 1);
     const fechas = {
       trabajo, siguiente, summaryDesde: ui.sumarDias(trabajo, -1), summaryHasta: f.isoHoy(),
       llegadasHasta: sumarMeses(siguiente, 2), serviciosHasta: sumarMeses(siguiente, 1),
     };
     for (const el of document.querySelectorAll('[data-fecha-guia]')) {
-      el.textContent = el.dataset.texto = f.fechaCorta(fechas[el.dataset.fechaGuia]);
+      const iso = fechas[el.dataset.fechaGuia];
+      const corta = f.fechaCorta(iso);
+      el.textContent = el.dataset.texto = !iso ? '?' : el.dataset.formatoFechaGuia === 'aaaammdd'
+        ? iso.replace(/-/g, '') : el.dataset.formatoFechaGuia === 'ddmmaaaa' ? corta.replace(/\//g, '') : corta;
     }
   }
 
@@ -700,7 +703,8 @@
     return null;
   }
   function comprobarAvisos() {
-    actualizarFechasGuia();
+    if (T.dia !== deducirDia()) { recalcular(); renderTodo(); }
+    else actualizarFechasGuia();
     const act = avisoActivo();
     const el = $('#aviso-hora');
     if (!act) { el.hidden = true; el.innerHTML = ''; }

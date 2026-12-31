@@ -74,7 +74,7 @@
 
   function renderComparacion(T) {
     if (!T.informes.siteminder.length) {
-      return ui.vacio('Comparación SiteMinder ↔ Ulysses', 'Sube el <b>informe de reservas de SiteMinder</b> (llegada mañana–mañana, exportar CSV; ej. <code>reservations_summary_report (16).csv</code>) y el <b>Listado de Llegadas</b> de mañana (ej. <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>).');
+      return ui.vacio('Comparación SiteMinder ↔ Ulysses', `Sube el <b>informe de reservas de SiteMinder</b> (llegada ${f.fechaCorta(T.diaOperativo())} – ${f.fechaCorta(T.diaOperativo())}, exportar CSV; ej. <code>reservations_summary_report (16).csv</code>) y el <b>Listado de Llegadas</b> que incluya el ${f.fechaCorta(T.diaOperativo())}.`);
     }
     const cmp = T.calc.comparacion;
     const fuentes = T.fuentesFicha();
@@ -142,7 +142,7 @@
     const lotes = Array.from(T.informes.llegadas.values());
     if (!lotes.length) {
       const rango = T.rangoLlegadas();
-      return ui.vacio('Arrivals', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta} (Informes → favoritos → Llegadas → exportar CSV). Ejemplo: <code>Listado de Llegadas - Wilson Barcelona - 21122026.csv</code>`);
+      return ui.vacio('Arrivals', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta} (Informes → favoritos → Llegadas → exportar CSV). Ejemplo: <code>Listado de Llegadas - Wilson Barcelona - ${rango.desde.replace(/\//g, '')}.csv</code>`);
     }
     const an = T.calc.arrivals;
     if (!an.length) {
@@ -405,7 +405,7 @@
     const lista = T.calc.orden;
     if (!lista.length) {
       const rango = T.rangoLlegadas();
-      return ui.vacio('Ordenar las hojas', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta}. Con las <b>habitaciones de SiteMinder</b> (por check-in de mañana) y el <b>summary</b> salen además las fechas de entrada.`);
+      return ui.vacio('Ordenar las hojas', `Sube el <b>Listado de Llegadas</b> de Ulysses, desde ${rango.desde} hasta ${rango.hasta}. Con las <b>habitaciones de SiteMinder</b> (por check-in del ${f.fechaCorta(T.diaOperativo())}) y el <b>summary</b> salen además las fechas de entrada.`);
     }
     const ajustes = T.marcas.orden;
     const fuera = fueraDe(T);
@@ -586,7 +586,7 @@
     const cont = document.getElementById('tab-llegadas');
     const conDatos = T.informes.siteminder.length || T.informes.llegadas.size || T.informes.smrooms.length || T.reservas().length;
     if (!conDatos) {
-      cont.innerHTML = ui.vacio('Llegadas de mañana', 'Sube el <b>Listado de Llegadas</b> de mañana y el <b>informe de reservas de SiteMinder</b> (mañana–mañana). Se comparan solos.');
+      cont.innerHTML = ui.vacio('Llegadas de mañana', `Sube el <b>Listado de Llegadas</b> que incluya el ${f.fechaCorta(T.diaOperativo())} y el <b>informe de reservas de SiteMinder</b> (${f.fechaCorta(T.diaOperativo())} – ${f.fechaCorta(T.diaOperativo())}). Se comparan solos.`);
       return;
     }
     cont.innerHTML = `

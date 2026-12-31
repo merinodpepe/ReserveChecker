@@ -104,9 +104,11 @@
     const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
     const llegadas = llegadasDeUnDia();
     const summary = T.reservas();
-    T.calc.salidas = reglas.salidas.analizar(salidas, { inhouse });
+    const fuentesTarifa = { rooms: habitacionesCombinado(), summary, salidas, llegadas: todasLlegadas() };
+    const conTarifa = (r) => r.canal.id !== 'booking' ? r : { ...r, tarifaBooking: reglas.roomrack.tarifaBooking(r, inhouse.concat(salidas), fuentesTarifa) };
+    T.calc.salidas = reglas.salidas.analizar(salidas.map(conTarifa), { inhouse });
     T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
-    T.calc.roomrack = reglas.roomrack.analizar(inhouse, { salidas, summary, dia: T.diaRoomRack() });
+    T.calc.roomrack = reglas.roomrack.analizar(inhouse, { ...fuentesTarifa, dia: T.diaRoomRack() });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     const delTurno = T.llegadasDelTurno();
@@ -261,7 +263,7 @@
       versionWeb: document.querySelector('script[src^="js/main.js?"]').getAttribute('src').split('?v=')[1],
       dia: T.dia, operativo: T.diaOperativo(), inhouse: T.diaRoomRack(), manual: T.diaManual,
       fuentes, cargas: cargasDiagnostico, alertas: T.calc.alertas?.lista, sinComprobar: T.calc.alertas?.sinComprobar,
-      estadoAlerta: T.estadoAlerta, comparacion: T.calc.comparacion?.fechas,
+      rack: T.calc.roomrack, estadoAlerta: T.estadoAlerta, comparacion: T.calc.comparacion?.fechas,
       conteos: { arrivals: T.calc.arrivals?.length, salidas: T.calc.salidas?.length, roomrack: T.calc.roomrack?.length, orden: T.calc.orden?.length, cruces: T.calc.cruce?.items?.length },
     });
     const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: 'application/json' }));

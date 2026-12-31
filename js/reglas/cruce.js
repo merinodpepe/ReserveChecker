@@ -11,7 +11,7 @@
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
   const deps = isNode
-    ? { format: require('../format.js'), config: require('../config.js'), comun: require('../informes/comun.js'), rules: require('../rules.js') }
+    ? { format: require('../format.js'), config: require('../config.js'), comun: require('../informes/comun.js'), rules: require('../rules.js'), pagos: require('./pagos.js') }
     : root.RC;
   const api = factory(deps);
   if (isNode) module.exports = api;
@@ -90,7 +90,10 @@
         e.adultos = hab.reduce((s, h) => s + h.adultos, 0);
         e.ninos = hab.reduce((s, h) => s + h.ninos, 0);
         e.desayuno = hab.some((h) => CONFIG.SM_TARIFA.desayuno.test(h.habitacion));
-        e.noReembolsable = hab.some((h) => CONFIG.SM_TARIFA.noReembolsable.test(h.habitacion));
+        if (e.canalId === 'booking') {
+          const tarifas = hab.filter((h) => !h.canceladaEn && h.estado !== 'cancelled').map((h) => deps.pagos.politica(h.habitacion));
+          e.noReembolsable = tarifas.length && tarifas.every((v) => v === tarifas[0]) ? tarifas[0] : null;
+        } else e.noReembolsable = hab.some((h) => CONFIG.SM_TARIFA.noReembolsable.test(h.habitacion));
       }
       return e;
     };

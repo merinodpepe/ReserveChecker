@@ -29,17 +29,21 @@
   /** Todas las notas de una fila juntas, en minúsculas y sin tildes. */
   const notas = (r) => f.clave([r.nota1, r.nota2, r.obs].filter(Boolean).join(' \n '));
 
-  /**
-   * No reembolsable: texto en notas, NR en el código de tarifa o, en Booking, reserva prepagada.
-   * Patrón comprobado con las llegadas (13 de 13): en Booking, «THIS RESERVATION HAS BEEN PRE-PAID» = tarifa No ref;
-   * «Cobra a los clientes» = flexible. El In House y las Salidas no traen código de tarifa, así que se deduce de la nota.
-   * Si hay código de tarifa conocido, manda el código.
-   */
+  // El prepago indica quién cobra, nunca las condiciones de cancelación.
   function noRef(r) {
+    if (r.tarifaBooking) return r.tarifaBooking.nr;
     const t = r.tarifa;
-    if (t && t.codigo && t.conocida) return !!t.noRef || RE.noRef.test(notas(r));
+    if (t && t.codigo && t.conocida) return !!t.noRef;
     if (RE.noRef.test(notas(r)) || (t && t.noRef)) return true;
-    return !!(r.canal && r.canal.id === 'booking' && RE.bookingPrepago.test(notas(r)) && !RE.bookingCobra.test(notas(r)));
+    if (r.canal?.id === 'booking' && !RE.bookingCobra.test(notas(r))) return politica(r.nota2);
+    return false;
+  }
+
+  function politica(texto) {
+    const n = f.clave(texto || '');
+    const nr = /no reembolsable|non[ -]?refundable|no refundable|\bnrf?\b/.test(n);
+    const gral = /\b(general|gral|flexible)\b/.test(n);
+    return nr === gral ? null : nr;
   }
 
   /**
@@ -70,7 +74,7 @@
       if (noRef(l)) return { noRef: true, fuente: 'Llegadas de Ulysses' };
       if ((l.tarifa && l.tarifa.conocida) || RE.bookingCobra.test(notas(l))) return { noRef: false, fuente: 'Llegadas de Ulysses' };
     }
-    if (d.sm && d.sm.noReembolsable !== undefined) {
+    if (d.sm && typeof d.sm.noReembolsable === 'boolean') {
       if (d.sm.noReembolsable) return { noRef: true, fuente: 'SiteMinder' };
       if (d.canalId === 'booking') return { noRef: false, fuente: 'SiteMinder' };
     }
@@ -100,15 +104,17 @@
     const add = (texto, fuerte, motivo) => out.push({ texto, fuerte, motivo });
     const pendiente = typeof r.pendiente === 'number' ? r.pendiente : null;
 
-    if (RE.pagoDirecto.test(f.clave(r.obs || ''))) add('P.D', true, 'Observación «pago directo»');
+    if (RE.pagoDirecto.test(f.clave(r.obs || '')) || (id === 'directo' && RE.pagoDirecto.test(n))) add('P.D', true, 'Observación «pago directo»');
 
     if (id === 'booking') {
       if (RE.bookingPrepago.test(n)) add('BKT', true, 'Booking: reserva prepagada');
       if (RE.bookingCobra.test(n)) add('P.D', true, 'Booking: «Cobra a los clientes en tu alojamiento»');
     } else if (id === 'directo') {
       if (pendiente !== null && pendiente > 0.004) add('P.D', true, `Web con ${f.moneda(pendiente)} pendiente`);
-      if (noRef(r)) add('DINERS', false, 'Web con tarifa No Reembolsable');
-      if (pendiente !== null && Math.abs(pendiente) <= 0.004) add('DINERS', false, 'Web sin nada pendiente');
+      if (/\bdiners\b/.test(n)) add('DINERS', true, 'DINERS indicado en las notas');
+      if (/tarifa flexible|flexible rate/.test(n) && !noRef(r) && !out.some((x) => x.fuerte)) {
+        add('P.D ?', false, 'Tarifa flexible directa. Confirma la forma de pago en el folio');
+      } else if (noRef(r)) add('DINERS', false, 'Web con tarifa No Reembolsable');
     } else if (id === 'expedia') {
       if (RE.expediaCollect.test(n) || r.tipoPago === 'AG') add('CR', true, r.tipoPago === 'AG' ? 'Expedia, tipo de pago AG (crédito)' : 'Expedia Collect');
       else if (RE.hotelCollect.test(n) || r.tipoPago === 'G') add('P.D', true, 'Expedia sin «Collect» (paga en el hotel)');
@@ -127,7 +133,7 @@
     const id = r.canal && r.canal.id;
     if (id === 'booking') return 'Booking: BKT si está prepagada, P.D si pone «Cobra a los clientes» (mirar extranet/email)';
     if (id === 'expedia') return 'Expedia: CR si es Expedia Collect, P.D si paga en el hotel';
-    if (id === 'directo') return 'Web: pon DINERS si está pagada o pago directo (P.D) si queda pendiente (mirar el folio)';
+    if (id === 'directo') return 'Web: comprueba el medio de pago en el folio. El saldo cero no identifica la tarjeta';
     return 'Revisar forma de pago';
   }
 
@@ -154,10 +160,11 @@
     if (!distintas.length) {
       return { texto: '?', nivel: 'gris', motivos: [], contradictorias: false, alternativas: [], avisos, pista: pista(r) };
     }
+    if (distintas.includes('P.D ?')) avisos.push({ nivel: 'ambar', id: 'webFlexible', texto: 'Tarifa flexible. Confirma P.D en el folio.' });
     const contradictorias = distintas.length > 1;
     if (contradictorias) avisos.unshift({ nivel: 'ambar', texto: `Formas de pago contradictorias: ${distintas.join(' / ')}` });
     const texto = distintas.join(' / ');
-    const nivel = contradictorias ? 'ambar' : { 'P.D': 'pd', BKT: 'bkt', DINERS: 'diners', CR: 'cr' }[distintas[0]] || 'gris';
+    const nivel = contradictorias || texto === 'P.D ?' ? 'ambar' : { 'P.D': 'pd', BKT: 'bkt', DINERS: 'diners', CR: 'cr' }[distintas[0]] || 'gris';
     return { texto, nivel, motivos: usar.map((x) => x.motivo), contradictorias, alternativas: distintas, avisos, pista: '' };
   }
 
@@ -169,5 +176,5 @@
     return out;
   }
 
-  return { RE, notas, noRef, reembolso, desayuno, credito, senales, formaPago, peticiones };
+  return { RE, notas, politica, noRef, reembolso, desayuno, credito, senales, formaPago, peticiones };
 });

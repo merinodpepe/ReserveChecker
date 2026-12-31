@@ -9,7 +9,7 @@
   const conCopias = new Set(); // en móvil, tarjetas con los botones de copiar desplegados
 
   const sm = (a, T) => (T.calc.cruce && T.calc.cruce.hay ? T.calc.cruce.porLoc.get(a.r.locBase) || null : null);
-  const hayNoRef = (a, T) => a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
+  const hayNoRef = (a, T) => a.r.canal.id === 'booking' ? a.noRef === true : a.noRef || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'noref');
   const hayDes = (a, T) => a.desayuno || (sm(a, T) || { chips: [] }).chips.some((c) => c.clase === 'desayuno');
 
   // Color del brillo: manda el canal, no la forma de pago (una P.D de Booking va en azul).
@@ -81,7 +81,7 @@
       <h3 class="rack-nombre">${esc(r.huesped)}</h3>
       <div class="welcome" aria-label="Para el welcome">
         ${ui.chipPago(a.pago, true, r.canal)}
-        ${hayNoRef(a, T) ? `<span class="wel wel-noref"${!a.noRef ? ' title="Según la tarifa de SiteMinder"' : ''}>No ref</span>` : ''}
+        ${r.tarifaBooking ? `<span class="wel ${a.noRef ? 'wel-noref' : a.noRef === null ? 'chip-ambar' : 'chip-gris'}" title="${esc(r.tarifaBooking.fuente)}">${a.noRef === null ? 'Tarifa ?' : a.noRef ? 'No ref' : 'General'}</span>` : hayNoRef(a, T) ? `<span class="wel wel-noref"${!a.noRef ? ' title="Según la tarifa de SiteMinder"' : ''}>No ref</span>` : ''}
         ${hayDes(a, T) ? `<span class="wel wel-des"${!a.desayuno ? ' title="Según la tarifa de SiteMinder"' : ''}>Des+</span>` : ''}
         ${a.girar ? `<span class="wel wel-girar${ui.claseCR(r.canal)}" title="Crédito: girar la reserva física">↻ Girar</span>` : ''}
         ${pend}
@@ -146,7 +146,7 @@
       ${solo ? bloqueGirar(girar, T) : `
       ${bloqueEntradas(an, T)}
       <div class="resumen-chips">
-        ${['BKT', 'P.D', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
+        ${['BKT', 'P.D', 'P.D ?', 'DINERS', 'CR', '?'].map((t) => `<span class="fp fp-${{ BKT: 'bkt', 'P.D': 'pd', 'P.D ?': 'ambar', DINERS: 'diners', CR: 'cr', '?': 'gris' }[t]}">${t} <b>${cuenta(t)}</b></span>`).join('')}
         <span class="chip chip-noref">No ref <b>${an.filter((a) => hayNoRef(a, T)).length}</b></span>
         <span class="chip chip-des">Des+ <b>${an.filter((a) => hayDes(a, T)).length}</b></span>
         <label class="switch"><input type="checkbox" data-act="filtro" data-filtro="soloPendientes"${filtros.soloPendientes ? ' checked' : ''}> <span>Ocultar revisados</span></label>

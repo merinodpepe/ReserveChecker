@@ -46,7 +46,14 @@
     const comparacion = (d.comparacion || []).map((dia) => ({ fecha: fecha(dia.fecha), fuente: enumDe(dia.fuente, ['llegadas','summary']),
       pares: [].concat(dia.coinciden || [], dia.modificadas || []).map((x) => ({ reserva: reserva(x.g?.locBase), referencia: ref(x.sm?.ref), precioDistinto: !!x.precio?.distinto })),
       faltanEnUlysses: (dia.faltanEnUlysses || []).map((x) => ref(x.sm?.ref)) }));
-    return { tipo: 'turno-diagnostico', version: 1, versionWeb: /^\d{8}[a-z]?$/.test(d.versionWeb || '') ? d.versionWeb : null,
+    const roomRack = (d.rack || []).map((a) => ({
+      linea: alias(lineas, 'L', a.r.loc), reserva: reserva(a.r.loc), habitacion: alias(habs, 'H', a.r.habitacion),
+      tipo: enumDe(a.r.producto, ['DOB', 'DOBB', 'TWI', 'KIN', 'TRI', 'JSU', 'SUI']),
+      pago: enumDe(a.pago.texto, ['BKT', 'P.D', 'P.D ?', 'DINERS', 'CR', '?', 'Fijo']),
+      noRef: typeof a.noRef === 'boolean' ? a.noRef : null,
+      tarifaSegun: enumDe(a.r.tarifaBooking?.fuente, ['SiteMinder', 'Summary de Ulysses', 'Tarifa de Ulysses', 'Notas de Ulysses', 'Nota del canal', 'Varias tarifas en SiteMinder', 'Tarifas contradictorias', 'Sin tarifa inequívoca']),
+    }));
+    return { tipo: 'turno-diagnostico', version: 2, roomRack, versionWeb: /^\d{8}[a-z]?$/.test(d.versionWeb || '') ? d.versionWeb : null,
       fechaTurno: fecha(d.dia), fechaOperativa: fecha(d.operativo), fechaInHouse: fecha(d.inhouse), manual: !!d.manual,
       cargas, informes: lista, alertas, comparacion, sinComprobar: (d.sinComprobar || []).map(fecha).filter(Boolean),
       analisis: { arrivals: numero(d.conteos.arrivals), salidas: numero(d.conteos.salidas), roomrack: numero(d.conteos.roomrack), orden: numero(d.conteos.orden), cruces: numero(d.conteos.cruces) }

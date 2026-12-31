@@ -32,7 +32,7 @@ test('pagos: Booking PRE-PAID → BKT, «Cobra a los clientes» → P.D', () => 
 
 test('pagos: web No Reembolsable → DINERS; web con pendiente o «PAGO DIRECTO» → P.D', () => {
   assert.equal(P.formaPago(fila({ booker: 'SELF (DIRECTOS)', nota2: 'Rate Name: Tarifa No Reembolsable' })).texto, 'DINERS');
-  assert.equal(P.formaPago(fila({ booker: 'SELF (DIRECTOS)', pendiente: 0 })).texto, 'DINERS');
+  assert.equal(P.formaPago(fila({ booker: 'SELF (DIRECTOS)', pendiente: 0 })).texto, '?');
   assert.equal(P.formaPago(fila({ booker: 'SELF (DIRECTOS)', pendiente: 12 })).texto, 'P.D');
   assert.equal(P.formaPago(fila({ booker: 'SELF (DIRECTOS)', obs: 'Matrimonial - Pago en el hotel' })).texto, 'P.D');
   // P.D pagado (balance 0) sigue siendo P.D, sin contradicción
@@ -329,10 +329,10 @@ test('nota para el jefe: recoge los pendientes de todas las pestañas', () => {
   assert.match(N.generar({}).texto, /Sin pendientes/);
 });
 
-test('No ref: Booking prepagado sin código de tarifa; «Cobra a los clientes» es flexible', () => {
+test('Booking prepagado sin tarifa queda sin confirmar; «Cobra a los clientes» es flexible', () => {
   const P = require('../js/reglas/pagos.js');
   const base = { canal: { id: 'booking' }, tarifa: null, obs: '' };
-  assert.equal(P.noRef(Object.assign({}, base, { nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **\nBOOKING NOTE : Payment charge is EUR 1' })), true);
+  assert.equal(P.noRef(Object.assign({}, base, { nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **\nBOOKING NOTE : Payment charge is EUR 1' })), null);
   assert.equal(P.noRef(Object.assign({}, base, { nota1: 'Cobra a los clientes en tu alojamiento.' })), false);
   assert.equal(P.noRef({ canal: { id: 'expedia' }, tarifa: null, obs: '', nota1: '** THIS RESERVATION HAS BEEN PRE-PAID **' }), false);
   // con código de tarifa conocido manda el código
@@ -385,4 +385,30 @@ test('room rack: el brillo baja con las noches y desaparece a partir de la cuart
   assert.deepStrictEqual(['2026-12-21', '2026-12-20', '2026-12-19', '2026-12-18', '2026-12-17'].map(nivel), [0, 1, 2, 3, null]);
   assert.strictEqual(recencia({ llegada: '2026-12-21' }, '2026-12-21').entroHoy, true);
   assert.strictEqual(recencia({ llegada: '' }, '2026-12-21').nivel, null);
+});
+
+test('Booking: una reserva prepagada puede ser General, NRF o quedar sin confirmar', () => {
+  const RR = require('../js/reglas/roomrack.js');
+  const r = fila({ booker: 'BOOKING.COM', locBase: 'WIL/00888888', loc: 'WIL/00888888/1',
+    llegada: '2031-02-10', salida: '2031-02-12', tokens: ['ana', 'prueba'], nota1: 'THIS RESERVATION HAS BEEN PRE-PAID' });
+  const sm = { ref: 'TEST-A', canalId: 'booking', llegada: r.llegada, salida: r.salida, huespedes: ['Ana Prueba'], habitacion: 'Doble - General - Breakfast included' };
+  const nrf = { ...sm, habitacion: 'Doble - No reembolsable' };
+  const tarifa = (rooms, extra = {}) => RR.tarifaBooking(r, [r], { rooms, ...extra }).nr;
+  assert.equal(P.formaPago(r).texto, 'BKT');
+  assert.equal(tarifa([sm]), false);
+  assert.equal(tarifa([nrf]), true);
+  assert.equal(tarifa([sm, nrf]), null);
+  assert.equal(tarifa([{ ...sm, estado: 'cancelled' }]), null);
+  assert.equal(tarifa([{ ...sm, salida: '2031-02-14' }]), null);
+  assert.equal(tarifa([sm, { ...nrf, ref: 'TEST-B' }]), null);
+  assert.equal(tarifa([sm], { summary: [{ loc: r.locBase, codigoTarifa: 'BARNRSA' }] }), null);
+  assert.equal(tarifa([{ ...nrf, huespedes: [] }], { salidas: [{ loc: r.loc, otaRef: sm.ref }] }), true);
+  assert.equal(tarifa([sm], { salidas: [{ loc: r.loc, otaRef: 'OTRA' }] }), null);
+});
+
+test('directas: saldo cero con tarifa flexible no identifica DINERS', () => {
+  const r = fila({ booker: 'SELF (DIRECTOS)', pendiente: 0, nota2: 'Rate Name: Tarifa FlexibleTarifa Flexible-SA' });
+  assert.equal(P.formaPago(r).texto, 'P.D ?');
+  assert.equal(P.formaPago({ ...r, obs: 'PAGO DIRECTO' }).texto, 'P.D');
+  assert.equal(P.formaPago({ ...r, obs: 'DINERS' }).texto, 'DINERS');
 });

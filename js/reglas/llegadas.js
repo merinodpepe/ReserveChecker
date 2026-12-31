@@ -191,6 +191,7 @@
       const pago = P.formaPago(r, cfg);
       const noRef = P.noRef(r);
       const alertas = pago.avisos.slice();
+      if (noRef === null) alertas.push({ nivel: 'ambar', id: 'politica', texto: 'Tarifa ? Comprueba las condiciones antes de facturar.' });
       const especialSinAsignar = !!r.producto && !r.habitacion && !cfg.PRODUCTOS_SIN_ASIGNACION.includes(r.producto);
       if (especialSinAsignar) alertas.unshift({ nivel: 'rojo', id: 'especial', texto: `${r.productoNombre} sin asignar: asignar habitación` });
       const twin1 = r.producto === 'TWI' && r.adultos + r.juniors === 1 && r.ninos === 0;
@@ -203,7 +204,7 @@
       // Pago directo (P.D): no se añade depósito previo.
       const pagoDirecto = String(pago.texto || '').includes('P.D');
       const deposito = cfg.DEPOSITOS.canales.includes(r.canal.id) && !pagoDirecto
-        ? { cuando: noRef ? 'ya' : 'dia-antes', texto: noRef ? 'No ref: depósito ya' : 'Flexible: depósito el día antes' }
+        ? { cuando: noRef === null ? 'revisar' : noRef ? 'ya' : 'dia-antes', texto: noRef === null ? 'Tarifa ? Revisar depósito' : noRef ? 'No ref: depósito ya' : 'Flexible: depósito el día antes' }
         : null;
       return { r, pago, noRef, desayuno: P.desayuno(r), especialSinAsignar, twin1, deposito, alertas, habitacionesPersona };
     });

@@ -95,6 +95,40 @@
     return out;
   }
 
+  // Una reserva puede tener varios ocupantes y tarifas. Solo se usa una
+  // referencia activa con las mismas fechas y una política inequívoca.
+  function tarifaBooking(r, filas, o) {
+    const grupo = filas.filter((x) => x.locBase === r.locBase && x.llegada === r.llegada && x.salida === r.salida);
+    const misma = (x) => x.loc === r.loc || x.loc === r.locBase;
+    const resumen = (o.summary || []).filter(misma);
+    const llegadas = (o.llegadas || []).filter((x) => x.loc === r.loc);
+    const refs = new Set([r.otaRef, ...(o.salidas || []).filter(misma).map((x) => x.otaRef),
+      ...llegadas.map((x) => x.otaRef), ...resumen.flatMap((x) => [x.refOta, x.refCm])].filter(Boolean));
+    const activas = (o.rooms || []).filter((h) => h.ref && h.canalId === 'booking' && h.estado !== 'cancelled'
+      && !h.canceladaEn && r.llegada && r.salida && h.llegada === r.llegada && h.salida === r.salida);
+    const candidatos = activas.filter((h) => refs.size ? refs.has(h.ref) : grupo.some((x) =>
+      (h.huespedes || []).some((n) => new Set(c.tokensNombre(n)).size >= 2 && new Set(x.tokens).size >= 2 && c.parecidoNombre(n, x.tokens) === 1)));
+    const ids = new Set(candidatos.map((h) => h.ref));
+    const datos = [];
+    if (ids.size === 1) {
+      const tarifas = activas.filter((h) => ids.has(h.ref)).map((h) => P.politica(h.habitacion));
+      if (tarifas.every((v) => v !== null && v === tarifas[0])) datos.push({ nr: tarifas[0], fuente: 'SiteMinder' });
+      else if (new Set(tarifas).size > 1) return { nr: null, fuente: 'Varias tarifas en SiteMinder' };
+    }
+    for (const x of resumen) {
+      const t = P.reembolso({ tarifa: x.codigoTarifa });
+      if (t.noRef !== null) datos.push({ nr: t.noRef, fuente: 'Summary de Ulysses' });
+    }
+    for (const x of [r, ...llegadas]) {
+      if (x.tarifa?.conocida) datos.push({ nr: !!x.tarifa.noRef, fuente: 'Tarifa de Ulysses' });
+      const nota = P.politica(x.nota2);
+      if (P.RE.noRef.test(f.clave(x.nota1 || ''))) datos.push({ nr: true, fuente: 'Nota del canal' });
+      if (nota !== null) datos.push({ nr: nota, fuente: 'Notas de Ulysses' });
+    }
+    if (datos.some((d) => d.nr !== datos[0].nr)) return { nr: null, fuente: 'Tarifas contradictorias' };
+    return datos[0] || { nr: null, fuente: 'Sin tarifa inequívoca' };
+  }
+
   /**
    * Una tarjeta por habitación ocupada, ordenadas por número.
    * @param {Array} filas  In House
@@ -114,10 +148,12 @@
     return filas.slice().sort(c.compararHabitacion).map((r0) => {
       const p = pend.get(r0.loc);
       const r = Object.assign({}, r0, { pendiente: p ? p.valor : null });
+      if (r.canal.id === 'booking') r.tarifaBooking = tarifaBooking(r, filas, o);
       const fija = (cfg.HABITACIONES_FIJAS || []).includes(String(r.habitacion));
       const pago = fija ? { texto: 'Fijo', nivel: 'gris', motivos: ['Huésped fijo'], contradictorias: false, alternativas: [], avisos: [], pista: '' } : P.formaPago(r, cfg);
       const credito = P.credito(r, cfg);
       const avisos = pago.avisos.slice();
+      if (r.tarifaBooking?.nr === null) avisos.push({ nivel: 'ambar', id: 'tarifaBooking', texto: r.tarifaBooking.fuente + '. Comprueba la tarifa en Booking antes de facturar.' });
       const e = enlaces.get(r.habitacion);
       const multi = String(r.nota2 || '').match(RE_MULTI);
       if (e.enlazadas.length) {
@@ -154,5 +190,5 @@
     });
   }
 
-  return { diaReferencia, salidaRelativa, recencia, habitacionesMencionadas, grupos, pendientes, analizar };
+  return { tarifaBooking, diaReferencia, salidaRelativa, recencia, habitacionesMencionadas, grupos, pendientes, analizar };
 });

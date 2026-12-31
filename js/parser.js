@@ -196,8 +196,10 @@
     };
     const { tipoHab, habitacion } = indices;
     if (soloNumeros(tipoHab) && !soloNumeros(habitacion)) Object.assign(indices, { tipoHab: habitacion, habitacion: tipoHab });
-    // Dos summary distintos: por estancia («Estancia» + «Titular», una fila por reserva) y por huésped («Cliente»).
-    const porEstancia = indices.estancia !== undefined && f.clave(filas[iCab][indices.titular]) === f.clave('Titular');
+    // El nombre explícito distingue el export por estancia incluso si Ulysses usa «Cliente» en ambos.
+    // Sin esa indicación, conservar la detección original por «Estancia» + «Titular».
+    const porNombre = /(?:^|[^a-z0-9])estancias?(?:$|[^a-z0-9])/.test(f.clave(archivo));
+    const porEstancia = porNombre || (indices.estancia !== undefined && f.clave(filas[iCab][indices.titular]) === 'titular');
     const reservas = [];
     const avisos = [];
     const porLoc = new Map(); // el export nuevo repite la fila por cada huésped
@@ -222,7 +224,7 @@
     if (!reservas.length && !avisos.length) {
       avisos.push(`"${archivo}" solo tiene la cabecera, sin reservas.`);
     }
-    return { reservas, avisos };
+    return { reservas, avisos, porEstancia };
   }
 
   /** Texto TSV/CSV → { reservas, avisos } */

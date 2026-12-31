@@ -33,7 +33,7 @@
   function render(T) {
     const cont = document.getElementById('tab-cruce');
     const c = T.calc.cruce;
-    const hayResumen = T.hayInforme('summary');
+    const hayResumen = T.hayInforme('summary') || T.hayInforme('estancia');
     const haySM = T.hayInforme('siteminder') || T.hayInforme('smrooms');
     if (!c || !c.hay) {
       const falta = [];

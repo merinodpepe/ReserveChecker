@@ -70,3 +70,20 @@ test('parejas: con «Localizador OTA» el cruce va por referencia aunque el nomb
   const [item] = hojas([g], [hab('A1', 'Ana Prueba', 'cancelled', '2026-12-01 09:00')]);
   assert.deepEqual([item.ref, item.locBase], ['A1', 'WIL/00100001']);
 });
+
+test('summary_Estancia: Cliente en ambos informes no mezcla los tipos ni pierde los datos de facturación', () => {
+  const registro = require('../js/informes/registro.js');
+  const cab = ['Localizador PMS', 'Llegada', 'Salida', 'Estancia', 'Noches', 'Cliente', 'Booker', 'Alojamiento', 'Pensión', 'Alojamiento', 'Ocupación', 'Total', 'Fecha de creación', 'Estado'];
+  const fila = ['WIL/00100001', '02/01/2027', '03/01/2027', 1, 1, 'Persona Ficticia', 'BOOKING.COM', 'Doble', '', '101', '2 / 0', 100, '01/01/2027 10:00', 'Reservada'];
+  const huesped = registro.leerMatriz([[...cab, 'Segmento', 'Facturar a', 'Tarifa'], [...fila, 'Empresa', 'Empresa ficticia', 'NRF']], 'summary_20270101.xlsx');
+  const estancia = registro.leerMatriz([[...cab, 'Localizador OTA'], [...fila, 'REF-FICTICIA']], 'summary_Estancia.xlsx');
+  assert.equal(huesped.porEstancia, false);
+  assert.equal(estancia.porEstancia, true);
+  assert.equal(registro.leerMatriz([cab], 'SUMMARY_ESTANCIA_20270101.xlsx').porEstancia, true);
+  assert.equal(registro.leerMatriz([cab], 'summary_20270101.xlsx').porEstancia, false);
+  for (const lotes of [[huesped, estancia], [estancia, huesped]]) {
+    const reservas = p.combinar(lotes.map((l) => ({ reservas: l.filas })));
+    assert.equal(reservas.length, 1);
+    assert.deepEqual([reservas[0].segmento, reservas[0].facturarA, reservas[0].codigoTarifa, reservas[0].refOta], ['Empresa', 'Empresa ficticia', 'NRF', 'REF-FICTICIA']);
+  }
+});

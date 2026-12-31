@@ -40,7 +40,7 @@
       origen: enumDe(a.tab, ['llegadas','cruce','salidas','roomrack','reservas'])
     }));
     const cargas = (d.cargas || []).map((c) => ({
-      tipo: enumDe(c.tipo, pasos), resultado: enumDe(c.resultado,['ok','no-reconocido','importacion','error','formato']),
+      tipo: enumDe(c.tipo, pasos), tipoSummary: enumDe(c.tipoSummary, ['huesped', 'estancia']), resultado: enumDe(c.resultado,['ok','no-reconocido','importacion','error','formato']),
       filas: numero(c.filas), columnas: numero(c.columnas), avisos: numero(c.avisos), fecha: fecha(c.fecha), columnasAjustadas: !!c.columnasAjustadas
     }));
     const comparacion = (d.comparacion || []).map((dia) => ({ fecha: fecha(dia.fecha), fuente: enumDe(dia.fuente, ['llegadas','summary']),
@@ -55,7 +55,7 @@
     }));
     return { tipo: 'turno-diagnostico', version: 2, roomRack, versionWeb: /^\d{8}[a-z]?$/.test(d.versionWeb || '') ? d.versionWeb : null,
       fechaTurno: fecha(d.dia), fechaOperativa: fecha(d.operativo), fechaInHouse: fecha(d.inhouse), manual: !!d.manual,
-      cargas, informes: lista, alertas, comparacion, sinComprobar: (d.sinComprobar || []).map(fecha).filter(Boolean),
+      cargas, summaryLotes: (d.summaryLotes || []).map((l) => ({ tipo: l.porEstancia ? "estancia" : "huesped", filas: numero(l.n) })), informes: lista, alertas, comparacion, sinComprobar: (d.sinComprobar || []).map(fecha).filter(Boolean),
       analisis: { arrivals: numero(d.conteos.arrivals), salidas: numero(d.conteos.salidas), roomrack: numero(d.conteos.roomrack), orden: numero(d.conteos.orden), cruces: numero(d.conteos.cruces) }
     };
   }

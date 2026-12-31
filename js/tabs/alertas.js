@@ -41,7 +41,7 @@
     const { lista, sinComprobar } = T.calc.alertas;
     const pendientes = lista.filter((a) => !T.estadoAlerta(a.id));
     const resueltas = lista.filter((a) => T.estadoAlerta(a.id));
-    const hayDatos = ['summary', 'llegadas', 'salidas', 'inhouse', 'siteminder', 'smrooms'].some((id) => T.hayInforme(id));
+    const hayDatos = ['summary', 'estancia', 'llegadas', 'salidas', 'inhouse', 'siteminder', 'smrooms'].some((id) => T.hayInforme(id));
     if (!hayDatos) {
       cont.innerHTML = ui.vacio('Alertas', 'Carga los informes y aquí sale lo que hay que mirar sí o sí.');
       return;

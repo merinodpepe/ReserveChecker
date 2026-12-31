@@ -172,7 +172,7 @@
 
   T.hayInforme = (id) => hayInforme(id);
   function hayInforme(id) {
-    if (id === 'summary') return T.reservas().length > 0;
+    if (id === 'summary' || id === 'estancia') return !!RC.reservasTab?.lotes().some((l) => l.porEstancia === (id === 'estancia'));
     if (id === 'llegadas') return T.informes.llegadas.size > 0;
     if (id === 'siteminder') return T.informes.siteminder.length > 0;
     if (id === 'smrooms') return T.informes.smrooms.length > 0;
@@ -269,7 +269,7 @@
     const datos = RC.diagnostico.generar({
       versionWeb: document.querySelector('script[src^="js/main.js?"]').getAttribute('src').split('?v=')[1],
       dia: T.dia, operativo: T.diaOperativo(), inhouse: T.diaRoomRack(), manual: T.diaManual,
-      fuentes, cargas: cargasDiagnostico, alertas: T.calc.alertas?.lista, sinComprobar: T.calc.alertas?.sinComprobar,
+      fuentes, cargas: cargasDiagnostico, summaryLotes: RC.reservasTab.lotes(), alertas: T.calc.alertas?.lista, sinComprobar: T.calc.alertas?.sinComprobar,
       rack: T.calc.roomrack, estadoAlerta: T.estadoAlerta, comparacion: T.calc.comparacion?.fechas,
       conteos: { arrivals: T.calc.arrivals?.length, salidas: T.calc.salidas?.length, roomrack: T.calc.roomrack?.length, orden: T.calc.orden?.length, cruces: T.calc.cruce?.items?.length },
     });
@@ -498,9 +498,9 @@
     switch (inf.id) {
       case 'summary': {
         T.informes.summary.push(inf.archivo);
-        if (inf.filas[0] && inf.filas[0].porEstancia) inf.nombre = 'Summary por estancia';
+        if (inf.porEstancia) inf.nombre = 'Summary por estancia';
         else columnasQuitadas = false;
-        RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos);
+        RC.reservasTab.anadirLote(inf.archivo, inf.filas, inf.avisos, inf.porEstancia);
         break;
       }
       case 'llegadas': llegadasRestauradas = false; guardarLlegadas(inf); break;
@@ -578,7 +578,7 @@
       try {
         const inf = a.xlsx ? registro.leerXlsx(a.buffer, a.nombre, window.XLSX) : registro.leerTexto(a.texto, a.nombre);
         ok.push(guardar(inf));
-        registroCarga({ tipo: inf.id, resultado: "ok", filas: inf.filas.length, avisos: inf.avisos.length, fecha: inf.fecha, ...inf.diagnostico });
+        registroCarga({ tipo: inf.id, tipoSummary: inf.id === "summary" ? (inf.porEstancia ? "estancia" : "huesped") : null, resultado: "ok", filas: inf.filas.length, avisos: inf.avisos.length, fecha: inf.fecha, ...inf.diagnostico });
         destinos.add(inf.pestana);
         if (inf.id !== 'summary') avisos.push(...inf.avisos.slice(0, 5).map((x) => `${a.nombre}: ${x}`));
       } catch (e) {

@@ -42,7 +42,7 @@
     },
     leer(matriz, archivo) {
       const lote = parser.parseMatriz(matriz, archivo);
-      return { filas: lote.reservas, avisos: lote.avisos, fecha: null };
+      return { filas: lote.reservas, avisos: lote.avisos, fecha: null, porEstancia: lote.porEstancia };
     },
   };
 

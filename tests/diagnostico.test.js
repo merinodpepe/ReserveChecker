@@ -11,3 +11,13 @@ test('diagnóstico: referencias consistentes y sin datos privados ni texto libre
   assert.equal(d.informes.summary[0].referencia,d.informes.siteminder[0].referencia);
   assert.equal(d.alertas[0].estado,'no-solucionable');
 });
+
+test('diagnóstico: distingue los dos summary sin publicar nombres de archivos', () => {
+  const d = D.generar({ fuentes: {}, conteos: {}, cargas: [
+    { tipo: 'summary', tipoSummary: 'huesped', resultado: 'ok' },
+    { tipo: 'summary', tipoSummary: 'estancia', resultado: 'ok' },
+  ], summaryLotes: [{ archivo: 'PRIVADO.xlsx', porEstancia: false, n: 11 }, { porEstancia: true, n: 0 }] });
+  assert.deepEqual(d.cargas.map(c => c.tipoSummary), ['huesped', 'estancia']);
+  assert.deepEqual(d.summaryLotes, [{ tipo: 'huesped', filas: 11 }, { tipo: 'estancia', filas: 0 }]);
+  assert.ok(!JSON.stringify(d).includes('PRIVADO.xlsx'));
+});

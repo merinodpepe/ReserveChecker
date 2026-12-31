@@ -85,10 +85,10 @@
 
   // ---------------------------------------------------------------- carga (desde main.js)
   /** Añade un lote ya leído (summary de reservas). Si un localizador se repite, gana el último. */
-  function anadirLote(archivo, reservas, avisos) {
+  function anadirLote(archivo, reservas, avisos, porEstancia = !!reservas[0]?.porEstancia) {
     limpiarMensajes();
     const antes = estado.reservas.length;
-    estado.lotes.push({ archivo, reservas, avisos: avisos || [] });
+    estado.lotes.push({ archivo, reservas, avisos: avisos || [], porEstancia });
     recalcular();
     render();
     mostrarMensajes((avisos || []).slice(0, 20).map((a) => `${archivo}: ${a}`), 'aviso');
@@ -126,7 +126,7 @@
     render();
     if (!estado.lotes.length) limpiarMensajes();
   }
-  const esDeEstancia = (l) => !!(l.reservas[0] && l.reservas[0].porEstancia);
+  const esDeEstancia = (l) => l.porEstancia;
 
   function borrarTodo() {
     estado.lotes = [];

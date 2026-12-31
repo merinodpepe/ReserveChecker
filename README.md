@@ -111,7 +111,7 @@ Prueba sin datos reales con **Cargar datos de ejemplo** (4 reservas ficticias).
 
 ## Configuración original de columnas
 
-En cada ficha de la Guía de listados (salvo Mossos, que no requiere configurar columnas), puedes subir una captura de la ventana de configuración, incluso si contiene parte de la pantalla de fondo. El OCR local busca Visible y Oculto y lee solo las filas visibles, en orden. Revisa y corrige el resultado antes de guardarlo como original. Una segunda captura permite compararlo sin sustituir el original automáticamente. Se guardan únicamente los nombres de columnas confirmados, por listado, en la sesión y en el archivo de progreso; no se guarda ni se envía la imagen. Si el panel no se reconoce, escribe las columnas manualmente.
+En cada ficha de la Guía de listados (salvo Mossos, que no requiere configurar columnas), puedes subir una o varias capturas de la ventana de configuración, incluso si contienen parte de la pantalla de fondo. Al hacer scroll deja al menos dos nombres distintos en común con la captura anterior: se unen automáticamente las filas solapadas. Si no se puede confirmar el solapamiento, conserva las filas para que las revises antes de guardar. El OCR local busca Visible y Oculto y lee solo las filas visibles, en orden. Revisa y corrige el resultado antes de guardarlo como original. Una segunda captura permite compararlo sin sustituir el original automáticamente. Se guardan únicamente los nombres de columnas confirmados, por listado, en la sesión y en el archivo de progreso; no se guarda ni se envía la imagen. Si el panel no se reconoce, escribe las columnas manualmente.
 
 ## Cómo exportar del PMS
 

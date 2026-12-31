@@ -68,6 +68,32 @@
     return out;
   }
 
+  /** Une capturas de un listado sin eliminar columnas repetidas legítimas.
+   * Solo se quita un solapamiento de al menos dos nombres distintos y consecutivos.
+   * Cuando no hay evidencia suficiente, conserva ambas listas y pide revisión.
+   */
+  function unirCapturas(anterior, nueva) {
+    if (!anterior.length || !nueva.length) return { columnas: anterior.concat(nueva), solapadas: 0, invertida: false, revisar: false };
+    const clave = texto => String(texto).trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ');
+    const a = anterior.map(clave), b = nueva.map(clave);
+    const coincide = (x, y) => x.length === y.length && x.every((v, i) => v !== '?' && v === y[i]);
+    const fiable = x => x.length >= 2 && new Set(x).size >= 2 && !x.includes('?');
+    const dentro = (larga, corta) => fiable(corta) && larga.some((_, i) => coincide(larga.slice(i, i + corta.length), corta));
+    if (dentro(a, b)) return { columnas: anterior.slice(), solapadas: nueva.length, invertida: false, revisar: false };
+    if (dentro(b, a)) return { columnas: nueva.slice(), solapadas: anterior.length, invertida: !coincide(b.slice(0, a.length), a), revisar: false };
+    function borde(x, y) {
+      for (let n = Math.min(x.length, y.length); n >= 2; n--) {
+        const cola = x.slice(-n);
+        if (fiable(cola) && coincide(cola, y.slice(0, n))) return n;
+      }
+      return 0;
+    }
+    const adelante = borde(a, b), atras = borde(b, a);
+    if (adelante > atras) return { columnas: anterior.concat(nueva.slice(adelante)), solapadas: adelante, invertida: false, revisar: false };
+    if (atras > adelante) return { columnas: nueva.concat(anterior.slice(atras)), solapadas: atras, invertida: true, revisar: false };
+    return { columnas: anterior.concat(nueva), solapadas: 0, invertida: false, revisar: true };
+  }
+
   function comparar(original, actual) {
     const claves = a => {
       const veces = new Map();
@@ -82,5 +108,5 @@
       ordenDistinto: comunesA.some((k, i) => comunesB[i] !== k),
     };
   }
-  return { IDS, localizar, extraer, lista, validar, comparar };
+  return { IDS, localizar, extraer, lista, validar, comparar, unirCapturas };
 });

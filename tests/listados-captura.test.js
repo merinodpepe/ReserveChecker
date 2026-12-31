@@ -56,3 +56,34 @@ test('capturas: las configuraciones independientes también sobreviven al archiv
   assert.deepEqual(P.leer(P.escribir(mezcla,{},new Date())).marcas.columnasOriginales,mezcla.columnasOriginales);
   assert.deepEqual(P.fusionar(vacia(),vacia()).columnasOriginales,{});
 });
+
+test('capturas múltiples: une el solapamiento y conserva nombres repetidos en posiciones diferentes', () => {
+  const a = ['Localizador PMS','Llegada','Alojamiento','Pensión'];
+  const b = ['Alojamiento','Pensión','Alojamiento','Ocupación','Total'];
+  const r = C.unirCapturas(a,b);
+  assert.deepEqual(r.columnas,['Localizador PMS','Llegada','Alojamiento','Pensión','Alojamiento','Ocupación','Total']);
+  assert.equal(r.solapadas,2);
+  assert.equal(r.revisar,false);
+  assert.deepEqual(C.unirCapturas(b,a).columnas,r.columnas);
+  assert.equal(C.unirCapturas(b,a).invertida,true);
+});
+test('capturas múltiples: una captura repetida no añade filas y es posible añadir otra después', () => {
+  const a = ['Localizador PMS','Alojamiento','Alojamiento','Pensión'];
+  assert.deepEqual(C.unirCapturas(a,a).columnas,a);
+  assert.deepEqual(C.unirCapturas(a,['Alojamiento','Pensión']).columnas,a);
+  const b = C.unirCapturas(a,['Alojamiento','Pensión','Total']).columnas;
+  assert.deepEqual(C.unirCapturas(b,['Pensión','Total','Estado']).columnas,[...a,'Total','Estado']);
+});
+test('capturas múltiples: sin solapamiento inequívoco conserva todas las filas y avisa', () => {
+  for (const [a,b] of [
+    [['Llegada','Alojamiento'],['Alojamiento','Total']],
+    [['Llegada','?'],['?','Total']],
+    [['Llegada','Salida'],['Estado','Total']],
+    [['Alojamiento','Alojamiento'],['Alojamiento','Alojamiento','Total']],
+  ]) {
+    const r = C.unirCapturas(a,b);
+    assert.deepEqual(r.columnas,[...a,...b]);
+    assert.equal(r.revisar,true);
+  }
+  assert.equal(C.unirCapturas([],['Total']).revisar,false);
+});

@@ -46,55 +46,72 @@
     return c;
   }
 
-  async function leerCaptura(id, archivo) {
-    const f = fichas.get(id);
-    if (!archivo || ocupado) return;
-    if (!archivo.type.startsWith('image/') || archivo.size > 25 * 1024 * 1024) {
-      f.estado.textContent = 'Elige una imagen PNG, JPG o WebP de hasta 25 MB.';
-      return;
-    }
-    let worker, imagen;
-    ocupado = true;
-    for (const ficha of fichas.values()) { ficha.input.disabled = true; ficha.guardar.disabled = true; }
-    f.estado.textContent = 'Preparando el reconocimiento local…';
-    f.editor.value = '';
-    compararFicha(id);
+  async function leerUna(worker, archivo) {
+    if (!archivo.type.startsWith('image/') || archivo.size > 25 * 1024 * 1024) return { error: 'Elige una imagen PNG, JPG o WebP de hasta 25 MB.' };
+    let imagen;
     try {
-      if (!window.Tesseract) throw new Error('OCR no disponible');
       imagen = await createImageBitmap(archivo);
       const escala = Math.min(1, 3200 / Math.max(imagen.width, imagen.height));
       const canvas = dibujar(imagen, 0, 0, imagen.width, imagen.height, escala);
-      worker = await window.Tesseract.createWorker('spa', 1, {
-        workerPath: base + 'worker.min.js', corePath: base + 'tesseract-core-lstm.wasm.js',
-        langPath: base, workerBlobURL: false, cacheMethod: 'none',
-        logger: m => { if (m.status === 'recognizing text') f.estado.textContent = 'Leyendo captura… ' + Math.round(m.progress * 100) + '%'; },
-      });
       // Primera lectura: solo para localizar las dos cabeceras y los límites.
       await worker.setParameters({ tessedit_pageseg_mode: '11' });
       const primera = await worker.recognize(canvas, {}, { blocks: true, text: false });
       const zona = C.localizar(primera.data, canvas.width, canvas.height);
-      if (!zona) {
-        f.estado.textContent = 'No he podido delimitar el panel «Visible». Prueba una captura que incluya las cabeceras Visible y Oculto y los botones inferiores, o escribe las columnas manualmente.';
-        return;
-      }
+      if (!zona) return { error: 'No he podido delimitar el panel Visible; incluye las cabeceras y los botones inferiores.' };
       // Segunda lectura: únicamente el panel Visible, sin los tiradores ni el fondo.
-      f.estado.textContent = 'Leyendo únicamente las columnas visibles…';
       const recorte = dibujar(canvas, zona.x, zona.y, zona.ancho, zona.alto, Math.min(2, 3000 / Math.max(zona.ancho, zona.alto)));
       await worker.setParameters({ tessedit_pageseg_mode: '6' });
       const segunda = await worker.recognize(recorte, {}, { blocks: true, text: false });
       const columnas = C.extraer(segunda.data);
-      f.editor.value = columnas.join('\n');
-      f.estado.textContent = columnas.length
-        ? 'He leído ' + columnas.length + ' columnas. Revisa el texto y su orden antes de guardarlo. ' +
-          'Solo se incluyen las filas que se ven en la captura; comprueba que no haya más al hacer scroll.'
-        : 'No se han podido leer las columnas. Puedes escribirlas manualmente.';
+      return columnas.length ? { columnas } : { error: 'No se han podido leer las columnas.' };
     } catch (e) {
-      f.estado.textContent = 'No se ha podido leer la captura en este navegador. Prueba otra imagen o escribe las columnas manualmente.';
+      return { error: 'No se ha podido leer la imagen en este navegador.' };
+    } finally { if (imagen) imagen.close(); }
+  }
+
+  async function leerCapturas(id, archivos) {
+    const f = fichas.get(id);
+    if (!archivos.length || ocupado) return;
+    let worker, numero = 0, leidas = 0, solapadas = 0, invertida = false, revisar = false;
+    const errores = [];
+    let columnas = C.lista(f.editor.value);
+    ocupado = true;
+    for (const ficha of fichas.values()) { ficha.input.disabled = true; ficha.guardar.disabled = true; ficha.nueva.disabled = true; }
+    f.editor.disabled = true;
+    f.estado.textContent = 'Preparando el reconocimiento local…';
+    try {
+      if (!window.Tesseract) throw new Error('OCR no disponible');
+      worker = await window.Tesseract.createWorker('spa', 1, {
+        workerPath: base + 'worker.min.js', corePath: base + 'tesseract-core-lstm.wasm.js',
+        langPath: base, workerBlobURL: false, cacheMethod: 'none',
+        logger: m => { if (m.status === 'recognizing text') f.estado.textContent = 'Leyendo captura ' + numero + ' de ' + archivos.length + '… ' + Math.round(m.progress * 100) + '%'; },
+      });
+      for (const archivo of archivos) {
+        numero++;
+        f.estado.textContent = 'Leyendo captura ' + numero + ' de ' + archivos.length + '…';
+        const lectura = await leerUna(worker, archivo);
+        if (!lectura.columnas) { errores.push('Captura ' + numero + ': ' + lectura.error); continue; }
+        leidas++;
+        const union = C.unirCapturas(columnas, lectura.columnas);
+        columnas = union.columnas;
+        solapadas += union.solapadas;
+        invertida ||= union.invertida;
+        revisar ||= union.revisar;
+        f.editor.value = columnas.join('\n');
+      }
+      const resumen = ['Capturas leídas: ' + leidas + '/' + archivos.length + '. Lista provisional: ' + columnas.length + ' columnas.'];
+      if (solapadas) resumen.push('Filas solapadas unidas: ' + solapadas + '.');
+      if (invertida) resumen.push('He ajustado el orden de las capturas según las filas coincidentes.');
+      if (revisar) resumen.push('No he podido confirmar algún solapamiento: he conservado todas esas filas en el orden de selección.');
+      resumen.push(...errores, 'Revisa el orden y comprueba que no falten filas entre capturas antes de guardar.');
+      f.estado.textContent = resumen.join(' ');
+    } catch (e) {
+      f.estado.textContent = 'No se ha podido iniciar el reconocimiento. Se conserva la lista que ya tenías. Puedes probar de nuevo o escribir las columnas manualmente.';
     } finally {
       if (worker) await worker.terminate().catch(() => {});
-      if (imagen) imagen.close();
       ocupado = false;
-      for (const [clave, ficha] of fichas) { ficha.input.disabled = false; compararFicha(clave); }
+      f.editor.disabled = false;
+      for (const [clave, ficha] of fichas) { ficha.input.disabled = false; ficha.nueva.disabled = false; compararFicha(clave); }
     }
   }
 
@@ -105,22 +122,29 @@
       const panel = document.createElement('section');
       panel.className = 'captura-columnas';
       panel.innerHTML = `<h3>Configuración original de columnas</h3>
-        <p>Antes de cambiar las columnas, sube una captura de «Configuración de columna». Se busca el panel Visible, aunque aparezca el resto de la pantalla. La imagen se lee en este navegador y no se guarda.</p>
-        <label class="captura-selector">Subir captura de este listado <input type="file" accept="image/png,image/jpeg,image/webp,image/bmp"></label>
+        <p>Antes de cambiar las columnas, sube una o varias capturas de «Configuración de columna». Si haces scroll, deja al menos dos columnas de la anterior en la siguiente. Se busca el panel Visible y se unen las filas coincidentes. Las imágenes se leen en este navegador y no se guardan.</p>
+        <label class="captura-selector">Añadir capturas de este listado <input type="file" multiple accept="image/png,image/jpeg,image/webp,image/bmp"></label>
         <p class="sub captura-estado" role="status" aria-live="polite"></p>
         <div class="captura-original"></div>
-        <label class="captura-edicion">Columnas de la nueva captura (una por línea, en orden)<textarea rows="5" placeholder="Localizador PMS&#10;Llegada&#10;Salida"></textarea></label>
+        <label class="captura-edicion">Columnas de las capturas (una por línea, en orden)<textarea rows="5" placeholder="Localizador PMS&#10;Llegada&#10;Salida"></textarea></label>
         <p class="captura-comparacion" aria-live="polite"></p>
         <div class="captura-acciones">
           <button type="button" class="btn btn-secundario btn-pequeno captura-guardar" disabled>Guardar como original</button>
+          <button type="button" class="btn btn-secundario btn-pequeno captura-nueva">Empezar nueva lectura</button>
           <button type="button" class="btn btn-secundario btn-pequeno captura-borrar" hidden>Borrar original</button>
         </div>
         <p class="sub">El original no cambia al subir otra captura. Se conserva en esta sesión y en el archivo de progreso.</p>`;
       ficha.appendChild(panel);
       const q = s => panel.querySelector(s);
-      const f = { input: q('input'), editor: q('textarea'), estado: q('.captura-estado'), original: q('.captura-original'), comparacion: q('.captura-comparacion'), guardar: q('.captura-guardar'), borrar: q('.captura-borrar') };
+      const f = { input: q('input'), editor: q('textarea'), estado: q('.captura-estado'), original: q('.captura-original'), comparacion: q('.captura-comparacion'), guardar: q('.captura-guardar'), nueva: q('.captura-nueva'), borrar: q('.captura-borrar') };
       fichas.set(id, f);
-      f.input.addEventListener('change', () => { const archivo = f.input.files[0]; f.input.value = ''; leerCaptura(id, archivo); });
+      f.input.addEventListener('change', () => { const archivos = Array.from(f.input.files); f.input.value = ''; leerCapturas(id, archivos); });
+      f.nueva.addEventListener('click', () => {
+        if (ocupado) return;
+        f.editor.value = '';
+        f.estado.textContent = 'Nueva lectura iniciada. El original guardado no cambia.';
+        compararFicha(id);
+      });
       f.editor.addEventListener('input', () => compararFicha(id));
       f.guardar.addEventListener('click', () => {
         const columnas = C.lista(f.editor.value);

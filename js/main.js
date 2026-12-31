@@ -192,7 +192,7 @@
     turno.facturas = Array.from(T.marcas.facturas);
     turno.observaciones = T.marcas.observaciones;
     turno.orden = Object.assign({}, T.marcas.orden);
-    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaVersion: 2, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados) };
+    return { turno, reservas: RC.reservasTab.marcas(), grapadas: RC.tabs.parejas.marcas(), dia: T.diaManual ? T.dia : null, diaVersion: 2, diaInHouse: T.diaInHouse, avisos: Array.from(avisosCerrados), columnasOriginales: RC.tabs.listados.foto() };
   }
   /** ¿Hay algo marcado a mano? (las fechas y los avisos cerrados no cuentan). */
   const hayMarcas = (foto) => Object.values(foto.turno).concat(Object.values(foto.reservas), [foto.grapadas]).some((v) => v && v.length);
@@ -201,9 +201,10 @@
     const foto = fotoMarcas();
     const hay = hayMarcas(foto);
     $('#btn-borrar-marcas').hidden = !hay;
-    $('#btn-guardar-progreso').hidden = !hay;
+    const hayColumnas = Object.keys(foto.columnasOriginales).length > 0;
+    $('#btn-guardar-progreso').hidden = !hay && !hayColumnas;
     try {
-      if (hay || Object.keys(foto.turno.orden).length || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(Object.assign({ huellas: huellasPendientes }, foto)));
+      if (hay || hayColumnas || Object.keys(foto.turno.orden).length || foto.dia || foto.diaInHouse || foto.avisos.length) sessionStorage.setItem(CLAVE_MARCAS, JSON.stringify(Object.assign({ huellas: huellasPendientes }, foto)));
       else sessionStorage.removeItem(CLAVE_MARCAS);
     } catch (e) { /* sin almacenamiento */ }
   }
@@ -219,6 +220,7 @@
     if (foto.dia) { T.diaManual = true; T.dia = foto.diaVersion === 2 ? foto.dia : ui.sumarDias(foto.dia, -1); }
     T.diaInHouse = foto.diaInHouse || null;
     for (const a of foto.avisos) avisosCerrados.add(a);
+    RC.tabs.listados.restaurar(foto.columnasOriginales);
   }
 
   function recuperarMarcas() {

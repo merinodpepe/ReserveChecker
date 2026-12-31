@@ -109,6 +109,10 @@ Atajo: `/` enfoca el buscador. Hay vista **Tabla** (densa) y **Tarjetas** (en m�
 
 Prueba sin datos reales con **Cargar datos de ejemplo** (4 reservas ficticias).
 
+## Configuración original de columnas
+
+En cada ficha de la Guía de listados (salvo Mossos, que no requiere configurar columnas), puedes subir una captura de la ventana de configuración, incluso si contiene parte de la pantalla de fondo. El OCR local busca Visible y Oculto y lee solo las filas visibles, en orden. Revisa y corrige el resultado antes de guardarlo como original. Una segunda captura permite compararlo sin sustituir el original automáticamente. Se guardan únicamente los nombres de columnas confirmados, por listado, en la sesión y en el archivo de progreso; no se guarda ni se envía la imagen. Si el panel no se reconoce, escribe las columnas manualmente.
+
 ## Cómo exportar del PMS
 
 *Reservas → Lista*, filtra por **fecha de creación** (fecha de entrada al turno → fecha posterior al cierre, aunque todavía no sea medianoche) y exporta la tabla. Hacen falta todas las columnas del export "summary", con la cabecera en la fila 1:

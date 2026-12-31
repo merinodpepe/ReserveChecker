@@ -635,3 +635,13 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 #tab-turno input[type=number] { width: 7rem; }
 #tab-turno .ficha p { margin: .55rem 0; }
 #tab-turno [role=status] { border-left: 4px solid var(--azul); }
+
+/* Original de columnas por listado */
+.captura-columnas { border-top: 1px solid var(--borde); margin-top: .9rem; padding-top: .65rem; }
+.captura-columnas h3 { font-size: 1rem; margin: 0 0 .35rem; }
+.captura-columnas p { margin: .35rem 0; }
+.captura-selector, .captura-edicion { display: block; font-weight: 600; margin: .5rem 0; }
+.captura-selector input { display: block; max-width: 100%; margin-top: .25rem; font: inherit; }
+.captura-edicion textarea { display: block; width: 100%; box-sizing: border-box; margin-top: .25rem; padding: .5rem; resize: vertical; font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borde); border-radius: 6px; }
+.captura-acciones { display: flex; gap: .5rem; flex-wrap: wrap; }
+.captura-comparacion { color: var(--texto-2); }

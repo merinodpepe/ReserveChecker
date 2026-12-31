@@ -54,6 +54,7 @@
       diaVersion: pantalla.dia ? pantalla.diaVersion : archivo.diaVersion,
       diaInHouse: pantalla.diaInHouse || archivo.diaInHouse || null,
       avisos: unir(pantalla.avisos, archivo.avisos),
+      columnasOriginales: Object.assign({}, archivo.columnasOriginales, pantalla.columnasOriginales),
     };
   }
 

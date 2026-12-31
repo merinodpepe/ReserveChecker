@@ -111,7 +111,7 @@ Prueba sin datos reales con **Cargar datos de ejemplo** (4 reservas ficticias).
 
 ## Cómo exportar del PMS
 
-*Reservas → Lista*, filtra por **fecha de creación** (ayer → hoy, el turno cruza la medianoche) y exporta la tabla. Hacen falta todas las columnas del export "summary", con la cabecera en la fila 1:
+*Reservas → Lista*, filtra por **fecha de creación** (fecha de entrada al turno → fecha posterior al cierre, aunque todavía no sea medianoche) y exporta la tabla. Hacen falta todas las columnas del export "summary", con la cabecera en la fila 1:
 
 `Localizador PMS · Llegada · Salida · Estancia · Noches · Titular · Booker · Alojamiento · Pensión · Alojamiento · Ocupación · Total · Total pagado · Balance · Fecha de creación · Período de tarifa · Tipo · Estado`
 

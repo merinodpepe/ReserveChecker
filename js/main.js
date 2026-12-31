@@ -549,7 +549,7 @@
     const trabajo = deducirDia();
     const siguiente = ui.sumarDias(trabajo, 1);
     const fechas = {
-      trabajo, siguiente, summaryDesde: ui.sumarDias(trabajo, -1), summaryHasta: f.isoHoy(),
+      trabajo, siguiente, summaryDesde: trabajo, summaryHasta: siguiente,
       llegadasHasta: sumarMeses(siguiente, 2), serviciosHasta: sumarMeses(siguiente, 1),
     };
     for (const el of document.querySelectorAll('[data-fecha-guia]')) {

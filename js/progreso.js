@@ -34,6 +34,7 @@
     const tocadas = new Set([].concat(t.ordenados, t.noEncontrados));
     for (const k of ['ordenados', 'noEncontrados']) turno[k] = unir(t[k], (a[k] || []).filter((x) => !tocadas.has(x)));
     turno.orden = Object.assign({}, a.orden, t.orden);
+    turno.diario = Array.from(new Map([...(a.diario || []), ...(t.diario || [])]));
     turno.facturas = Array.from(new Map([].concat(a.facturas || [], t.facturas)));
     const obs = [t.observaciones, a.observaciones].map((x) => String(x || ''));
     turno.observaciones = !obs[0] || obs[1].includes(obs[0]) ? obs[1] || obs[0]
@@ -61,7 +62,7 @@
     const t = foto.turno;
     const r = foto.reservas;
     return unir([].concat(t.cerradas || [], t.welcome, t.ticks, t.ordenados, t.noEncontrados, t.depositos,
-      t.facturas.map((x) => x[0]), [].concat(t.alertas || [], t.noSolucionables || []).map((id) => id.split('|').pop())),
+      (t.diario || []).map(([, p]) => p?.loc).filter(Boolean), t.facturas.map((x) => x[0]), [].concat(t.alertas || [], t.noSolucionables || []).map((id) => id.split('|').pop())),
     [].concat(r.revisadas, r.halladas.map((x) => x[0]), r.separadas, r.hechos, r.ordenadas || [], foto.grapadas));
   }
 

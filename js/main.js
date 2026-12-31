@@ -10,7 +10,7 @@
   const $ = ui.$;
   const esc = ui.esc;
 
-  const PESTANAS = ['checklist', 'alertas', 'listados', 'reservas', 'parejas', 'cruce', 'salidas', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
+  const PESTANAS = ['checklist', 'alertas', 'listados', 'reservas', 'parejas', 'cruce', 'salidas', 'turno', 'roomrack', 'llegadas', 'imprimir', 'mossos', 'nota'];
   const NOMBRES_INFORME = {
     summary: 'Summary de reservas', llegadas: 'Llegadas', salidas: 'Salidas', inhouse: 'Huéspedes Alojados', siteminder: 'SiteMinder',
   };
@@ -27,7 +27,7 @@
   };
   function marcasVacias() {
     return {
-      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), noSolucionables: new Set(), cerradas: new Set(), facturas: new Map(), observaciones: '', orden: {},
+      checklist: new Set(), welcome: new Set(), ticks: new Set(), ordenados: new Set(), noEncontrados: new Set(), depositos: new Set(), alertas: new Set(), noSolucionables: new Set(), cerradas: new Set(), diario: new Map(), facturas: new Map(), observaciones: '', orden: {},
     };
   }
   T.marcas = marcasVacias();
@@ -110,6 +110,9 @@
     T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
     T.calc.roomrack = reglas.roomrack.analizar(inhouse, { ...fuentesTarifa, dia: T.diaRoomRack() });
     T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
+    const hoy = RC.informes.llegadas.completar(T.informes.llegadas.get(T.dia)?.filas || [], summary);
+    T.calc.hoy = reglas.llegadas.arrivals(hoy.map(r => r.canal.id !== 'booking' ? r :
+      { ...r, tarifaBooking: reglas.roomrack.tarifaBooking(r, hoy, fuentesTarifa) }), { summary });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     const delTurno = T.llegadasDelTurno();
     T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.diaOperativo() }) : [];
@@ -185,6 +188,7 @@
   function fotoMarcas() {
     const turno = {};
     for (const k of CONJUNTOS) turno[k] = Array.from(T.marcas[k]);
+    turno.diario = Array.from(T.marcas.diario);
     turno.facturas = Array.from(T.marcas.facturas);
     turno.observaciones = T.marcas.observaciones;
     turno.orden = Object.assign({}, T.marcas.orden);
@@ -206,6 +210,7 @@
 
   function aplicarFoto(foto) {
     for (const k of CONJUNTOS) T.marcas[k] = new Set(foto.turno[k] || []);
+    T.marcas.diario = new Map(foto.turno.diario || []);
     T.marcas.facturas = new Map(foto.turno.facturas);
     T.marcas.observaciones = foto.turno.observaciones || '';
     T.marcas.orden = Object.assign({}, foto.turno.orden);
@@ -328,6 +333,7 @@
     badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
     const rrR = (c.roomrack || []).filter((a) => a.avisos.some((x) => x.nivel === 'rojo' && !T.alertaGestionada(x.id === 'pendiente' ? 'pendiente' : 'otra|' + (x.id || 'roomrack'), a.r.loc))).length;
     const rrPend = (c.roomrack || []).filter((a) => !T.marcas.welcome.has(a.r.loc)).length;
+    badge('turno', RC.tabs.turno.pendientes(T), 'ambar');
     badge('roomrack', rrR || rrPend, rrR ? 'rojo' : 'gris');
     let lleR = 0;
     for (const d of (c.comparacion && c.comparacion.fechas) || []) {
@@ -456,7 +462,7 @@
     }
     if (opciones && opciones.modo && RC.tabs.llegadas) RC.tabs.llegadas.modo(opciones.modo);
     if (id === 'mossos') RC.tabs.mossos.mostrar();
-    if (id === 'nota' || id === 'imprimir' || id === 'parejas' || (opciones && opciones.modo)) renderTab(id);
+    if (id === 'turno' || id === 'nota' || id === 'imprimir' || id === 'parejas' || (opciones && opciones.modo)) renderTab(id);
     if (history.replaceState) history.replaceState(null, '', `#${id}`);
     if (opciones && opciones.ancla) {
       const el = document.getElementById(opciones.ancla);
@@ -535,7 +541,7 @@
   /** Fechas para exportar las Llegadas: desde el Día del turno hasta dos meses después. */
   T.rangoLlegadas = () => {
     const desde = T.diaOperativo();
-    return { desde: f.fechaCorta(desde), hasta: f.fechaCorta(sumarMeses(desde, 2)) };
+    return { desde: f.fechaCorta(T.dia), hasta: f.fechaCorta(sumarMeses(desde, 2)) };
   };
 
   /** Fechas de descarga recomendadas, independientes de los informes cargados. */
@@ -820,7 +826,7 @@
     for (const id of PESTANAS) if (RC.tabs[id] && RC.tabs[id].enlazar) RC.tabs[id].enlazar(T);
     setInterval(comprobarAvisos, 20000);
     // En «window» llegan después de que cada pestaña haya apuntado su marca.
-    for (const ev of ['click', 'change', 'input', 'pagehide']) window.addEventListener(ev, guardarMarcas);
+    for (const ev of ['click', 'change', 'input', 'pagehide', 'submit']) window.addEventListener(ev, guardarMarcas);
   }
 
   // ---------------------------------------------------------------- arranque

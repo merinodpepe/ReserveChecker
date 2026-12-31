@@ -624,3 +624,14 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 .otros-nombres .loc-nombre { margin: 0; font-size: .82rem; max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .orden-hoja > .otros-nombres { padding: 0 .5rem; }
 @media print { .otros-nombres { display: none; } }
+
+/* Recepción y cierre */
+#tab-turno form, #tab-llegadas .tab-cab .vista { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+#tab-turno form { margin-top: .75rem; }
+#tab-turno select, #tab-turno input[type=number] {
+  font: inherit; max-width: 100%; color: inherit; background: var(--superficie);
+  padding: .4rem; border: 1px solid var(--borde); border-radius: .4rem;
+}
+#tab-turno input[type=number] { width: 7rem; }
+#tab-turno .ficha p { margin: .55rem 0; }
+#tab-turno [role=status] { border-left: 4px solid var(--azul); }

@@ -94,7 +94,7 @@
       h += grupo('ambar', 'En Ulysses y no en SiteMinder: reservas manuales, teléfono o sin canal',
         d.faltanEnSiteMinder.map((x) => item('ambar', ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
       h += grupo('rojo', 'Canceladas en SiteMinder que siguen activas en Ulysses',
-        d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, 'Cancelar en Ulysses.')), true);
+        d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, 'Verifica la referencia y el estado en Ulysses antes de cancelar.')), true);
       h += grupo('gris', 'Canceladas en SiteMinder (ya no están en Ulysses)',
         d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', canceladaSM(x.sm, porRef.get(x.sm.ref)), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
       h += grupo('ambar', 'Modificadas en SiteMinder',
@@ -525,9 +525,66 @@
     return foco;
   }
 
+  // Una ausencia en Arrivals nunca prueba que se haya cancelado una reserva.
+  function cancelaciones(T) {
+    const { reglas, rules, comun, config } = window.RC;
+    const { sm, rooms, summary, arrivals } = T.fuentesFicha();
+    const dia = T.diaOperativo();
+    const reservas = summary.filter(r => r.llegada === dia);
+    const canales = reglas.cruce.entradasSM(sm, rooms).filter(e => e.llegada === dia);
+    const fichas = [];
+    const vistos = new Set();
+    const comparadas = T.calc.comparacion?.fechas.find(d => d.fecha === dia)?.canceladas || [];
+    function agregar(e, filas) {
+      const refs = new Set([e?.ref, ...filas.flatMap(r => [r.refOta, r.refCm])].filter(Boolean));
+      const bases = new Set(filas.map(r => comun.partirLoc(r.loc).locBase));
+      const entradas = arrivals.filter(({ r }) => refs.has(r.otaRef) || bases.has(r.locBase));
+      const fecha = e?.canceladaEn?.slice(0, 10);
+      const hoy = fecha === T.dia;
+      const anuladas = filas.filter(r => rules.esCancelada(r));
+      const parcial = e && e.estado !== 'cancelled' && e.canceladaEn;
+      const posible = e?.ref && comparadas.find(x => x.sm.ref === e.ref && x.activaEnUlysses);
+      const conflicto = entradas.length || filas.length > anuladas.length || (e && e.estado !== 'cancelled');
+      const locs = new Set([...filas.map(r => r.loc), ...entradas.map(a => a.r.loc)]);
+      const enlaces = Array.from(locs, loc => `${copia(loc)} ${copia(config.enlaceUlysses(loc), 'Copiar enlace Ulysses')}`).join(' ');
+      const datos = anuladas.map(r => `<p>Ulysses · ${esc(r.titular)} · ${esc(r.canal.nombre)} · ${esc(r.tipoHab)} · ${f.fechaCorta(r.llegada)} → ${f.fechaCorta(r.salida)} · ${f.moneda(r.total)}</p>`).join('');
+      fichas.push({ hoy, fecha, html: `<article class="ficha">
+        <b>${parcial ? 'Habitación cancelada o estados distintos' : 'Cancelada'}${hoy ? ' hoy' : fecha ? '' : ' · fecha de cancelación desconocida'}</b>
+        ${conflicto ? '<p class="orden-cancelada">Revisar antes de apartar la hoja. Hay una entrada o estados distintos para esta referencia.</p>' : ''}
+        ${!conflicto && posible ? '<p class="orden-cancelada">Posible coincidencia activa en Ulysses. Comprueba en la vista A antes de apartar la hoja.</p>' : ''}
+        ${e ? canceladaSM(e, e) : ''}${datos}
+        ${Array.from(refs).filter(ref => ref !== e?.ref).map(ref => copia(ref)).join(' ')} ${enlaces}
+        <p>Forma de pago · ${entradas.length ? entradas.map(a => esc(a.r.habitacion || '?') + ' · ' + esc(a.pago.texto)).join(' / ') : '?'} · Tipo de tarjeta sin confirmar</p>
+        </article>` });
+    }
+    function copia(valor, titulo) {
+      return valor ? `<button type="button" class="loc loc-copia" data-act="copiar" data-texto="${esc(valor)}">${esc(titulo || valor)} ⧉</button>` : '';
+    }
+    for (const e of canales) {
+      const filas = reservas.filter(r => e.ref && (r.refOta === e.ref || r.refCm === e.ref));
+      if (e.estado !== 'cancelled' && !e.canceladaEn && !filas.some(r => rules.esCancelada(r))) continue;
+      filas.forEach(r => vistos.add(r));
+      agregar(e, filas);
+    }
+    for (const r of reservas) {
+      if (vistos.has(r) || !rules.esCancelada(r)) continue;
+      const filas = reservas.filter(x => comun.partirLoc(x.loc).locBase === comun.partirLoc(r.loc).locBase);
+      filas.forEach(x => vistos.add(x));
+      agregar(null, filas);
+    }
+    const hoy = fichas.filter(x => x.hoy);
+    const resto = fichas.filter(x => !x.hoy).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+    return `<h3>Entrada prevista el ${f.fechaCorta(dia)} · ${fichas.length} para revisar</h3>
+      <p>Se revisan todas las reservas de mañana de los informes cargados, incluidas las de fuera del carpetero. Busca la referencia en el correo antes de apartarlas. Que falte una hoja en Arrivals no demuestra la cancelación.</p>
+      <p>SiteMinder · Descarga reservas con todos los estados y habitaciones por fecha de entrada para ver «Cancelled At». Ulysses · El Summary por fecha de creación puede omitir reservas antiguas.</p>
+      ${T.informes.llegadas.has(dia) ? '' : '<b>Falta Arrivals de mañana para comprobar si siguen en el listado.</b>'}
+      <h3>Canceladas el ${f.fechaCorta(T.dia)} · ${hoy.length}</h3>${hoy.map(x => x.html).join('')}
+      <h3>Otras fechas o sin fecha · ${resto.length}</h3>${resto.map(x => x.html).join('')}`;
+  }
+
   function render(T) {
     const cont = document.getElementById('tab-llegadas');
-    const conDatos = T.informes.siteminder.length || T.informes.llegadas.size;
+    const conDatos = T.informes.siteminder.length || T.informes.llegadas.size || T.informes.smrooms.length || T.reservas().length;
     if (!conDatos) {
       cont.innerHTML = ui.vacio('Llegadas de mañana', 'Sube el <b>Listado de Llegadas</b> de mañana y el <b>informe de reservas de SiteMinder</b> (mañana–mañana). Se comparan solos.');
       return;
@@ -538,10 +595,11 @@
           <button type="button" class="btn-seg" data-act="modo" data-modo="comparacion" aria-pressed="${vista.modo === 'comparacion'}">A · SiteMinder ↔ Ulysses</button>
           <button type="button" class="btn-seg" data-act="modo" data-modo="arrivals" aria-pressed="${vista.modo === 'arrivals'}">B · Arrivals</button>
           <button type="button" class="btn-seg" data-act="modo" data-modo="ordenar" aria-pressed="${vista.modo === 'ordenar'}">C · Ordenar</button>
+          <button type="button" class="btn-seg" data-act="modo" data-modo="cancelaciones" aria-pressed="${vista.modo === 'cancelaciones'}">D · Canceladas</button>
         </div>
         <div class="tab-botones">${vista.modo === 'arrivals' && T.informes.llegadas.size ? '<button type="button" class="btn btn-secundario btn-pequeno" data-act="imprimir" data-variante="arrivals">Imprimir arrivals</button>' : ''}</div>
       </div>
-      ${{ comparacion: renderComparacion, arrivals: renderArrivals, ordenar: renderOrdenar }[vista.modo](T)}`;
+      ${{ comparacion: renderComparacion, arrivals: renderArrivals, ordenar: renderOrdenar, cancelaciones }[vista.modo](T)}`;
   }
 
   function enlazar(T) {

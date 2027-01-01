@@ -85,6 +85,7 @@
         modificadaEn: hab.map((h) => h.modificadaEn).filter(Boolean).sort().pop() || '',
         canceladaEn: hab.map((h) => h.canceladaEn).filter(Boolean).sort().pop() || '',
       };
+      e.parcial = base ? !!base.parcial : hab.every((h) => h.parcial);
       if (hab.length) {
         e.tipos = hab.map((h) => tipoDeTexto(h.habitacion));
         e.adultos = hab.reduce((s, h) => s + h.adultos, 0);

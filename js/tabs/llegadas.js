@@ -81,7 +81,7 @@
     const porRef = new Map(window.RC.reglas.cruce.entradasSM(fuentes.sm, fuentes.rooms).map((e) => [e.ref, e]));
     return cmp.fechas.map((d) => {
       const fuente = d.fuente === 'llegadas' ? 'Listado de Llegadas' : d.fuente === 'summary' ? 'summary de reservas (solo trae las creadas en el turno)' : null;
-      let h = `<section class="bloque cmp-dia"><h3>Llegadas del ${esc(f.etiquetaDia(d.fecha))}${fuente ? ` <span class="sub">comparado con el ${fuente}</span>` : ''}</h3>`;
+      let h = `<section class="bloque cmp-dia"><h3>Llegadas del ${esc(f.etiquetaDia(d.fecha))}${fuente ? ` <span class="sub">comparado con el ${fuente}${d.parcial ? ' (solo las nuevas o modificadas de SiteMinder)' : ''}</span>` : ''}</h3>`;
       if (!d.fuente) {
         h += `<div class="cmp-grupo cmp-grupo-gris cmp-abierto"><p><b>Sin listado de Ulysses para el ${esc(f.fechaCorta(d.fecha).slice(0, 5))}</b>: sube las llegadas de ese día.</p>
           <ul class="cmp-lista">${d.sinUlysses.map((sm) => item('gris', ladoSM(sm))).join('')}</ul></div></section>`;

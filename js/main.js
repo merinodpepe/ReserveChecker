@@ -97,8 +97,18 @@
     return l ? Object.assign({}, l, { fecha: T.diaOperativo(), filas: l.filas.filter((r) => r.salida === T.diaOperativo()) }) : null;
   };
 
+  /** Llegadas del turno y, para los días que solo salen en «booked on» / «modified on», las de cualquier listado subido. */
+  function llegadasParaComparar(delDia, sm) {
+    const completos = new Set(sm.filter((r) => !r.parcial).map((r) => r.llegada));
+    const extra = new Set(sm.filter((r) => r.parcial && !completos.has(r.llegada)).map((r) => r.llegada));
+    const yaEstan = new Set(delDia.map((r) => r.llegada));
+    return delDia.concat(todasLlegadas().filter((r) => extra.has(r.llegada) && !yaEstan.has(r.llegada)));
+  }
+
   function recalcular() {
     T.dia = deducirDia();
+    comun.marcarParciales(T.informes.smrooms);
+    comun.marcarParciales(T.informes.siteminder, T.informes.smrooms);
     ponerNombresReales();
     const salidas = T.salidasDelTurno()?.filas || [];
     const inhouse = T.informes.inhouse ? T.informes.inhouse.filas : [];
@@ -109,15 +119,19 @@
     T.calc.salidas = reglas.salidas.analizar(salidas.map(conTarifa), { inhouse });
     T.calc.creditos = reglas.salidas.creditosACerrar(T.calc.salidas);
     T.calc.roomrack = reglas.roomrack.analizar(inhouse, { ...fuentesTarifa, dia: T.diaRoomRack() });
-    T.calc.comparacion = reglas.llegadas.comparar(siteminderCombinado(), { llegadas, summary, salidas });
+    const smCombinado = siteminderCombinado();
+    const paraComparar = llegadasParaComparar(llegadas, smCombinado);
+    // Salidas y Llegadas traen la referencia del canal: sirve para casar reservas que el summary deja como «Unknown».
+    const conRef = salidas.concat(todasLlegadas());
+    T.calc.comparacion = reglas.llegadas.comparar(smCombinado, { llegadas: paraComparar, summary, salidas });
     const hoy = RC.informes.llegadas.completar(T.informes.llegadas.get(T.dia)?.filas || [], summary);
     T.calc.hoy = reglas.llegadas.arrivals(hoy.map(r => r.canal.id !== 'booking' ? r :
       { ...r, tarifaBooking: reglas.roomrack.tarifaBooking(r, hoy, fuentesTarifa) }), { summary });
     T.calc.arrivals = reglas.llegadas.arrivals(llegadas, { summary });
     const delTurno = T.llegadasDelTurno();
     T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.diaOperativo() }) : [];
-    T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas, dia: T.diaOperativo() });
-    T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas });
+    T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas: conRef, dia: T.diaOperativo() });
+    T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas: conRef });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.diaOperativo());
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(todasLlegadas());
     if (RC.reservasTab && RC.reservasTab.setHasta) {
@@ -125,7 +139,7 @@
     }
     if (RC.reservasTab && RC.reservasTab.setOtras) RC.reservasTab.setOtras([].concat((T.informes.salidas && T.informes.salidas.filas) || [], (T.informes.inhouse && T.informes.inhouse.filas) || []));
     if (RC.reservasTab && RC.reservasTab.setCruce) RC.reservasTab.setCruce(T.calc.cruce);
-    calcularAlertas(llegadas, { salidas, inhouse, summary });
+    calcularAlertas(paraComparar, { salidas, inhouse, summary });
     recalcularNota();
   }
 
@@ -293,6 +307,18 @@
     ui.toast(`Recuperado lo guardado el ${f.fechaCorta(f.isoHoy(cuando)).slice(0, 5)} a las ${cuando.toTimeString().slice(0, 5)}`);
   }
 
+  /** Hojas de modificación o cancelación de hoy que pueden estar en la bandeja y no salen en el summary. */
+  function renderBandeja() {
+    const el = $('#aviso-bandeja');
+    const { items, desde } = T.calc.parejas || { items: [] };
+    const hoy = items.filter((it) => it.cuando && it.cuando.slice(0, 10) >= desde);
+    const dm = (iso) => (iso ? f.fechaCorta(iso).slice(0, 5) : '¿?');
+    el.hidden = !hoy.length;
+    el.innerHTML = hoy.length ? `<p><strong>También en la bandeja: ${ui.plural(hoy.length, 'hoja de modificación o cancelación', 'hojas de modificación o cancelación')} de hoy.</strong></p>
+      <ul>${hoy.map((it) => `<li>${it.tipo === 'cancelacion' ? 'Cancelada' : 'Modificada'} ${esc(it.cuando.slice(11, 16))} · <b>${esc(it.nombres[0])}</b> · ${esc(it.canal)} · llega ${dm(it.llegada)} → ${it.hoy ? 'la original también es de hoy (pila)' : `la original, en el carpetero (${dm(it.llegada)})`}</li>`).join('')}</ul>
+      <button type="button" class="btn btn-secundario btn-mini" data-ir="parejas">Ver para grapar</button>` : '';
+  }
+
   function renderCambios() {
     const el = $('#aviso-progreso');
     const lista = RC.progreso.cambios(huellasPendientes, filasDeInformes());
@@ -374,15 +400,27 @@
     else falta('salidas', 'salidas');
     if (T.informes.inhouse) chip('inhouse', 'roomrack', `In House · ${T.informes.inhouse.filas.length}`, T.informes.inhouse.archivo, 'inhouse');
     else falta('inhouse', 'roomrack');
-    if (T.informes.siteminder.length) {
-      const sm = siteminderCombinado();
-      const fechas = Array.from(new Set(sm.map((r) => r.llegada))).sort().map((x) => f.fechaCorta(x).slice(0, 5));
-      chip('siteminder', 'llegadas', `SiteMinder ${fechas.join(' y ')} · ${sm.length}`, T.informes.siteminder.map((l) => l.archivo).join(', '), 'siteminder');
-    } else falta('siteminder', 'llegadas');
-    if (T.informes.smrooms.length) {
-      const n = habitacionesCombinado().length;
-      chip('smrooms', 'cruce', `SiteMinder habitaciones · ${n}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
-    }
+    // Cada archivo de SiteMinder dice qué es: las llegadas de un día, o solo reservas nuevas / modificadas.
+    const nombreSM = { reservadas: 'nuevas', modificadas: 'modificadas', canceladas: 'canceladas' };
+    const resumenSM = (lotes, habitaciones) => {
+      const grupos = new Map();
+      for (const l of lotes) {
+        const tipo = comun.tipoNovedades(l.filas, habitaciones);
+        if (!grupos.has(tipo)) grupos.set(tipo, []);
+        grupos.get(tipo).push(l);
+      }
+      return Array.from(grupos).sort((a, b) => a[0].localeCompare(b[0])).map(([tipo, suyos]) => {
+        const filas = comun.combinarPorRef(suyos);
+        const n = new Set(filas.map((r) => r.ref)).size;
+        if (tipo) return `${nombreSM[tipo]} ${n}`;
+        const dias = Array.from(new Set(filas.map((r) => r.llegada))).sort().map((x) => f.fechaCorta(x).slice(0, 5));
+        return `llegadas ${dias.length > 2 ? `${dias[0]}–${dias[dias.length - 1]}` : dias.join(' y ')} · ${n}`;
+      }).join(' + ');
+    };
+    const sm = T.informes.siteminder;
+    if (sm.length) chip('siteminder', 'llegadas', `SiteMinder ${resumenSM(sm, T.informes.smrooms)}`, sm.map((l) => l.archivo).join(', '), 'siteminder');
+    if (!sm.some((l) => !comun.tipoNovedades(l.filas, T.informes.smrooms))) falta('siteminder', 'llegadas');
+    if (T.informes.smrooms.length) chip('smrooms', 'cruce', `SiteMinder habitaciones: ${resumenSM(T.informes.smrooms)}`, T.informes.smrooms.map((l) => l.archivo).join(', '), 'smrooms');
     if (T.informes.servicios) chip('servicios', 'imprimir', `Servicios · ${T.informes.servicios.filas.length}`, T.informes.servicios.archivo, 'servicios');
     if (T.informes.serviciosfecha) chip('serviciosfecha', 'imprimir', 'Servicios por Fecha', T.informes.serviciosfecha.archivo, 'serviciosfecha');
     const n = Object.keys(NOMBRES_INFORME).filter(hayInforme).length;
@@ -438,6 +476,7 @@
     renderInformes();
     renderColumnas();
     renderCambios();
+    renderBandeja();
     for (const id of PESTANAS) renderTab(id);
     renderBadges();
   }
@@ -777,6 +816,7 @@
       $(`#pt-${PESTANAS[i]}`).focus();
     });
 
+    $('#aviso-bandeja').addEventListener('click', (e) => { if (e.target.closest('[data-ir]')) irA('parejas'); });
     // Acciones comunes (data-act) en toda la página, salvo dentro de ReserveChecker.
     document.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');

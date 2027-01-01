@@ -78,7 +78,7 @@
     const deEntrada = (e) => {
       const g = par.get(e.ref) || null;
       return {
-        ref: e.ref, locBase: g ? g.locBase : null, canal: e.canalSM, canalId: e.canalId, fuente: 'SiteMinder',
+        ref: e.ref, locBase: g ? g.locBase : exactos.get(e.ref) || null, canal: e.canalSM, canalId: e.canalId, fuente: 'SiteMinder',
         nombres: e.nombres.length ? e.nombres : [e.titular], llegada: e.llegada, salida: e.salida, total: e.total,
         entrada: e.reservadaEn || (g ? creada(g) : ''), estado: e.estado,
         canceladaEn: e.canceladaEn, modificadaEn: e.modificadaEn,

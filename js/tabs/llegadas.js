@@ -80,6 +80,12 @@
     const cmp = T.calc.comparacion;
     const fuentes = T.fuentesFicha();
     const porRef = new Map(window.RC.reglas.cruce.entradasSM(fuentes.sm, fuentes.rooms).map((e) => [e.ref, e]));
+    // Con la fecha del cambio (del informe de habitaciones): son dos hojas, la reserva y la modificación.
+    const modif = (sm) => {
+      const m = porRef.get(sm.ref)?.modificadaEn || '';
+      return m || sm.estado === 'modified'
+        ? estadoChip('ambar', `MODIFICADA${m ? ` el ${f.fechaCorta(m.slice(0, 10)).slice(0, 5)} a las ${m.slice(11, 16)}` : ''} · reserva + modificación`) : '';
+    };
     return cmp.fechas.map((d) => {
       const fuente = d.fuente === 'llegadas' ? 'Listado de Llegadas' : d.fuente === 'summary' ? 'summary de reservas (solo trae las creadas en el turno)' : null;
       let h = `<section class="bloque cmp-dia"><h3>Llegadas del ${esc(f.etiquetaDia(d.fecha))}${fuente ? ` <span class="sub">comparado con el ${fuente}${d.parcial ? ' (solo las nuevas o modificadas de SiteMinder)' : ''}</span>` : ''}</h3>`;
@@ -94,7 +100,7 @@
         d.faltanEnUlysses.map((x) => {
           const id = `falta|${x.sm.ref}`;
           const ok = !!T.estadoAlerta(id);
-          return item(ok ? 'verde' : 'rojo', estadoChip('rojo', 'Activa en SiteMinder · sin cancelación') + ladoSM(x.sm), `${ok ? '' : 'Buscar el email y crear la reserva en Ulysses. '}${ui.botonSolucionado(id)}`);
+          return item(ok ? 'verde' : 'rojo', estadoChip('rojo', 'Activa en SiteMinder · sin cancelación') + modif(x.sm) + ladoSM(x.sm), `${ok ? '' : 'Buscar el email y crear la reserva en Ulysses. '}${ui.botonSolucionado(id)}`);
         }), true);
       h += grupo('ambar', 'En Ulysses y no en SiteMinder: reservas manuales, teléfono o sin canal',
         d.faltanEnSiteMinder.map((x) => item('ambar', estadoChip('ambar', 'Activa en Ulysses') + ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
@@ -109,7 +115,7 @@
           return item(ok ? 'verde' : 'rojo', `${estadoChip('rojo', 'CANCELADA en Ulysses')}<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, `${ok ? '' : 'Comprobar el email de cancelación. '}${ui.botonSolucionado(id)}`);
         }), true);
       h += grupo('ambar', 'Modificadas en SiteMinder',
-        d.modificadas.map((x) => item(x.nivel, `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
+        d.modificadas.map((x) => item(x.nivel, `${modif(x.sm)}<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
       const difs = d.coinciden.filter((x) => x.precio.distinto);
       h += grupo('rojo', 'Coinciden pero con distinto precio', difs.map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`)), true);
       h += grupo('verde', 'Coinciden', d.coinciden.filter((x) => !x.precio.distinto).map((x) => item('verde', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`)), false);

@@ -20,11 +20,12 @@
     ? `<ul class="alertas alertas-cruce">${lista.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : '');
   const fechas = (a, b) => `${f.fechaCorta(a)} → ${f.fechaCorta(b) || '—'}`;
 
-  function fila(titulo, loc, ref, canal, sub, lista, chips) {
+  function fila(titulo, loc, ref, canal, sub, lista, chips, id) {
+    const ok = !!id && !!window.RC.turno.estadoAlerta(id);
     return `<li class="cruce-fila">
       <div class="cruce-quien"><strong>${esc(titulo)}</strong> ${loc ? botonCopiar(loc, 'localizador') : ''} ${enlace(loc)} ${ref ? botonRef(ref, canal) : ''}
         ${(chips || []).map((c) => `<span class="chip chip-sm chip-${c.clase}" title="Según la tarifa de SiteMinder">${esc(c.texto)}</span>`).join('')}</div>
-      ${sub ? `<div class="cruce-sub">${esc(sub)}</div>` : ''}${avisos(lista)}</li>`;
+      ${sub ? `<div class="cruce-sub">${esc(sub)}</div>` : ''}${ok ? '' : avisos(lista)}${id ? ui.botonSolucionado(id) : ''}</li>`;
   }
   function grupo(titulo, n, cuerpo, abierto) {
     return n ? `<details class="cruce-grupo"${abierto ? ' open' : ''}><summary>${titulo} <span class="cuenta">${n}</span></summary><ul class="cruce-lista">${cuerpo}</ul></details>` : '';
@@ -70,7 +71,7 @@
       ${hint.map((h) => `<p class="cruce-hint">${esc(h)}</p>`).join('')}
       ${nada ? '<p class="todo-ok">✓ Todo coincide con SiteMinder.</p>' : ''}
       ${grupo('Con diferencias', dif.length, dif.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), x.avisos, x.chips)).join(''), true)}
-      ${grupo('En SiteMinder y no en el summary', sinSummary.length, sinSummary.map((x) => fila(x.e.titular, '', x.ref, x.e.canalSM, `${fechas(x.e.llegada, x.e.salida)}${x.e.total !== null ? ` · ${f.moneda(x.e.total)}` : ''}`, [{ nivel: x.nivel, texto: x.texto }])).join(''), true)}
+      ${grupo('En SiteMinder y no en el summary', sinSummary.length, sinSummary.map((x) => fila(x.e.titular, '', x.ref, x.e.canalSM, `${fechas(x.e.llegada, x.e.salida)}${x.e.total !== null ? ` · ${f.moneda(x.e.total)}` : ''}`, [{ nivel: x.nivel, texto: x.texto }], null, x.nivel === 'rojo' ? `falta|${x.ref}` : '')).join(''), true)}
       ${grupo('En el summary y no en SiteMinder', sinSM.length, sinSM.map((x) => fila(x.g.huesped, x.g.locBase, '', '', `${fechas(x.g.llegada, x.g.salida)} · ${x.g.canal.etiqueta}`, [{ nivel: x.nivel, texto: x.texto }])).join(''), sinSM.some((x) => x.nivel !== 'gris'))}
       ${grupo('Coinciden (con referencia para copiar)', ok.length, ok.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), null, x.chips)).join(''), false)}`;
   }

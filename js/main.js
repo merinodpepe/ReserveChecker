@@ -157,24 +157,50 @@
     T.calc.alertas = { lista: reglas.alertas.ordenar(juntas.lista, T.diaOperativo()), sinComprobar: juntas.sinComprobar };
   }
 
-  T.estadoAlerta = (id) => T.marcas.noSolucionables.has(id) ? 'no-solucionable' : T.marcas.alertas.has(id) ? 'corregido' : '';
+  /** «Sin habitación»: el summary y Llegadas escriben el localizador con o sin línea; la marca vale para los dos. */
+  function idsDe(id) {
+    const [tipo, loc] = id.split('|');
+    if (tipo !== 'sinAsignar') return [id];
+    const base = loc.split('/').slice(0, 2).join('/');
+    const marcadas = [...T.marcas.alertas, ...T.marcas.noSolucionables];
+    return [id].concat(marcadas.filter((m) => m !== id && (m === `${tipo}|${base}` || (loc === base && m.startsWith(`${tipo}|${base}/`)))));
+  }
+  T.estadoAlerta = (id) => {
+    const ids = idsDe(id);
+    return ids.some((i) => T.marcas.noSolucionables.has(i)) ? 'no-solucionable' : ids.some((i) => T.marcas.alertas.has(i)) ? 'corregido' : '';
+  };
   T.alertaGestionada = (tipo, loc) => !!T.estadoAlerta(tipo + '|' + loc);
   T.gestionarAlerta = (id, estado) => {
-    T.marcas.alertas.delete(id);
-    T.marcas.noSolucionables.delete(id);
+    for (const i of idsDe(id)) {
+      T.marcas.alertas.delete(i);
+      T.marcas.noSolucionables.delete(i);
+    }
     if (estado === 'corregido') T.marcas.alertas.add(id);
     if (estado === 'no-solucionable') T.marcas.noSolucionables.add(id);
     recalcularNota();
-    for (const tab of ['alertas', 'checklist', 'llegadas', 'nota']) renderTab(tab);
+    for (const tab of ['alertas', 'checklist', 'llegadas', 'cruce', 'nota']) renderTab(tab);
+    if (RC.reservasTab) RC.reservasTab.render();
     guardarMarcas();
   };
+
+  /** La comparación con SiteMinder sin lo que ya está marcado como solucionado. */
+  function comparacionPendiente() {
+    const c = T.calc.comparacion;
+    if (!c) return c;
+    const precioOk = (i) => (i.precio.distinto && T.alertaGestionada('precio', i.g.locBase) ? Object.assign({}, i, { precio: Object.assign({}, i.precio, { distinto: false }) }) : i);
+    return Object.assign({}, c, { fechas: c.fechas.map((d) => Object.assign({}, d, {
+      faltanEnUlysses: d.faltanEnUlysses.filter((i) => !T.alertaGestionada('falta', i.sm.ref)),
+      canceladas: d.canceladas.filter((i) => !(i.activaEnUlysses && T.alertaGestionada('cancelada', i.g.locBase))),
+      coinciden: d.coinciden.map(precioOk), modificadas: d.modificadas.map(precioOk),
+    })) });
+  }
 
   function recalcularNota() {
     const pasos = RC.checklistDatos.todosLosPasos();
     const pendientes = pasos.filter((p) => !T.marcas.checklist.has(p.id));
     const faltan = Object.keys(NOMBRES_INFORME).filter((id) => !hayInforme(id)).map((id) => NOMBRES_INFORME[id]);
     T.calc.nota = reglas.nota.generar({
-      fecha: T.dia, salidas: T.calc.salidas, roomrack: T.calc.roomrack, comparacion: T.calc.comparacion, arrivals: T.calc.arrivals.map((a) => Object.assign({}, a, { especialSinAsignar: a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc), twin1: a.twin1 && !T.alertaGestionada('twin', a.r.loc) })),
+      fecha: T.dia, salidas: T.calc.salidas, roomrack: T.calc.roomrack, comparacion: comparacionPendiente(), arrivals: T.calc.arrivals.map((a) => Object.assign({}, a, { especialSinAsignar: a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc), twin1: a.twin1 && !T.alertaGestionada('twin', a.r.loc) })),
       depositosHechos: T.marcas.depositos,
       checklist: { total: pasos.length, hechos: pasos.length - pendientes.length, pendientes: pendientes.map((p) => `${p.seccion} · ${p.titulo}`) },
       faltan, observaciones: T.marcas.observaciones,
@@ -355,7 +381,8 @@
     badge('reservas', RC.reservasTab ? RC.reservasTab.contarRojos() : 0, 'rojo');
     const cr = c.cruce && c.cruce.hay ? c.cruce.resumen : null;
     badge('parejas', c.parejas ? c.parejas.items.length : 0, 'ambar');
-    badge('cruce', cr ? (cr.rojos || cr.ambar) : 0, cr && cr.rojos ? 'rojo' : 'ambar');
+    const crRojos = cr ? cr.rojos - c.cruce.soloSM.filter((x) => x.nivel === 'rojo' && T.alertaGestionada('falta', x.e.ref)).length : 0;
+    badge('cruce', cr ? (crRojos || cr.ambar) : 0, crRojos ? 'rojo' : 'ambar');
     const salR = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel === 'rojo' && !T.alertaGestionada(x.id === 'pendiente' ? 'pendiente' : 'otra|' + (x.id || 'salidas'), a.r.loc))).length;
     const salA = (c.salidas || []).filter((a) => a.alertas.some((x) => x.nivel !== 'rojo')).length;
     badge('salidas', salR || salA, salR ? 'rojo' : 'ambar');
@@ -693,6 +720,20 @@
     ui.toast(hayMarcas(fotoMarcas()) ? 'Informes borrados. Lo marcado se conserva' : 'Datos borrados de la memoria');
   }
 
+  /** «Solucionado» se aplica al segundo clic (el primero pregunta durante 4 s); «Deshacer», al primero. Vale en toda la web. */
+  function enlazarSolucionado() {
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act="solucionar"], [data-act="reabrir"]');
+      if (!b) return;
+      if (b.dataset.act === 'reabrir') { T.gestionarAlerta(b.dataset.id, ''); return; }
+      if (b.classList.contains('armado')) { T.gestionarAlerta(b.dataset.id, 'corregido'); return; }
+      const texto = b.textContent;
+      b.textContent = '¿Seguro?';
+      b.classList.add('armado');
+      setTimeout(() => { b.textContent = texto; b.classList.remove('armado'); }, 4000);
+    });
+  }
+
   /** Botón que borra al segundo clic: el primero pide confirmación durante 4 s. */
   function conConfirmacion(boton, accion) {
     const b = $(boton);
@@ -781,6 +822,7 @@
     $('#btn-cargar').addEventListener('click', abrirCarga);
     $('#btn-anadir-global').addEventListener('click', abrirCarga);
     $('#btn-ejemplo-turno').addEventListener('click', cargarEjemplo);
+    enlazarSolucionado();
     conConfirmacion('#btn-borrar', borrarTodo);
     conConfirmacion('#btn-borrar-marcas', borrarMarcas);
     $('#btn-guardar-progreso').addEventListener('click', guardarProgreso);

@@ -12,7 +12,7 @@
   let todasLasFichas = false;
 
   const hab = (r) => (r.habitacion ? `${r.habitacion}` : 'sin hab.');
-  const aviso = (nivel, texto) => ({ nivel, texto });
+  const aviso = (nivel, texto, id) => ({ nivel, texto, id });
 
   /** Primer paso sin marcar. */
   function pasoActual(T) {
@@ -33,7 +33,7 @@
       case 'g-cruce':
         if (c.cruce && c.cruce.hay) {
           for (const x of c.cruce.items) if (x.nivel !== 'verde') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.g.huesped} (${x.ref}): ${x.avisos[0].texto}`));
-          for (const x of c.cruce.soloSM) if (x.nivel !== 'gris') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.e.titular} (${x.ref}): ${x.texto}`));
+          for (const x of c.cruce.soloSM) if (x.nivel !== 'gris' && !T.alertaGestionada('falta', x.e.ref)) out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.e.titular} (${x.ref}): ${x.texto}`, x.nivel === 'rojo' ? `falta|${x.e.ref}` : ''));
           for (const x of c.cruce.soloUlysses) if (x.nivel !== 'gris') out.push(aviso(x.nivel, `Cruce SiteMinder · ${x.g.huesped} (${x.g.locBase}): ${x.texto}`));
         }
         break;
@@ -56,7 +56,7 @@
       case 'g-siteminder':
         for (const d of (c.comparacion && c.comparacion.fechas) || []) {
           const dia = f.etiquetaDia ? f.etiquetaDia(d.fecha) : d.fecha;
-          d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} (${x.sm.canalSM}, ${f.moneda(x.sm.total)}) está en SiteMinder y no en Ulysses`)));
+          d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} (${x.sm.canalSM}, ${f.moneda(x.sm.total)}) está en SiteMinder y no en Ulysses`, `falta|${x.sm.ref}`)));
           d.canceladas.filter((x) => x.activaEnUlysses && !T.alertaGestionada('cancelada', x.g.locBase)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} cancelada en SiteMinder pero activa en Ulysses`)));
           d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto && !T.alertaGestionada('precio', x.g.locBase)).forEach((x) => out.push(aviso('rojo', `${dia}: ${x.sm.titular} con precio distinto`)));
           if (d.faltanEnSiteMinder.length) out.push(aviso('ambar', `${dia}: ${ui.plural(d.faltanEnSiteMinder.length, 'reserva', 'reservas')} de Ulysses sin SiteMinder (manuales o sin canal)`));
@@ -66,7 +66,7 @@
         break;
       case 'g-arrivals': {
         const an = c.arrivals || [];
-        an.filter((a) => a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)).forEach((a) => out.push(aviso('rojo', `${a.r.huesped}: ${a.r.productoNombre || a.r.producto} sin asignar`)));
+        an.filter((a) => a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)).forEach((a) => out.push(aviso('rojo', `${a.r.huesped}: ${a.r.productoNombre || a.r.producto} sin asignar`, `sinAsignar|${a.r.loc}`)));
         an.filter((a) => a.twin1 && !T.alertaGestionada('twin', a.r.loc)).forEach((a) => out.push(aviso('ambar', `${a.r.huesped}: Twin con 1 persona`)));
         const deps = an.filter((a) => a.deposito);
         const depPend = deps.filter((a) => !T.marcas.depositos.has(a.r.loc)).length;
@@ -128,7 +128,7 @@
       if (faltan.length) estado = `<p class="guia-falta">Falta: ${faltan.map((id) => esc(NOMBRE_INFORME[id])).join(', ')} · <button type="button" class="btn-enlace" data-act="abrir-carga">cargar</button></p>`;
       else if (avisos.length) {
         const vis = avisos.slice(0, MAX);
-        estado = `<ul class="guia-avisos">${vis.map((a) => `<li class="ga-${a.nivel}">${esc(a.texto)}</li>`).join('')}${avisos.length > MAX ? `<li class="ga-mas">y ${avisos.length - MAX} más en la pestaña</li>` : ''}</ul>`;
+        estado = `<ul class="guia-avisos">${vis.map((a) => `<li class="ga-${a.nivel}">${esc(a.texto)}${a.id ? ` ${ui.botonSolucionado(a.id)}` : ''}</li>`).join('')}${avisos.length > MAX ? `<li class="ga-mas">y ${avisos.length - MAX} más en la pestaña</li>` : ''}</ul>`;
       } else if (p.id === 'g-reservas') estado = fichasReservas(T);
       else estado = p.id === 'g-mossos' || p.id === 'g-nota' ? '' : '<p class="guia-ok">✓ Nada raro</p>';
       const clase = ['guia-paso', hecho ? 'hecho' : '', actual && actual.id === p.id ? 'actual' : '', rojos ? 'con-rojo' : avisos.length ? 'con-ambar' : ''].filter(Boolean).join(' ');

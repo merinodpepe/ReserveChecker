@@ -645,3 +645,10 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 .captura-edicion textarea { display: block; width: 100%; box-sizing: border-box; margin-top: .25rem; padding: .5rem; resize: vertical; font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borde); border-radius: 6px; }
 .captura-acciones { display: flex; gap: .5rem; flex-wrap: wrap; }
 .captura-comparacion { color: var(--texto-2); }
+
+/* «Solucionado» de los avisos importantes: pequeño, con «¿Seguro?» antes de aplicar. */
+.btn-solucionado { font: inherit; font-size: .75rem; font-weight: 600; line-height: 1.2; min-height: 24px; padding: .1rem .45rem; margin-left: .3rem; border: 1px solid var(--borde); border-radius: 6px; background: var(--superficie-2); color: var(--texto-2); cursor: pointer; vertical-align: middle; }
+.btn-solucionado.armado { background: #c5221f; border-color: #c5221f; color: #fff; }
+.solucionado { display: inline-block; font-size: .75rem; font-weight: 600; color: var(--texto-3); text-decoration: none; vertical-align: middle; }
+.btn-deshacer { font: inherit; background: none; border: 0; padding: .1rem .3rem; text-decoration: underline; color: inherit; cursor: pointer; }
+@media print { .btn-solucionado, .btn-deshacer { display: none; } }

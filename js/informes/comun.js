@@ -147,8 +147,49 @@
     return Array.from(porRef.values()).flat();
   }
 
+  const TIPOS_NOVEDADES = [['canceladas', 'canceladaEn'], ['modificadas', 'modificadaEn'], ['reservadas', 'reservadaEn']];
+  const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+
+  /** Todas las filas tienen esa fecha y es del mismo día (o de dos seguidos, si el turno cruza la medianoche). */
+  function tipoPorHoras(filas) {
+    for (const [tipo, campo] of TIPOS_NOVEDADES) {
+      const d = filas.map((r) => (r[campo] || '').slice(0, 10));
+      if (d.length && d.every(Boolean)) { d.sort(); if (dias(d[0], d[d.length - 1]) <= 1) return tipo; }
+    }
+    return '';
+  }
+
+  /**
+   * SiteMinder exporta con las mismas columnas las llegadas de un día y los «booked on» / «modified on».
+   * Devuelve '' (informe de llegadas: están todas las del día) o 'reservadas' | 'modificadas' | 'canceladas'
+   * (solo trae las novedades, así que lo que no sale no «falta»).
+   * @param {Array} filas    filas de un archivo
+   * @param {Array} [habitaciones]  lotes de room stays, para el summary (que no trae horas)
+   */
+  function tipoNovedades(filas, habitaciones) {
+    if (!filas.length) return '';
+    if (filas[0].informe === 'smrooms') return tipoPorHoras(filas);
+    for (const lote of habitaciones || []) {
+      const tipo = tipoPorHoras(lote.filas);
+      if (!tipo) continue;
+      const refs = new Set(lote.filas.map((r) => r.ref));
+      if (filas.every((r) => refs.has(r.ref))) return tipo;
+    }
+    if (filas.every((r) => r.estado === 'modified')) return 'modificadas';
+    const llegadas = filas.map((r) => r.llegada).sort();
+    return dias(llegadas[0], llegadas[llegadas.length - 1]) > 7 ? 'reservadas' : '';
+  }
+
+  /** Marca con «parcial» las filas cuya referencia solo sale en archivos de novedades. */
+  function marcarParciales(lotes, habitaciones) {
+    const tipos = lotes.map((l) => tipoNovedades(l.filas, habitaciones));
+    const enteras = new Set(lotes.flatMap((l, i) => (tipos[i] ? [] : l.filas.map((r) => r.ref))));
+    for (const l of lotes) for (const r of l.filas) r.parcial = !enteras.has(r.ref);
+    return tipos;
+  }
+
   return {
-    combinarPorRef, refsDeSummary, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
+    tipoNovedades, marcarParciales, combinarPorRef, refsDeSummary, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
     tokensNombre, claveNombre, parecidoNombre, producto, tarifa, baseFila, compararHabitacion, compararNombre,
   };
 });

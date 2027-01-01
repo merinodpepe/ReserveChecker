@@ -159,7 +159,9 @@
           if (g) { usados.add(g); out.canceladas.push({ sm, g, activaEnUlysses: true, nivel: 'rojo' }); }
           else out.canceladas.push({ sm, g: null, activaEnUlysses: false, nivel: 'gris' });
         });
-        out.faltanEnSiteMinder = activos.filter((g) => !usados.has(g)).map((g) => ({ g, nivel: 'ambar' }));
+        // Con solo «booked on» / «modified on» de ese día no se sabe qué falta en SiteMinder.
+        out.parcial = sms.every((s) => s.parcial);
+        if (!out.parcial) out.faltanEnSiteMinder = activos.filter((g) => !usados.has(g)).map((g) => ({ g, nivel: 'ambar' }));
         return out;
       }),
     };

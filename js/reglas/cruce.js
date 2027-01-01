@@ -248,7 +248,10 @@
     const soloSM = [];
     entradas.forEach((e, i) => {
       if (par.has(i)) return;
-      if (e.estado === 'cancelled') return; // cancelada y sin reserva en Ulysses: lo normal
+      if (e.estado === 'cancelled') { // sin reserva en Ulysses es lo normal, pero se enseña para que conste
+        soloSM.push({ e, ref: e.ref, nivel: 'gris', cancelada: true, texto: `Cancelada en SiteMinder${e.canceladaEn ? ` el ${f.fechaCorta(e.canceladaEn.slice(0, 10))}` : ''}: no está en Ulysses, es lo normal` });
+        return;
+      }
       let nivel = 'ambar';
       let texto = 'No aparece en el summary de Ulysses';
       if (e.reservadaEn) {
@@ -258,6 +261,8 @@
       }
       const otra = grupos.find((g) => !usados.has(g) && mejorNombre(e, g) >= 0.999);
       if (otra && nivel !== 'gris') texto += ` · ¿es ${otra.locBase}? Mismo nombre con otras fechas o precio`;
+      // Si además falta en las Llegadas de ese día, ya no es «normal» por antigua que sea.
+      if (op.faltan && op.faltan.has(e.ref)) { nivel = 'rojo'; texto = 'Tampoco está en las Llegadas de Ulysses de ese día, y SiteMinder no la da por cancelada'; }
       soloSM.push({ e, ref: e.ref, nivel, texto });
     });
 
@@ -267,7 +272,8 @@
     const hasta = llegadasSM[llegadasSM.length - 1] || '';
     const soloUlysses = [];
     for (const g of grupos) {
-      if (usados.has(g) || !g.activa) continue;
+      if (usados.has(g)) continue;
+      if (!g.activa) { soloUlysses.push({ g, nivel: 'gris', cancelada: true, texto: 'Cancelada en Ulysses y no sale en SiteMinder' }); continue; }
       let nivel = 'ambar';
       let texto = 'No aparece en SiteMinder';
       if (!OTAS.includes(g.canalId) && g.canalId !== 'directo') { nivel = 'gris'; texto = `${g.canal.etiqueta}: no pasa por SiteMinder`; }

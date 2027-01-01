@@ -132,7 +132,7 @@
         let grupos = [];
         if (llegadasPorFecha.has(fecha)) { fuente = 'llegadas'; grupos = gruposDeLlegadas(llegadasPorFecha.get(fecha)); }
         else if ((u.summary || []).some((r) => r.llegada === fecha)) { fuente = 'summary'; grupos = gruposDeSummary(u.summary, fecha); }
-        const out = { fecha, fuente, faltanEnUlysses: [], noEnSummary: [], faltanEnSiteMinder: [], canceladas: [], modificadas: [], coinciden: [], sinUlysses: [] };
+        const out = { fecha, fuente, faltanEnUlysses: [], noEnSummary: [], faltanEnSiteMinder: [], canceladas: [], canceladasUlysses: [], modificadas: [], coinciden: [], sinUlysses: [] };
         if (!fuente) { out.sinUlysses = sms; return out; }
 
         const activos = grupos.filter((g) => g.activa);
@@ -140,9 +140,16 @@
         const canc = sms.filter((s) => s.estado === 'cancelled');
         const par = emparejar(vivas, activos, cfg, exactos);
         const usados = new Set(par.values());
+        // El Listado de Llegadas no trae canceladas: las que Ulysses da por anuladas solo se ven en el summary.
+        const anuladas = gruposDeSummary(u.summary || [], fecha).filter((g) => !g.activa);
+        const sueltas = vivas.filter((sm, i) => !par.has(i));
+        const parA = emparejar(sueltas, anuladas, cfg, exactos);
         vivas.forEach((sm, i) => {
           const g = par.get(i);
           if (!g) {
+            const k = sueltas.indexOf(sm);
+            const anulada = parA.get(k);
+            if (anulada) { out.canceladasUlysses.push({ sm, g: anulada, nivel: 'rojo' }); return; }
             if (fuente === 'summary') out.noEnSummary.push({ sm, nivel: 'gris' });
             else out.faltanEnUlysses.push({ sm, nivel: 'rojo' });
             return;

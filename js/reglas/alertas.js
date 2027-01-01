@@ -62,7 +62,11 @@
       for (const x of dia.faltanEnUlysses) {
         if (enCasa(x.sm)) { casadas.add(x.sm.ref); continue; }
         add('falta', x.sm.ref, { titulo: 'En SiteMinder y no en Ulysses', quien: x.sm.titular, ref: x.sm.ref, fecha: dia.fecha, tab: 'llegadas', modo: 'comparacion',
-          texto: `${x.sm.canalSM} · ${corta(x.sm.llegada)} → ${corta(x.sm.salida)}${x.sm.total === null ? '' : ` · ${f.moneda(x.sm.total)}`}. No está en el Listado de Llegadas de Ulysses de ese día: buscar el email y crearla, o comprobar si se canceló.` });
+          texto: `${x.sm.canalSM} · ${corta(x.sm.llegada)} → ${corta(x.sm.salida)}${x.sm.total === null ? '' : ` · ${f.moneda(x.sm.total)}`}. SiteMinder la da por activa (no trae cancelación) y no está en las Llegadas de Ulysses de ese día: buscar el email y crearla, o comprobar si se canceló.` });
+      }
+      for (const x of dia.canceladasUlysses || []) {
+        casadas.add(x.sm.ref);
+        add('cancelada', x.g.locBase, { titulo: CRUCE['activa-sm'][1], quien: x.g.huesped, loc: x.g.locBase, ref: x.sm.ref, fecha: dia.fecha, tab: 'llegadas', modo: 'comparacion', texto: 'Comprobar el email: cancelarla en el canal o reactivarla en Ulysses.' });
       }
       for (const x of dia.canceladas.filter((y) => y.activaEnUlysses)) {
         add('cancelada', x.g.locBase, { titulo: CRUCE.cancelada[1], quien: x.g.huesped, loc: x.g.locBase, ref: x.sm.ref, fecha: dia.fecha, tab: 'llegadas', modo: 'comparacion', texto: 'Cancelar en Ulysses.' });

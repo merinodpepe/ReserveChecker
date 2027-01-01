@@ -64,6 +64,7 @@
     if (p.hotelbeds) h += `<span class="dif dif-ambar" title="Factor ${p.hotelbeds.factor} (por confirmar)">× ${String(p.hotelbeds.factor).replace('.', ',')} = ${f.moneda(p.hotelbeds.conDescuento)} · ${esc(p.hotelbeds.aviso)}</span>`;
     return `<div class="precio">${h}</div>`;
   }
+  const estadoChip = (clase, texto) => `<span class="chip chip-sm chip-${clase} cmp-estado">${texto}</span>`;
   function item(nivel, contenido, accion) {
     return `<li class="cmp-item cmp-${nivel}">${contenido}${accion ? `<p class="cmp-accion">${accion}</p>` : ''}</li>`;
   }
@@ -87,20 +88,26 @@
           <ul class="cmp-lista">${d.sinUlysses.map((sm) => item('gris', ladoSM(sm))).join('')}</ul></div></section>`;
         return h;
       }
-      const reds = d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses).length + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
+      const reds = d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses).length + d.canceladasUlysses.filter((x) => !T.alertaGestionada('cancelada', x.g.locBase)).length + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
       if (!reds && !d.faltanEnSiteMinder.length) h += '<p class="todo-ok">✓ Todo cuadra entre SiteMinder y Ulysses.</p>';
       h += grupo('rojo', 'En SiteMinder y no en Ulysses: posible reserva no volcada',
         d.faltanEnUlysses.map((x) => {
           const id = `falta|${x.sm.ref}`;
           const ok = !!T.estadoAlerta(id);
-          return item(ok ? 'verde' : 'rojo', ladoSM(x.sm), `${ok ? '' : 'Buscar el email y crear la reserva en Ulysses. '}${ui.botonSolucionado(id)}`);
+          return item(ok ? 'verde' : 'rojo', estadoChip('rojo', 'Activa en SiteMinder · sin cancelación') + ladoSM(x.sm), `${ok ? '' : 'Buscar el email y crear la reserva en Ulysses. '}${ui.botonSolucionado(id)}`);
         }), true);
       h += grupo('ambar', 'En Ulysses y no en SiteMinder: reservas manuales, teléfono o sin canal',
-        d.faltanEnSiteMinder.map((x) => item('ambar', ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
+        d.faltanEnSiteMinder.map((x) => item('ambar', estadoChip('ambar', 'Activa en Ulysses') + ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
       h += grupo('rojo', 'Canceladas en SiteMinder que siguen activas en Ulysses',
         d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, 'Verifica la referencia y el estado en Ulysses antes de cancelar.')), true);
       h += grupo('gris', 'Canceladas en SiteMinder (ya no están en Ulysses)',
-        d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', canceladaSM(x.sm, porRef.get(x.sm.ref)), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
+        d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', estadoChip('gris', 'CANCELADA') + canceladaSM(x.sm, porRef.get(x.sm.ref)), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
+      h += grupo('rojo', 'Canceladas en Ulysses que SiteMinder da por activas',
+        d.canceladasUlysses.map((x) => {
+          const id = `cancelada|${x.g.locBase}`;
+          const ok = !!T.estadoAlerta(id);
+          return item(ok ? 'verde' : 'rojo', `${estadoChip('rojo', 'CANCELADA en Ulysses')}<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, `${ok ? '' : 'Comprobar el email de cancelación. '}${ui.botonSolucionado(id)}`);
+        }), true);
       h += grupo('ambar', 'Modificadas en SiteMinder',
         d.modificadas.map((x) => item(x.nivel, `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
       const difs = d.coinciden.filter((x) => x.precio.distinto);

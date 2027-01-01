@@ -652,3 +652,4 @@ body:has(#tab-llegadas:not([hidden]) .orden) .toast.visible { transform: transla
 .solucionado { display: inline-block; font-size: .75rem; font-weight: 600; color: var(--texto-3); text-decoration: none; vertical-align: middle; }
 .btn-deshacer { font: inherit; background: none; border: 0; padding: .1rem .3rem; text-decoration: underline; color: inherit; cursor: pointer; }
 @media print { .btn-solucionado, .btn-deshacer { display: none; } }
+.cmp-estado { align-self: flex-start; display: inline-block; margin-bottom: .25rem; }

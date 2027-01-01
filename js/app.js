@@ -70,6 +70,10 @@
   const enCasa = (r) => f.clave(r.estado) === f.clave('EnCasa');
   const alertasDe = (r) => estado.alertas.get(r.loc) || [];
 
+  /** Aviso rojo ya atendido: «Hecho» del Twin o «Solucionado» en la habitación sin asignar. */
+  const hecha = (r, a) => (a.id === 'twin1' && estado.hechos.has(r.loc))
+    || (a.id === 'sinHabitacion' && !!window.RC.turno?.alertaGestionada('sinAsignar', r.loc));
+
   const toast = (msg) => window.RC.ui.toast(msg);
 
   function mostrarMensajes(lista, tipo) {
@@ -312,10 +316,10 @@
     let numero;
     if (r.habitaciones.length) {
       numero = r.habitaciones.map((h) => `<span class="num-hab">${esc(h)}</span>`).join(' ');
-    } else if (necesita && esActiva(r)) {
+    } else if (necesita && esActiva(r) && !hecha(r, { id: 'sinHabitacion' })) {
       numero = '<span class="sin-hab">SIN ASIGNAR</span>';
     } else {
-      numero = '<span class="hab-libre" title="Las Dobles se asignan más tarde">sin nº</span>';
+      numero = '<span class="hab-libre" title="Sin número en el informe">sin nº</span>';
     }
     const n = Math.max(r.estancia, r.habitacionesReserva || 1);
     const varias = n > 1 ? `<span class="chip chip-ambar">${n} habitaciones</span>` : '';
@@ -353,8 +357,9 @@
       const hecho = a.id === 'twin1'
         ? ` <label class="hecho"><input type="checkbox" data-accion="hecho" data-loc="${esc(r.loc)}"${estado.hechos.has(r.loc) ? ' checked' : ''}> Hecho</label>`
         : '';
-      const tachada = a.id === 'twin1' && estado.hechos.has(r.loc) ? ' alerta-hecha' : '';
-      return `<li class="alerta alerta-${a.nivel}${tachada}"><span class="alerta-texto">${esc(a.texto)}</span>${hecho}</li>`;
+      const tachada = hecha(r, a) ? ' alerta-hecha' : '';
+      const solucionar = a.id === 'sinHabitacion' ? ` ${window.RC.ui.botonSolucionado(`sinAsignar|${r.loc}`)}` : '';
+      return `<li class="alerta alerta-${a.nivel}${tachada}"><span class="alerta-texto">${esc(a.texto)}</span>${hecho}${solucionar}</li>`;
     }).join('')}</ul>`;
   }
 
@@ -598,8 +603,8 @@
   function clasesFila(r) {
     const c = [`estado-${rules.categoriaEstado(r)}`];
     const al = alertasDe(r).filter((a) => !a.menor);
-    if (al.some((a) => a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc)))) c.push('con-rojo');
-    else if (al.some((a) => a.nivel === 'ambar' || a.nivel === 'rojo')) c.push('con-ambar');
+    if (al.some((a) => a.nivel === 'rojo' && !hecha(r, a))) c.push('con-rojo');
+    else if (al.some((a) => a.nivel === 'ambar' || (a.nivel === 'rojo' && a.id !== 'sinHabitacion'))) c.push('con-ambar');
     if (al.some((a) => a.id === 'twin1') && !estado.hechos.has(r.loc)) c.push('destacar-twin');
     if (estado.revisadas.has(r.loc)) c.push('es-revisada');
     return c.join(' ');
@@ -760,7 +765,7 @@
         if (!cuenta.has(a.id)) cuenta.set(a.id, { n: 0, hechos: 0 });
         const c = cuenta.get(a.id);
         c.n++;
-        if (a.id === 'twin1' && estado.hechos.has(r.loc)) c.hechos++;
+        if (hecha(r, a)) c.hechos++;
       }
       if (esActiva(r) && r.desayuno) desayunos++;
     }
@@ -774,9 +779,9 @@
       const pendientes = c.n - c.hechos;
       if (t.nivel === 'rojo') rojos += pendientes;
       const extra = c.hechos ? `<span class="chip-sub">${c.hechos} hecho${c.hechos === 1 ? '' : 's'}</span>` : '';
-      const resuelto = t.id === 'twin1' && pendientes === 0 ? ' resuelto' : '';
+      const resuelto = ['twin1', 'sinHabitacion'].includes(t.id) && pendientes === 0 ? ' resuelto' : '';
       h += `<button type="button" class="accion accion-${t.nivel}${resuelto}" data-alerta="${t.id}" aria-pressed="${F.alerta === t.id}">
-        <span class="accion-num">${t.id === 'twin1' ? pendientes : c.n}</span><span class="accion-txt">${esc(t.titulo)}</span>${extra}</button>`;
+        <span class="accion-num">${['twin1', 'sinHabitacion'].includes(t.id) ? pendientes : c.n}</span><span class="accion-txt">${esc(t.titulo)}</span>${extra}</button>`;
     }
     if (desayunos) {
       h += `<button type="button" class="accion accion-neutra" data-alerta="desayuno" aria-pressed="${F.alerta === 'desayuno'}"><span class="accion-num">${desayunos}</span><span class="accion-txt"><span aria-hidden="true">🍳</span> Con desayuno</span></button>`;
@@ -1154,7 +1159,7 @@
 
   /** Ficha con todo lo de la reserva, para apuntarla en la hoja sin abrir nada (la usa la Guía). */
   function htmlFicha(r) {
-    const al = alertasDe(r).filter((a) => a.id !== 'variasHab' && !a.menor && !(a.id === 'twin1' && estado.hechos.has(r.loc)));
+    const al = alertasDe(r).filter((a) => a.id !== 'variasHab' && !a.menor && !hecha(r, a));
     const dato = (k, v) => `<span class="fi-dato"><span class="fi-k">${k}</span> ${v}</span>`;
     return `<div class="ficha">
       <div class="fi-cab"><b class="titular">${esc(r.titular || '(sin titular)')}</b>${chipEstado(r)}
@@ -1172,7 +1177,7 @@
         ${r.booker && r.canal.id === 'empresa' ? dato('Booker', esc(r.booker)) : ''}
       </div>
       ${htmlMenores(r)}
-      ${al.length ? `<ul class="alertas">${al.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : ''}
+      ${al.length ? `<ul class="alertas">${al.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span>${a.id === 'sinHabitacion' ? ` ${window.RC.ui.botonSolucionado(`sinAsignar|${r.loc}`)}` : ''}</li>`).join('')}</ul>` : ''}
     </div>`;
   }
 
@@ -1199,7 +1204,7 @@
   function contarRojos() {
     let n = 0;
     for (const r of activas()) {
-      for (const a of alertasDe(r)) if (a.nivel === 'rojo' && !(a.id === 'twin1' && estado.hechos.has(r.loc))) n++;
+      for (const a of alertasDe(r)) if (a.nivel === 'rojo' && !hecha(r, a)) n++;
     }
     return n;
   }

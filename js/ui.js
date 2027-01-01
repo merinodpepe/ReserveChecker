@@ -73,6 +73,13 @@
   const chipNoRef = (si) => (si ? '<span class="chip chip-noref">No ref</span>' : '');
   const chipDes = (si) => (si ? '<span class="chip chip-des" title="Desayuno incluido">Des+</span>' : '');
 
+  /** «✓ Solucionado» de un aviso importante; con el aviso ya solucionado, cómo deshacerlo. Lo gestiona main.js. */
+  function botonSolucionado(id) {
+    return window.RC.turno.estadoAlerta(id)
+      ? `<span class="solucionado">✓ Solucionado <button type="button" class="btn-deshacer" data-act="reabrir" data-id="${esc(id)}">Deshacer</button></span>`
+      : `<button type="button" class="btn-solucionado" data-act="solucionar" data-id="${esc(id)}">✓ Solucionado</button>`;
+  }
+
   /** Lista de avisos/alertas [{nivel, texto}]. */
   function listaAlertas(lista) {
     if (!lista || !lista.length) return '';
@@ -105,7 +112,7 @@
   const idSeguro = (s) => String(s).replace(/[^\w-]/g, '_');
 
   window.RC.ui = {
-    $, esc, toast, copiar, otrosNombres, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas,
+    $, esc, toast, copiar, otrosNombres, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas, botonSolucionado,
     personas, vacio, imprimir, idSeguro,
   };
 })();

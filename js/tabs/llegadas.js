@@ -87,10 +87,14 @@
           <ul class="cmp-lista">${d.sinUlysses.map((sm) => item('gris', ladoSM(sm))).join('')}</ul></div></section>`;
         return h;
       }
-      const reds = d.faltanEnUlysses.length + d.canceladas.filter((x) => x.activaEnUlysses).length + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
+      const reds = d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses).length + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto).length;
       if (!reds && !d.faltanEnSiteMinder.length) h += '<p class="todo-ok">✓ Todo cuadra entre SiteMinder y Ulysses.</p>';
       h += grupo('rojo', 'En SiteMinder y no en Ulysses: posible reserva no volcada',
-        d.faltanEnUlysses.map((x) => item('rojo', ladoSM(x.sm), 'Buscar el email y crear la reserva en Ulysses.')), true);
+        d.faltanEnUlysses.map((x) => {
+          const id = `falta|${x.sm.ref}`;
+          const ok = !!T.estadoAlerta(id);
+          return item(ok ? 'verde' : 'rojo', ladoSM(x.sm), `${ok ? '' : 'Buscar el email y crear la reserva en Ulysses. '}${ui.botonSolucionado(id)}`);
+        }), true);
       h += grupo('ambar', 'En Ulysses y no en SiteMinder: reservas manuales, teléfono o sin canal',
         d.faltanEnSiteMinder.map((x) => item('ambar', ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
       h += grupo('rojo', 'Canceladas en SiteMinder que siguen activas en Ulysses',
@@ -181,9 +185,10 @@
           const r = a.r;
           const tick = T.marcas.ticks.has(r.loc);
           const id = `tick-${ui.idSeguro(r.loc)}`;
+          const solucionada = T.alertaGestionada('sinAsignar', r.loc);
           const hab = r.habitacion
             ? `<span class="num-hab">${esc(r.habitacion)}</span>`
-            : a.especialSinAsignar ? '<span class="sin-hab">SIN ASIGNAR</span>' : '<span class="hab-libre">sin nº</span>';
+            : a.especialSinAsignar && !solucionada ? '<span class="sin-hab">SIN ASIGNAR</span>' : '<span class="hab-libre">sin nº</span>';
           return `<tr class="${pendientes(a).some((x) => x.nivel === 'rojo') ? 'con-rojo' : ''}${tick ? ' es-revisada' : ''}">
             <td class="c-rev"><label class="revisada" for="${id}"><input type="checkbox" id="${id}" data-act="tick" data-loc="${esc(r.loc)}"${tick ? ' checked' : ''}><span class="sr-only">Tick</span></label></td>
             <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>${botonesCopia(r, refSM.get(r.locBase))}</span></td>

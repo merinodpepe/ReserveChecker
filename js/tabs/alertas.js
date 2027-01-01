@@ -1,5 +1,5 @@
 /*
- * Turno de noche · Pestaña «Alertas»: lo que hay que mirar sí o sí, ordenado, con «Resuelta» y enlace a su sitio.
+ * Turno de noche · Pestaña «Alertas»: lo que hay que mirar sí o sí, ordenado, con «Solucionado» y enlace a su sitio.
  */
 (function () {
   'use strict';
@@ -19,7 +19,8 @@
   function botones(T, id) {
     const estado = T.estadoAlerta(id);
     const boton = (valor, texto) => `<button type="button" class="btn btn-secundario btn-mini" data-act="gestionar-alerta" data-id="${esc(id)}" data-estado="${valor}">${texto}</button>`;
-    return estado ? `<span class="sub">${estado === 'corregido' ? '✓ Corregido' : 'No solucionable'} ${boton('', 'Reabrir')}</span>` : `<span class="al-enlaces">${boton('corregido', 'Corregido')}${boton('no-solucionable', 'No solucionable')}</span>`;
+    if (estado === 'no-solucionable') return `<span class="sub">No solucionable ${boton('', 'Reabrir')}</span>`;
+    return estado ? ui.botonSolucionado(id) : `<span class="al-enlaces">${ui.botonSolucionado(id)}${boton('no-solucionable', 'No solucionable')}</span>`;
   }
 
   function item(T, a, resuelta) {

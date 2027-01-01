@@ -147,6 +147,18 @@
     return Array.from(porRef.values()).flat();
   }
 
+  /**
+   * Una cancelación no se deshace: si algún archivo la trae cancelada (o todas sus habitaciones lo están),
+   * manda sobre otro exportado antes, se suban en el orden que se suban.
+   */
+  function fijarCanceladas(filas, lotes, habitaciones) {
+    const canceladas = new Set(lotes.flatMap((l) => l.filas).filter((r) => r.estado === 'cancelled').map((r) => r.ref).filter(Boolean));
+    const porRef = new Map();
+    for (const h of habitaciones || []) porRef.set(h.ref, (porRef.get(h.ref) ?? true) && h.estado === 'cancelled');
+    for (const [ref, todas] of porRef) if (todas && ref) canceladas.add(ref);
+    return filas.map((r) => (r.estado !== 'cancelled' && canceladas.has(r.ref) ? Object.assign({}, r, { estado: 'cancelled' }) : r));
+  }
+
   const TIPOS_NOVEDADES = [['canceladas', 'canceladaEn'], ['modificadas', 'modificadaEn'], ['reservadas', 'reservadaEn']];
   const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
@@ -189,7 +201,7 @@
   }
 
   return {
-    tipoNovedades, marcarParciales, combinarPorRef, refsDeSummary, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
+    tipoNovedades, marcarParciales, fijarCanceladas, combinarPorRef, refsDeSummary, LOC_RE, partirLoc, esLoc, esFecha, iso, txt, linea, num, entero, redondear, fechaDeNombre, moda,
     tokensNombre, claveNombre, parecidoNombre, producto, tarifa, baseFila, compararHabitacion, compararNombre,
   };
 });

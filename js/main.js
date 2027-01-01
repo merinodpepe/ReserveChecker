@@ -64,7 +64,7 @@
     sm: siteminderCombinado(), rooms: habitacionesCombinado(), arrivals: T.calc.arrivals,
   });
   function siteminderCombinado() {
-    return comun.combinarPorRef(T.informes.siteminder);
+    return comun.fijarCanceladas(comun.combinarPorRef(T.informes.siteminder), T.informes.siteminder, habitacionesCombinado());
   }
   function habitacionesCombinado() {
     return comun.combinarPorRef(T.informes.smrooms);
@@ -131,7 +131,8 @@
     const delTurno = T.llegadasDelTurno();
     T.calc.orden = delTurno ? reglas.orden.hojas({ llegadas: delTurno.filas, summary, sm: siteminderCombinado(), rooms: habitacionesCombinado(), dia: delTurno.fecha || T.diaOperativo() }) : [];
     T.calc.parejas = reglas.parejas.emparejarHojas(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas: conRef, dia: T.diaOperativo() });
-    T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas: conRef });
+    const faltan = new Set(T.calc.comparacion.fechas.flatMap((d) => d.faltanEnUlysses.map((x) => x.sm.ref)));
+    T.calc.cruce = reglas.cruce.cruzar(summary, { sm: siteminderCombinado(), rooms: habitacionesCombinado(), salidas: conRef, faltan });
     if (RC.reservasTab && RC.reservasTab.setDia) RC.reservasTab.setDia(T.diaOperativo());
     if (RC.reservasTab && RC.reservasTab.setLlegadas) RC.reservasTab.setLlegadas(todasLlegadas());
     if (RC.reservasTab && RC.reservasTab.setHasta) {
@@ -191,6 +192,7 @@
     return Object.assign({}, c, { fechas: c.fechas.map((d) => Object.assign({}, d, {
       faltanEnUlysses: d.faltanEnUlysses.filter((i) => !T.alertaGestionada('falta', i.sm.ref)),
       canceladas: d.canceladas.filter((i) => !(i.activaEnUlysses && T.alertaGestionada('cancelada', i.g.locBase))),
+      canceladasUlysses: d.canceladasUlysses.filter((i) => !T.alertaGestionada('cancelada', i.g.locBase)),
       coinciden: d.coinciden.map(precioOk), modificadas: d.modificadas.map(precioOk),
     })) });
   }
@@ -392,7 +394,7 @@
     badge('roomrack', rrR || rrPend, rrR ? 'rojo' : 'gris');
     let lleR = 0;
     for (const d of (c.comparacion && c.comparacion.fechas) || []) {
-      lleR += d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses && !T.alertaGestionada('cancelada', x.g.locBase)).length
+      lleR += d.faltanEnUlysses.filter((x) => !T.alertaGestionada('falta', x.sm.ref)).length + d.canceladas.filter((x) => x.activaEnUlysses && !T.alertaGestionada('cancelada', x.g.locBase)).length + d.canceladasUlysses.filter((x) => !T.alertaGestionada('cancelada', x.g.locBase)).length
         + d.coinciden.concat(d.modificadas).filter((x) => x.precio.distinto && !T.alertaGestionada('precio', x.g.locBase)).length;
     }
     lleR += (c.arrivals || []).filter((a) => (a.especialSinAsignar && !T.alertaGestionada('sinAsignar', a.r.loc)) || (a.twin1 && !T.alertaGestionada('twin', a.r.loc))).length;

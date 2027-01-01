@@ -29,3 +29,20 @@ test('un día que solo sale en booked on no da por ausentes las demás de Ulysse
   assert.deepEqual(dia.faltanEnSiteMinder, []);
   assert.equal(dia.faltanEnUlysses.length, 1);
 });
+
+test('una cancelación manda sobre un archivo anterior que la daba por activa', () => {
+  const comun = require('../js/informes/comun.js');
+  const nueva = { ref: 'A1', estado: 'cancelled' };
+  const vieja = { ref: 'A1', estado: 'booked' };
+  assert.equal(comun.fijarCanceladas([vieja], [{ filas: [nueva] }, { filas: [vieja] }], [])[0].estado, 'cancelled');
+  assert.equal(comun.fijarCanceladas([vieja], [{ filas: [vieja] }], [{ ref: 'A1', estado: 'cancelled' }])[0].estado, 'cancelled');
+  assert.equal(comun.fijarCanceladas([vieja], [{ filas: [vieja] }], [{ ref: 'A1', estado: 'cancelled' }, { ref: 'A1', estado: 'booked' }])[0].estado, 'booked');
+});
+
+test('cancelada en Ulysses y activa en SiteMinder no sale como «falta»', () => {
+  const canal = { id: 'booking', etiqueta: 'Booking' };
+  const anulada = { loc: 'WIL/00000001/000001', llegada: '2027-01-02', salida: '2027-01-02', titular: 'Ana Prueba', titularOriginal: 'Prueba, Ana', canal, total: 10, estancia: 1, estado: 'Cancelada' };
+  const d = L.comparar([sm('R', '2027-01-02')], { summary: [anulada], llegadas: [] }).fechas[0];
+  assert.equal(d.canceladasUlysses.length, 1);
+  assert.equal(d.noEnSummary.length + d.faltanEnUlysses.length, 0);
+});

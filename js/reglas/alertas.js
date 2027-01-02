@@ -56,13 +56,13 @@
         casadas.add(x.sm.ref);
         if (x.precio.distinto) {
           add('precio', x.g.locBase, { titulo: 'Precio distinto', quien: x.g.huesped, loc: x.g.locBase, ref: x.sm.ref, fecha: dia.fecha, tab: 'llegadas', modo: 'comparacion',
-            texto: `SiteMinder ${f.moneda(x.sm.total)} · Ulysses ${f.moneda(x.g.total)}` });
+            texto: `SiteMinder ${f.precioTexto(x.sm.total, x.sm.canalId)} · Ulysses ${f.moneda(x.g.total)}` });
         }
       }
       for (const x of dia.faltanEnUlysses) {
         if (enCasa(x.sm)) { casadas.add(x.sm.ref); continue; }
         add('falta', x.sm.ref, { titulo: 'En SiteMinder y no en Ulysses', quien: x.sm.titular, ref: x.sm.ref, fecha: dia.fecha, tab: 'llegadas', modo: 'comparacion',
-          texto: `${x.sm.canalSM} · ${corta(x.sm.llegada)} → ${corta(x.sm.salida)}${x.sm.total === null ? '' : ` · ${f.moneda(x.sm.total)}`}. SiteMinder la da por activa (no trae cancelación) y no está en las Llegadas de Ulysses de ese día: buscar el email y crearla, o comprobar si se canceló.` });
+          texto: `${x.sm.canalSM} · ${corta(x.sm.llegada)} → ${corta(x.sm.salida)}${x.sm.total === null ? '' : ` · ${f.precioTexto(x.sm.total, x.sm.canalId)}`}. SiteMinder la da por activa (no trae cancelación) y no está en las Llegadas de Ulysses de ese día: buscar el email y crearla, o comprobar si se canceló.` });
       }
       for (const x of dia.canceladasUlysses || []) {
         casadas.add(x.sm.ref);

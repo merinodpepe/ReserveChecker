@@ -375,6 +375,18 @@ main { max-width: 1500px; margin: 0 auto; padding: 1rem; }
 /* El precio, grande y con todo el contraste: es lo que se busca de un vistazo. */
 .lista .ti-pago .importe, .lista .t-pago .importe { font-size: 1.45rem; font-weight: 800; color: var(--texto); line-height: 1.2; white-space: nowrap; }
 .lista .ti-pago .pago-neutro > span:first-child, .lista .t-pago .pago-neutro > span:first-child { font-size: 1.3rem; font-weight: 800; color: var(--texto); }
+/* El precio se ve igual en todas las pestañas; en Hotelbeds, el normal y el de −18 % juntos. */
+.precio-v { font-size: 1.2rem; font-weight: 800; color: var(--texto); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.25; }
+.alerta .precio-v, .guia-avisos .precio-v, .dif .precio-v { color: inherit; font-size: 1.1rem; }
+.precios { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 .6rem; max-width: 100%; }
+.precio-hb { white-space: nowrap; font-size: .85rem; font-weight: 700; color: var(--texto-2); }
+.lista .ti-pago .precio-v, .lista .t-pago .precio-v { font-size: 1.45rem; }
+.lista .ti-pago .precios, .lista .t-pago .precios { flex-direction: column; align-items: flex-start; }
+.lista .importe-sub .precio-v { font-size: 1.15rem; }
+.lista .ti-pago .precio-hb, .lista .t-pago .precio-hb { display: flex; flex-direction: column; }
+.rack-precio { margin: 0; }
+.rack-precio .precio-v { font-size: 1.5rem; }
+.reserva.estado-cancelada .precio-v { text-decoration: line-through; color: var(--texto-3); }
 /* Revisada: se apaga un poco, pero el nombre y «Directo · P.D / DINERS» se siguen leyendo enteros. */
 .reserva.es-revisada td:not(.c-rev):not(.c-det), .tarjeta.es-revisada > :not(.t-pie):not(.t-arriba):not(.ti-titular):not(.ti-rev):not(.ti-lado):not(.ti-pago):not(.t-grid), .tarjeta.es-revisada .ti-enlaces, .tarjeta.es-revisada .t-grid > :not(.t-pago) { opacity: .7; }
 .fila-detalle td { padding-top: 0; }

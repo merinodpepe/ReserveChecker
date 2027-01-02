@@ -128,6 +128,24 @@
     return isFinite(n) ? n : 0;
   }
 
+  /**
+   * Hotelbeds: las dos cifras, { normal, rebajado } (rebajado = normal menos el 18 %). Si el total ya es
+   * el de SiteMinder con el 18 % quitado, el normal es el de SiteMinder. null en los demás canales.
+   */
+  function hotelbeds(total, canalId, totalSM) {
+    if (canalId !== 'hotelbeds' || typeof total !== 'number' || !Number.isFinite(total) || total <= 0) return null;
+    const factor = deps.config.HOTELBEDS.factor;
+    const c = (n) => Math.round(n * 100) / 100;
+    if (typeof totalSM === 'number' && Math.abs(c(totalSM * factor) - total) <= deps.config.TOLERANCIA_PRECIO) return { normal: totalSM, rebajado: total };
+    return { normal: total, rebajado: c(total * factor) };
+  }
+
+  /** El precio en texto; en Hotelbeds, los dos: '150,10 € (−18 %: 123,08 €)'. */
+  function precioTexto(total, canalId, totalSM) {
+    const hb = hotelbeds(total, canalId, totalSM);
+    return hb ? `${moneda(hb.normal)} (−18 %: ${moneda(hb.rebajado)})` : moneda(total);
+  }
+
   /** Número → '1.234,50 €' (es-ES, con separador de miles siempre). */
   function moneda(n) {
     if (n === null) return '¿?'; // dato que no se ha podido leer
@@ -197,7 +215,7 @@
 
   return {
     parseFecha, diaNum, diasEntre, isoHoy, diaSemana, fechaCorta, etiquetaDia, etiquetaMes,
-    parseImporte, moneda, clave, normalizarNombre, normalizarCanal, parseOcupacion, entero, escapeHtml,
+    parseImporte, moneda, hotelbeds, precioTexto, clave, normalizarNombre, normalizarCanal, parseOcupacion, entero, escapeHtml,
     MESES,
   };
 });

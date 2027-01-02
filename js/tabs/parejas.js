@@ -42,7 +42,7 @@
   function htmlReserva(r) {
     const ref = `<button type="button" class="loc" data-act="copiar" data-texto="${esc(r.ref)}" title="Copiar la referencia">${esc(r.ref)} <span aria-hidden="true">⧉</span></button>`;
     return `<b class="titular">${esc(r.nombres[0])}</b>${r.nombres.length > 1 ? ` <span class="sub">(+${r.nombres.length - 1})</span>` : ''}
-      <span class="sub">${esc(r.canal)} · ${dm(r.llegada)} → ${dm(r.salida)}${r.total === null ? '' : ` · ${f.moneda(r.total)}`}</span>
+      <span class="sub">${esc(r.canal)} · ${dm(r.llegada)} → ${dm(r.salida)}${r.total === null ? '' : ` · ${ui.precio(r.total, r.canalId)}`}</span>
       <span class="pj-ref">${ref}${r.locBase && r.locBase !== r.ref ? ` <span class="sub">${esc(r.locBase)}</span>` : ''}</span>`;
   }
 

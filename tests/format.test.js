@@ -98,3 +98,12 @@ test('enlace de Factura Créditos', () => {
   assert.ok(u.includes('reservationId%22:119685,%22reservationRoomStayId%22:123790'));
   assert.equal(cfg.enlaceFacturaCreditos('x'), null);
 });
+
+test('Hotelbeds: salen el precio normal y el de −18 %', () => {
+  assert.deepEqual(f.hotelbeds(150.1, 'hotelbeds'), { normal: 150.1, rebajado: 123.08 });
+  // Ulysses ya trae el rebajado: el normal es el de SiteMinder.
+  assert.deepEqual(f.hotelbeds(123.08, 'hotelbeds', 150.1), { normal: 150.1, rebajado: 123.08 });
+  assert.equal(f.precioTexto(150.1, 'hotelbeds'), '150,10 € (−18 %: 123,08 €)');
+  assert.equal(f.precioTexto(150.1, 'booking'), '150,10 €');
+  assert.equal(f.hotelbeds(null, 'hotelbeds'), null);
+});

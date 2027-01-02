@@ -56,7 +56,7 @@
     return `<article class="ficha">
       <b>${esc(r.habitacion || 'Sin asignar')} · ${esc(r.huesped)}</b> ${copia(r.loc)} ${copia(r.otaRef)} ${folio(r.loc)}
       <p>${esc(r.canal.nombre)} · ${esc(r.productoNombre || r.producto || '?')} · ${esc(pago.texto)} · ${noRef == null ? 'Tarifa ?' : noRef ? 'NRF' : 'General'}${desayuno ? ' · Desayuno' : ''}
-      · Saldo reserva ${Number.isFinite(r.pendiente) ? f.moneda(r.pendiente) : '?'} · Salida ${f.fechaCorta(r.salida)}</p>
+      ${r.total > 0 ? `· Total ${window.RC.ui.precio(r.total, r.canal.id)}` : ''} · Saldo reserva ${Number.isFinite(r.pendiente) ? window.RC.ui.precio(r.pendiente) : '?'} · Salida ${f.fechaCorta(r.salida)}</p>
       ${pago.avisos?.length ? '<p>' + pago.avisos.map(a => esc(a.texto)).join(' · ') + '</p>' : ''}
       <p>Tasas estimadas · ${r.adultos + r.juniors} adultos y juniors × ${r.noches || '?'} noches × ${f.moneda(config.TASA.porPersonaNoche)} = <b>${total > 0 ? f.moneda(total / 100) : '?'}</b></p>
       <form data-entrada="${esc(idEntrada(r))}" data-tasa="${total > 0 ? total : ''}">

@@ -28,7 +28,7 @@
     return `<li class="al-item${resuelta ? ' es-resuelta' : ''}">
       <div class="al-cab"><b class="al-tipo">${esc(a.titulo)}</b>${a.fecha ? `<span class="al-cuando">${esc(cuando(a))}</span>` : ''}</div>
       <p class="al-quien"><strong>${esc(a.quien || '(sin nombre)')}</strong>${a.hab ? ` · hab. ${esc(a.hab)}` : ''}</p>
-      <p class="al-texto">${esc(a.texto)}</p>
+      <p class="al-texto">${ui.importes(esc(a.texto))}</p>
       <div class="al-pie">
         ${botones(T, a.id)}
         <span class="al-enlaces">${a.loc ? copiar(a.loc, 'localizador') : ''}${url ? copiar(url, 'el enlace de Ulysses', 'loc-enlace') : ''}${a.ref ? copiar(a.ref, 'la referencia del canal', 'loc-ref') : ''}

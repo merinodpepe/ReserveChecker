@@ -54,6 +54,16 @@
   /** Color de crédito del canal (Expedia, HB, Corte Inglés) para «CR» y «Girar»; '' en el resto. */
   const claseCR = (canal) => (canal && ['expedia', 'hotelbeds', 'corteingles'].includes(canal.id) ? ` cr-${canal.id}` : '');
 
+  /** Un precio, grande. En Hotelbeds salen los dos: el normal y con el 18 % quitado. */
+  function precio(total, canalId, totalSM) {
+    const grande = (n) => `<b class="precio-v">${f.moneda(n)}</b>`;
+    const hb = f.hotelbeds(total, canalId, totalSM);
+    return hb ? `<span class="precios">${grande(hb.normal)} <span class="precio-hb">−18 % ${grande(hb.rebajado)}</span></span>` : grande(total);
+  }
+
+  /** En un texto ya escapado, los importes en grande. */
+  const importes = (html) => html.replace(/−?\d{1,3}(?:\.\d{3})*,\d{2} €/g, '<b class="precio-v">$&</b>');
+
   /** Chip grande de forma de pago (BKT / P.D / DINERS / CR / ?). */
   function chipPago(pago, grande, canal) {
     const titulo = pago.motivos.length ? pago.motivos.join(' · ') : (pago.pista || 'Sin señal de pago');
@@ -83,7 +93,7 @@
   /** Lista de avisos/alertas [{nivel, texto}]. */
   function listaAlertas(lista) {
     if (!lista || !lista.length) return '';
-    return `<ul class="alertas">${lista.map((a) => `<li class="alerta alerta-${esc(a.nivel)}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>`;
+    return `<ul class="alertas">${lista.map((a) => `<li class="alerta alerta-${esc(a.nivel)}"><span class="alerta-texto">${importes(esc(a.texto))}</span></li>`).join('')}</ul>`;
   }
 
   function personas(r) {
@@ -113,6 +123,6 @@
 
   window.RC.ui = {
     $, esc, toast, copiar, otrosNombres, plural, sumarDias, chipPago, claseCR, chipCanal, chipCredito, chipNoRef, chipDes, listaAlertas, botonSolucionado,
-    personas, vacio, imprimir, idSeguro,
+    precio, importes, personas, vacio, imprimir, idSeguro,
   };
 })();

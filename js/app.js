@@ -333,15 +333,20 @@
     return `<span class="personas"><span class="pers-a"><b>${r.adultos}</b> ${r.adultos === 1 ? 'adulto' : 'adultos'}</span>${nin}</span>`;
   }
 
+  const totalSM = (r) => { const it = itemCruce(r); return it ? it.e.total : null; };
+  const htmlPrecio = (r) => window.RC.ui.precio(r.total, r.canal.id, totalSM(r));
+
   function htmlPago(r) {
     const e = rules.etiquetaPago(r);
     if (!e) {
+      const hb = f.hotelbeds(r.total, r.canal.id, totalSM(r));
+      if (hb) return `${htmlPrecio(r)}<span class="importe-sub">pagado ${r.pagado === null ? '—' : f.moneda(r.pagado)}</span>`;
       return `<span class="pago-neutro"><span>Total ${f.moneda(r.total)}</span><span>Pagado ${r.pagado === null ? '—' : f.moneda(r.pagado)}</span></span>`;
     }
     if (e.texto === 'P.D') {
-      return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">P.D</span> <span class="importe">${r.balance === null ? '—' : f.moneda(r.balance)}</span><span class="importe-sub">pendiente de ${f.moneda(r.total)}</span>`;
+      return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">P.D</span> <span class="importe">${r.balance === null ? '—' : f.moneda(r.balance)}</span><span class="importe-sub">pendiente de ${r.balance === r.total ? f.moneda(r.total) : htmlPrecio(r)}</span>`;
     }
-    return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">${esc(e.texto)}</span> <span class="importe">${f.moneda(r.total)}</span>`;
+    return `<span class="chip pago pago-${e.nivel}" title="${esc(e.titulo)}">${esc(e.texto)}</span> <span class="importe">${f.moneda(r.total)}</span>`; // Hotelbeds nunca es directa
   }
 
   /** Avisos menores (segmento, SELF): solo una chapa pequeña, sin colorear la fila. */
@@ -394,7 +399,7 @@
       : '<span class="sin-ref" title="Sale al subir el informe de SiteMinder que la incluya">Ref. del canal: no sale en los informes</span>';
   }
   function htmlAvisosCruce(avisos) {
-    return `<ul class="alertas alertas-cruce">${avisos.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>`;
+    return `<ul class="alertas alertas-cruce">${avisos.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${window.RC.ui.importes(esc(a.texto))}</span></li>`).join('')}</ul>`;
   }
   /** Chips (No ref, Des+) y avisos del cruce de una reserva. */
   function htmlCruce(r) {
@@ -580,7 +585,7 @@
       ['Llegada → salida', `${f.fechaCorta(r.llegada)} → ${f.fechaCorta(r.salida) || '—'}`],
       ['Noches (PMS)', `${r.nochesHab} noches-habitación`],
       ['Precio noche/hab.', r.precioNoche !== null ? f.moneda(r.precioNoche) : '—'],
-      ['Total · Pagado · Balance', `${f.moneda(r.total)} · ${r.pagado === null ? '—' : f.moneda(r.pagado)} · ${r.balance === null ? '—' : f.moneda(r.balance)}`],
+      ['Total · Pagado · Balance', `${htmlPrecio(r)} · ${r.pagado === null ? '—' : f.moneda(r.pagado)} · ${r.balance === null ? '—' : f.moneda(r.balance)}`],
       ['Pensión', esc(r.pension || '—')],
       ['Tarifa', esc(r.periodoTarifa || '—')],
       ['Booker', esc(r.booker || '—')],
@@ -1173,7 +1178,7 @@
         ${dato('Canal', chipCanal(r) + chipsExtra(r))}
         ${dato('Tarifa', esc(r.periodoTarifa || '—'))}
         ${dato('Pago', htmlPago(r))}
-        ${dato('Total · Pagado · Balance', `${f.moneda(r.total)} · ${f.moneda(r.pagado)} · ${f.moneda(r.balance)}`)}
+        ${dato('Total · Pagado · Balance', `${htmlPrecio(r)} · ${f.moneda(r.pagado)} · ${f.moneda(r.balance)}`)}
         ${r.booker && r.canal.id === 'empresa' ? dato('Booker', esc(r.booker)) : ''}
       </div>
       ${htmlMenores(r)}

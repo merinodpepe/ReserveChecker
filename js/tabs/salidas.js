@@ -9,7 +9,7 @@
   function filaPintada(a) {
     const r = a.r;
     const cls = [a.credito ? `fila-credito fila-credito-${a.credito.clase}` : '', a.alertas.some((x) => x.nivel === 'rojo') ? 'con-rojo' : a.alertas.length ? 'con-ambar' : ''].join(' ');
-    const importes = `<span class="imp"><span>Total ${f.moneda(r.total)}</span><span>Folio ${f.moneda(r.folio)}</span>` +
+    const importes = `<span class="imp"><span>Total ${ui.precio(r.total, r.canal.id)}</span><span>Folio ${f.moneda(r.folio)}</span>` +
       `<span class="${r.pendiente > 0.004 ? 'imp-pend' : 'imp-ok'}">Pendiente ${f.moneda(r.pendiente)}</span></span>`;
     const notas = a.notas.length ? `<p class="notas-utiles">${a.notas.map(esc).join(' · ')}</p>` : '';
     const pets = a.peticiones.length ? `<p class="peticiones">${a.peticiones.map((p) => `<span class="chip chip-gris">${esc(p)}</span>`).join('')}</p>` : '';
@@ -87,7 +87,7 @@
           ${creditos.map((c) => {
             const fra = T.marcas.facturas.get(c.loc) || '';
             const error = window.RC.reglas.salidas.validarFactura(fra);
-            return `<tr><td class="c-hab-num">${esc(c.habitacion)}</td><td>${esc(c.huesped)}</td><td>${ui.chipCredito(c.canal)}</td><td class="importe">${f.moneda(c.importe)}</td>
+            return `<tr><td class="c-hab-num">${esc(c.habitacion)}</td><td>${esc(c.huesped)}</td><td>${ui.chipCredito(c.canal)}</td><td class="importe">${ui.precio(c.importe, c.canal && c.canal.id)}</td>
               <td><input type="text" class="input-fra" data-act="factura" data-loc="${esc(c.loc)}" value="${esc(fra)}" placeholder="FO…" autocomplete="off" spellcheck="false" aria-label="Factura de ${esc(c.huesped)}">
               <span class="fra-error" data-fra-error="${esc(c.loc)}">${error ? esc(error) : ''}</span></td></tr>`;
           }).join('')}</tbody></table></div>` : '<p class="todo-ok">✓ Ninguna salida a crédito.</p>'}

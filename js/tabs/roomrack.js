@@ -79,6 +79,7 @@
         <span class="rack-salida rack-salida-${esc(a.salida.clase)}">${esc(a.salida.texto)}</span>
       </header>
       <h3 class="rack-nombre">${esc(r.huesped)}</h3>
+      ${r.total > 0 ? `<p class="rack-precio">${ui.precio(r.total, r.canal.id, cr ? cr.e.total : null)}</p>` : ''}
       <div class="welcome" aria-label="Para el welcome">
         ${ui.chipPago(a.pago, true, r.canal)}
         ${r.tarifaBooking ? `<span class="wel ${a.noRef ? 'wel-noref' : a.noRef === null ? 'chip-ambar' : 'chip-gris'}" title="${esc(r.tarifaBooking.fuente)}">${a.noRef === null ? 'Tarifa ?' : a.noRef ? 'No ref' : 'General'}</span>` : hayNoRef(a, T) ? `<span class="wel wel-noref"${!a.noRef ? ' title="Según la tarifa de SiteMinder"' : ''}>No ref</span>` : ''}

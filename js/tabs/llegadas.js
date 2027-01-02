@@ -14,7 +14,7 @@
     return `<div class="lado lado-sm"><span class="lado-titulo">SiteMinder</span>
       <b>${esc(sm.titular)}</b>${sm.nombres.length > 1 ? ` <span class="sub">(+${sm.nombres.length - 1})</span>` : ''}
       <span class="sub">${esc(sm.canalSM)}${sm.afiliado && sm.afiliado !== sm.canalSM ? ` · ${esc(sm.afiliado)}` : ''} · ${esc(sm.ref)} · ${fechaSM(sm)}</span>
-      <span class="importe">${f.moneda(sm.total)}</span></div>`;
+      ${ui.precio(sm.total, sm.canalId)}</div>`;
   }
   /**
    * Cancelada en SiteMinder y ya fuera de Ulysses: todo lo que se sabe y, con un clic, lo que se pega en el
@@ -46,22 +46,22 @@
       <div class="copias">${sm.ref ? boton(sm.ref, 'la referencia') : ''}${copias.map((n) => boton(n, 'el nombre')).join('')}</div>
       ${ui.otrosNombres(otros)}
       <span class="sub">${datos.map(esc).join(' · ')}</span>
-      <span class="importe">${f.moneda(sm.total)}</span></div>`;
+      ${ui.precio(sm.total, sm.canalId)}</div>`;
   }
-  function ladoU(g) {
+  function ladoU(g, totalSM) {
     const loc = g.fuente === 'llegadas' ? g.filas.map((r) => r.loc).join(', ') : g.locBase;
     const habs = g.fuente === 'llegadas' ? g.filas.map((r) => r.habitacion).filter(Boolean).join(', ') : '';
     return `<div class="lado lado-u"><span class="lado-titulo">Ulysses${g.fuente === 'summary' ? ' (summary)' : ''}</span>
       <b>${esc(g.huesped)}</b> ${ui.chipCanal(g.canal)}
       <span class="sub">${esc(loc)}${g.habitaciones > 1 ? ` · ${g.habitaciones} habitaciones` : ''}${habs ? ` · hab. ${esc(habs)}` : ''} · ${f.fechaCorta(g.llegada).slice(0, 5)} → ${g.salida ? f.fechaCorta(g.salida).slice(0, 5) : '¿?'}</span>
-      <span class="importe">${f.moneda(g.total)}</span></div>`;
+      ${ui.precio(g.total, g.canal.id, totalSM)}</div>`;
   }
   function precio(p) {
     if (!p) return '';
     let h = p.distinto
-      ? `<span class="dif dif-rojo">Diferencia ${f.moneda(p.diferencia)}</span>`
+      ? `<span class="dif dif-rojo">Diferencia ${ui.precio(p.diferencia)}</span>`
       : '<span class="dif dif-ok">Precio igual</span>';
-    if (p.hotelbeds) h += `<span class="dif dif-ambar" title="Factor ${p.hotelbeds.factor} (por confirmar)">× ${String(p.hotelbeds.factor).replace('.', ',')} = ${f.moneda(p.hotelbeds.conDescuento)} · ${esc(p.hotelbeds.aviso)}</span>`;
+    if (p.hotelbeds) h += `<span class="dif dif-ambar" title="Factor ${p.hotelbeds.factor} (por confirmar)">${esc(p.hotelbeds.aviso)}</span>`;
     return `<div class="precio">${h}</div>`;
   }
   const estadoChip = (clase, texto) => `<span class="chip chip-sm chip-${clase} cmp-estado">${texto}</span>`;
@@ -105,20 +105,20 @@
       h += grupo('ambar', 'En Ulysses y no en SiteMinder: reservas manuales, teléfono o sin canal',
         d.faltanEnSiteMinder.map((x) => item('ambar', estadoChip('ambar', 'Activa en Ulysses') + ladoU(x.g), 'Comprobar que es una reserva manual correcta.')), true);
       h += grupo('rojo', 'Canceladas en SiteMinder que siguen activas en Ulysses',
-        d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, 'Verifica la referencia y el estado en Ulysses antes de cancelar.')), true);
+        d.canceladas.filter((x) => x.activaEnUlysses).map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g, x.sm.total)}</div>`, 'Verifica la referencia y el estado en Ulysses antes de cancelar.')), true);
       h += grupo('gris', 'Canceladas en SiteMinder (ya no están en Ulysses)',
         d.canceladas.filter((x) => !x.activaEnUlysses).map((x) => item('gris', estadoChip('gris', 'CANCELADA') + canceladaSM(x.sm, porRef.get(x.sm.ref)), 'Buscar el email de cancelación y llevar a facturas viejas.')), true);
       h += grupo('rojo', 'Canceladas en Ulysses que SiteMinder da por activas',
         d.canceladasUlysses.map((x) => {
           const id = `cancelada|${x.g.locBase}`;
           const ok = !!T.estadoAlerta(id);
-          return item(ok ? 'verde' : 'rojo', `${estadoChip('rojo', 'CANCELADA en Ulysses')}<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>`, `${ok ? '' : 'Comprobar el email de cancelación. '}${ui.botonSolucionado(id)}`);
+          return item(ok ? 'verde' : 'rojo', `${estadoChip('rojo', 'CANCELADA en Ulysses')}<div class="par">${ladoSM(x.sm)}${ladoU(x.g, x.sm.total)}</div>`, `${ok ? '' : 'Comprobar el email de cancelación. '}${ui.botonSolucionado(id)}`);
         }), true);
       h += grupo('ambar', 'Modificadas en SiteMinder',
-        d.modificadas.map((x) => item(x.nivel, `${modif(x.sm)}<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
+        d.modificadas.map((x) => item(x.nivel, `${modif(x.sm)}<div class="par">${ladoSM(x.sm)}${ladoU(x.g, x.sm.total)}</div>${precio(x.precio)}`, 'Comprobar el cambio en el email.')), true);
       const difs = d.coinciden.filter((x) => x.precio.distinto);
-      h += grupo('rojo', 'Coinciden pero con distinto precio', difs.map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`)), true);
-      h += grupo('verde', 'Coinciden', d.coinciden.filter((x) => !x.precio.distinto).map((x) => item('verde', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g)}</div>${precio(x.precio)}`)), false);
+      h += grupo('rojo', 'Coinciden pero con distinto precio', difs.map((x) => item('rojo', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g, x.sm.total)}</div>${precio(x.precio)}`)), true);
+      h += grupo('verde', 'Coinciden', d.coinciden.filter((x) => !x.precio.distinto).map((x) => item('verde', `<div class="par">${ladoSM(x.sm)}${ladoU(x.g, x.sm.total)}</div>${precio(x.precio)}`)), false);
       h += grupo('gris', 'En SiteMinder y no en el summary (sube el Listado de Llegadas de ese día para confirmar)',
         d.noEnSummary.map((x) => item('gris', ladoSM(x.sm))), false);
       return h + '</section>';
@@ -207,7 +207,7 @@
             <td><span class="titular">${esc(r.huesped)}</span><span class="sub"><button type="button" class="loc" data-act="copiar" data-texto="${esc(r.loc)}">${esc(r.loc)} <span aria-hidden="true">⧉</span></button>${botonesCopia(r, refSM.get(r.locBase))}</span></td>
             <td><span class="tipo-hab">${esc(r.productoNombre || '¿tipo?')}</span> ${hab}</td>
             <td>${ui.personas(r)}</td>
-            <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')} · ${f.moneda(r.total)}</span></td>
+            <td>${ui.chipCanal(r.canal)}<span class="sub">${esc(r.tarifa.codigo || 'sin tarifa')}</span>${ui.precio(r.total, r.canal.id)}</td>
             <td class="c-fp">${ui.chipPago(a.pago, false, a.r.canal)} ${ui.chipNoRef(a.noRef)}${ui.chipDes(a.desayuno)}</td>
             <td>${esc(r.horaLlegada || '')}</td>
             <td class="c-alertas">${ui.listaAlertas(pendientes(a))}${['sinAsignar', 'twin'].filter((tipo) => tipo === 'sinAsignar' ? a.especialSinAsignar : a.twin1).map((tipo) => window.RC.tabs.alertas.botones(T, tipo + '|' + r.loc)).join('')}</td>
@@ -221,7 +221,7 @@
         const id = `dep-${ui.idSeguro(a.r.loc)}`;
         const hecho = T.marcas.depositos.has(a.r.loc);
         return `<li class="${hecho ? 'es-revisada' : ''}"><label for="${id}"><input type="checkbox" id="${id}" data-act="deposito" data-loc="${esc(a.r.loc)}"${hecho ? ' checked' : ''}>
-          <b>${esc(a.r.huesped)}</b> ${a.r.habitacion ? `· hab. ${esc(a.r.habitacion)}` : ''} · ${f.moneda(a.r.total)} <span class="chip ${a.deposito.cuando === 'ya' ? 'chip-rojo' : 'chip-ambar'}">${esc(a.deposito.texto)}</span></label>${botonPagos(a.r)}</li>`;
+          <b>${esc(a.r.huesped)}</b> ${a.r.habitacion ? `· hab. ${esc(a.r.habitacion)}` : ''} · ${ui.precio(a.r.total, a.r.canal.id)} <span class="chip ${a.deposito.cuando === 'ya' ? 'chip-rojo' : 'chip-ambar'}">${esc(a.deposito.texto)}</span></label>${botonPagos(a.r)}</li>`;
       }).join('')}</ul>` : '<p class="todo-ok">✓ Ninguna llegada necesita depósito.</p>'}</section>`;
     return h;
   }
@@ -260,7 +260,7 @@
   const fichaEn = (id, donde) => !!vista.ficha && vista.ficha.id === id && vista.ficha.donde === donde;
 
   function cuerpoFicha(d) {
-    return `<dl class="orden-datos">${d.datos.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    return `<dl class="orden-datos">${d.datos.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${ui.importes(esc(v))}</dd></div>`).join('')}</dl>
       ${d.habitaciones.length ? `<h5>Habitaciones</h5><ul>${d.habitaciones.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
       ${d.notas.length ? `<h5>Notas</h5>${d.notas.map((x) => `<p class="orden-nota">${esc(x)}</p>`).join('')}` : ''}`;
   }
@@ -565,7 +565,7 @@
       const conflicto = entradas.length || filas.length > anuladas.length || (e && e.estado !== 'cancelled');
       const locs = new Set([...filas.map(r => r.loc), ...entradas.map(a => a.r.loc)]);
       const enlaces = Array.from(locs, loc => `${copia(loc)} ${copia(config.enlaceUlysses(loc), 'Copiar enlace Ulysses')}`).join(' ');
-      const datos = anuladas.map(r => `<p>Ulysses · ${esc(r.titular)} · ${esc(r.canal.nombre)} · ${esc(r.tipoHab)} · ${f.fechaCorta(r.llegada)} → ${f.fechaCorta(r.salida)} · ${f.moneda(r.total)}</p>`).join('');
+      const datos = anuladas.map(r => `<p>Ulysses · ${esc(r.titular)} · ${esc(r.canal.nombre)} · ${esc(r.tipoHab)} · ${f.fechaCorta(r.llegada)} → ${f.fechaCorta(r.salida)} · ${ui.precio(r.total, r.canal.id)}</p>`).join('');
       fichas.push({ hoy, fecha, html: `<article class="ficha">
         <b>${parcial ? 'Habitación cancelada o estados distintos' : 'Cancelada'}${hoy ? ' hoy' : fecha ? '' : ' · fecha de cancelación desconocida'}</b>
         ${conflicto ? '<p class="orden-cancelada">Revisar antes de apartar la hoja. Hay una entrada o estados distintos para esta referencia.</p>' : ''}

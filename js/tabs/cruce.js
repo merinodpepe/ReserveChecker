@@ -17,8 +17,10 @@
     return url ? `<button type="button" class="loc loc-enlace" data-act="copiar" data-texto="${esc(url)}" title="Copiar el enlace de Ulysses"><span>Enlace</span><span class="loc-icono" aria-hidden="true">⧉</span></button>` : '';
   };
   const avisos = (lista) => (lista && lista.length
-    ? `<ul class="alertas alertas-cruce">${lista.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${esc(a.texto)}</span></li>`).join('')}</ul>` : '');
+    ? `<ul class="alertas alertas-cruce">${lista.map((a) => `<li class="alerta alerta-${a.nivel}"><span class="alerta-texto">${ui.importes(esc(a.texto))}</span></li>`).join('')}</ul>` : '');
   const fechas = (a, b) => `${f.fechaCorta(a)} → ${f.fechaCorta(b) || '—'}`;
+
+  const conPrecio = (x) => `${fechas(x.g.llegada, x.g.salida)} · ${f.precioTexto(x.g.total, x.g.canalId, x.e.total)}`;
 
   const modificada = (e) => (e.estado === 'modified' || e.modificadaEn
     ? [{ texto: `MODIFICADA${e.modificadaEn ? ` el ${f.fechaCorta(e.modificadaEn.slice(0, 10)).slice(0, 5)}` : ''}`, clase: 'ambar' }] : []);
@@ -28,7 +30,7 @@
     return `<li class="cruce-fila">
       <div class="cruce-quien"><strong>${esc(titulo)}</strong> ${loc ? botonCopiar(loc, 'localizador') : ''} ${enlace(loc)} ${ref ? botonRef(ref, canal) : ''}
         ${(chips || []).map((c) => `<span class="chip chip-sm chip-${c.clase}" ${c.clase === 'noref' || c.clase === 'desayuno' ? 'title="Según la tarifa de SiteMinder"' : ''}>${esc(c.texto)}</span>`).join('')}</div>
-      ${sub ? `<div class="cruce-sub">${esc(sub)}</div>` : ''}${ok ? '' : avisos(lista)}${id ? ui.botonSolucionado(id) : ''}</li>`;
+      ${sub ? `<div class="cruce-sub">${ui.importes(esc(sub))}</div>` : ''}${ok ? '' : avisos(lista)}${id ? ui.botonSolucionado(id) : ''}</li>`;
   }
   function grupo(titulo, n, cuerpo, abierto) {
     return n ? `<details class="cruce-grupo"${abierto ? ' open' : ''}><summary>${titulo} <span class="cuenta">${n}</span></summary><ul class="cruce-lista">${cuerpo}</ul></details>` : '';
@@ -73,10 +75,10 @@
       </div>
       ${hint.map((h) => `<p class="cruce-hint">${esc(h)}</p>`).join('')}
       ${nada ? '<p class="todo-ok">✓ Todo coincide con SiteMinder.</p>' : ''}
-      ${grupo('Con diferencias', dif.length, dif.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), x.avisos, x.chips.concat(modificada(x.e)))).join(''), true)}
-      ${grupo('En SiteMinder y no en el summary', sinSummary.length, sinSummary.map((x) => fila(x.e.titular, '', x.ref, x.e.canalSM, `${fechas(x.e.llegada, x.e.salida)}${x.e.total !== null ? ` · ${f.moneda(x.e.total)}` : ''}`, [{ nivel: x.nivel, texto: x.texto }], [x.cancelada ? { texto: 'CANCELADA', clase: 'gris' } : { texto: 'Activa en SiteMinder', clase: 'ambar' }].concat(x.cancelada ? [] : modificada(x.e)), x.nivel === 'rojo' ? `falta|${x.ref}` : '')).join(''), true)}
-      ${grupo('En el summary y no en SiteMinder', sinSM.length, sinSM.map((x) => fila(x.g.huesped, x.g.locBase, '', '', `${fechas(x.g.llegada, x.g.salida)} · ${x.g.canal.etiqueta}`, [{ nivel: x.nivel, texto: x.texto }], [x.cancelada ? { texto: 'CANCELADA', clase: 'gris' } : { texto: 'Activa en Ulysses', clase: 'ambar' }])).join(''), sinSM.some((x) => x.nivel !== 'gris'))}
-      ${grupo('Coinciden (con referencia para copiar)', ok.length, ok.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, fechas(x.g.llegada, x.g.salida), null, x.chips.concat(modificada(x.e)))).join(''), false)}`;
+      ${grupo('Con diferencias', dif.length, dif.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, conPrecio(x), x.avisos, x.chips.concat(modificada(x.e)))).join(''), true)}
+      ${grupo('En SiteMinder y no en el summary', sinSummary.length, sinSummary.map((x) => fila(x.e.titular, '', x.ref, x.e.canalSM, `${fechas(x.e.llegada, x.e.salida)}${x.e.total !== null ? ` · ${f.precioTexto(x.e.total, x.e.canalId)}` : ''}`, [{ nivel: x.nivel, texto: x.texto }], [x.cancelada ? { texto: 'CANCELADA', clase: 'gris' } : { texto: 'Activa en SiteMinder', clase: 'ambar' }].concat(x.cancelada ? [] : modificada(x.e)), x.nivel === 'rojo' ? `falta|${x.ref}` : '')).join(''), true)}
+      ${grupo('En el summary y no en SiteMinder', sinSM.length, sinSM.map((x) => fila(x.g.huesped, x.g.locBase, '', '', `${fechas(x.g.llegada, x.g.salida)} · ${x.g.canal.etiqueta} · ${f.precioTexto(x.g.total, x.g.canalId)}`, [{ nivel: x.nivel, texto: x.texto }], [x.cancelada ? { texto: 'CANCELADA', clase: 'gris' } : { texto: 'Activa en Ulysses', clase: 'ambar' }])).join(''), sinSM.some((x) => x.nivel !== 'gris'))}
+      ${grupo('Coinciden (con referencia para copiar)', ok.length, ok.map((x) => fila(x.g.huesped, x.g.locBase, x.ref, x.e.canalSM, conPrecio(x), null, x.chips.concat(modificada(x.e)))).join(''), false)}`;
   }
 
   function enlazar() {

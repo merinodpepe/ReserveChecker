@@ -83,7 +83,7 @@ Es [MossSqCleaner](https://github.com/merinodpepe/MossSqCleaner) integrado en `m
 ### Por confirmar (ajustable en `js/config.js`)
 
 - **Tasa turística**: el folio esperado se calcula como total + 9,24 € × (adultos + juniors) × noches (`TASA`). No cuadra en todas las reservas de ejemplo, así que el aviso es ámbar y con tolerancia (`TASA.maxDiferencia`, 50 €).
-- **Hotelbeds**: se avisa de revisar el 18 % de descuento (`HOTELBEDS.factor`).
+- **Hotelbeds**: cada precio sale dos veces, el normal y con el 18 % quitado, y se avisa de revisar el descuento (`HOTELBEDS.factor`).
 - **Códigos de tarifa** (`BARNRSA`, `BARNRDES`, `BARSA`…): No ref y Des+ salen de `TARIFA`.
 - **Depósitos**: solo se piden para Booking (`DEPOSITOS.canales`).
 - **El Corte Inglés**: está como canal de crédito aunque no aparece en los ejemplos.

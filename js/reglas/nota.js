@@ -32,13 +32,13 @@
     const cmp = (d.comparacion && d.comparacion.fechas) || [];
     const dia = (x) => f.fechaCorta(x.fecha).slice(0, 5);
     add('SiteMinder: reservas que faltan en Ulysses', cmp.flatMap((x) => x.faltanEnUlysses
-      .map((i) => `${dia(x)} · ${i.sm.titular} (${i.sm.canalSM}, ${i.sm.ref}) ${f.moneda(i.sm.total)}`)));
+      .map((i) => `${dia(x)} · ${i.sm.titular} (${i.sm.canalSM}, ${i.sm.ref}) ${f.precioTexto(i.sm.total, i.sm.canalId)}`)));
     add('SiteMinder: canceladas que siguen activas en Ulysses', cmp.flatMap((x) => x.canceladas.filter((i) => i.activaEnUlysses)
       .map((i) => `${dia(x)} · ${i.sm.titular} (${i.sm.ref}) → cancelar ${i.g.locBase}`)));
     add('SiteMinder: canceladas en Ulysses que siguen activas en el canal', cmp.flatMap((x) => (x.canceladasUlysses || [])
       .map((i) => `${dia(x)} · ${i.sm.titular} (${i.sm.ref}) → comprobar ${i.g.locBase}`)));
     add('SiteMinder: diferencias de precio', cmp.flatMap((x) => x.coinciden.concat(x.modificadas).filter((i) => i.precio.distinto)
-      .map((i) => `${dia(x)} · ${i.sm.titular}: SiteMinder ${f.moneda(i.sm.total)} / Ulysses ${f.moneda(i.g.total)}`)));
+      .map((i) => `${dia(x)} · ${i.sm.titular}: SiteMinder ${f.precioTexto(i.sm.total, i.sm.canalId)} / Ulysses ${f.moneda(i.g.total)}`)));
     add('SiteMinder: fechas sin listado de Ulysses', cmp.filter((x) => x.sinUlysses.length)
       .map((x) => `${dia(x)}: ${x.sinUlysses.length} reservas sin comparar (subir Llegadas de ese día)`));
 
